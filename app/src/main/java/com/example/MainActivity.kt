@@ -1,0 +1,142 @@
+package com.example
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.auth.signOut
+import com.example.data.repository.LocalShoppingStorage
+import com.example.data.repository.ShoppingRepository
+import com.example.notifications.PriceAlertNotifier
+import com.example.ui.screens.ShoppingHomeScreen
+import com.example.ui.theme.MyApplicationTheme
+import com.example.ui.viewmodel.ShoppingViewModel
+import com.example.util.configureAppCheck
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
+
+class MainActivity : ComponentActivity() {
+    private var openPriceMonitorRequest by mutableStateOf(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
+        if (intent?.getBooleanExtra(PriceAlertNotifier.EXTRA_OPEN_PRICE_MONITOR, false) == true) {
+            openPriceMonitorRequest = true
+        }
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            ),
+            navigationBarStyle = SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            )
+        )
+        setContent {
+            MyApplicationTheme(darkTheme = false, dynamicColor = false) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    AppNavigation(
+                        openPriceMonitorSignal = openPriceMonitorRequest,
+                        onConsumedOpenPriceMonitor = { openPriceMonitorRequest = false }
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(PriceAlertNotifier.EXTRA_OPEN_PRICE_MONITOR, false)) {
+            openPriceMonitorRequest = true
+        }
+    }
+}
+
+@Composable
+fun AppNavigation(
+    openPriceMonitorSignal: Boolean = false,
+    onConsumedOpenPriceMonitor: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val credentialManager = remember { CredentialManager.create(context) }
+    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+
+    DisposableEffect(Unit) {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            currentUser = auth.currentUser
+        }
+        Firebase.auth.addAuthStateListener(listener)
+        onDispose {
+            Firebase.auth.removeAuthStateListener(listener)
+        }
+    }
+
+    val user = currentUser
+    val isGuestMode = (user == null)
+
+    val shoppingViewModel: ShoppingViewModel = viewModel(
+        key = if (isGuestMode) "guest_user" else (user?.uid ?: "user_default"),
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY missing from CreationExtras"
+                }
+                val localStore = LocalShoppingStorage(app.applicationContext)
+                val databaseId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(databaseId)
+                ShoppingViewModel(
+                    repository = ShoppingRepository(db),
+                    currentUserId = user?.uid ?: "guest_user",
+                    localStore = localStore,
+                    isGuestMode = isGuestMode
+                )
+            }
+        }
+    )
+
+    ShoppingHomeScreen(
+        viewModel = shoppingViewModel,
+        openPriceMonitorSignal = openPriceMonitorSignal,
+        onConsumedOpenPriceMonitor = onConsumedOpenPriceMonitor,
+        onSignOut = {
+            if (currentUser != null) {
+                signOut(
+                    context = context,
+                    credentialManager = credentialManager,
+                    onSignOutComplete = {
+                        currentUser = null
+                    },
+                    scope = coroutineScope
+                )
+            }
+        }
+    )
+}

@@ -1,0 +1,6 @@
+{
+  "name": "記住買",
+  "description": "具備自訂常備快捷鍵、中英雙語切換、香港超市即時比價、智慧分類、預算掌握與多人共同協作的實用記住買應用程式",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

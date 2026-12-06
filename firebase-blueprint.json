@@ -1,0 +1,379 @@
+{
+  "entities": {
+    "ShoppingList": {
+      "title": "ShoppingList",
+      "description": "Represents a user-created private shopping list collection (e.g., Groceries, Weekend BBQ).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Firestore document ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user UID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the shopping list"
+        },
+        "colorHex": {
+          "type": "string",
+          "description": "Theme color in hex format (e.g. #8B5CF6)"
+        },
+        "iconName": {
+          "type": "string",
+          "description": "Icon identifier (e.g. cart, food, home)"
+        },
+        "budget": {
+          "type": "number",
+          "description": "Optional budget amount for this list"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp. Clients must write FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp. Clients must write FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "colorHex", "iconName", "createdAt", "updatedAt"]
+    },
+    "ShoppingItem": {
+      "title": "ShoppingItem",
+      "description": "Represents an individual item within a user's private shopping list.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Firestore document ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user UID"
+        },
+        "listId": {
+          "type": "string",
+          "description": "Reference to parent ShoppingList ID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Item name"
+        },
+        "category": {
+          "type": "string",
+          "description": "Category (e.g. 蔬菜, 生果, 肉品)"
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Quantity to buy"
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit (e.g. 個, 包, 瓶)"
+        },
+        "price": {
+          "type": "number",
+          "description": "Estimated unit price"
+        },
+        "isPurchased": {
+          "type": "boolean",
+          "description": "Whether the item has been bought"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional notes or brand preference"
+        },
+        "expiryDate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional expiry or reminder date timestamp"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp. Clients must write FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp. Clients must write FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "listId", "name", "category", "quantity", "isPurchased", "createdAt", "updatedAt"]
+    },
+    "StorageItem": {
+      "title": "StorageItem",
+      "description": "Represents a household stored/pantry item and its tracked quantity.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Firestore document ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user UID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Stored item name"
+        },
+        "category": {
+          "type": "string",
+          "description": "Category"
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Current stored quantity (0 to 99999)"
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit (e.g. 個, 包, 瓶)"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional storage notes or location"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp. Clients must write FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp. Clients must write FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "category", "quantity", "createdAt", "updatedAt"]
+    },
+    "SharedShoppingList": {
+      "title": "SharedShoppingList",
+      "description": "Represents a real-time collaborative shopping list shared among multiple authenticated members.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Firestore document ID"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Creator/owner user UID"
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Display name of the owner"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the collaborative shopping list"
+        },
+        "colorHex": {
+          "type": "string",
+          "description": "Theme color in hex format"
+        },
+        "iconName": {
+          "type": "string",
+          "description": "Icon identifier"
+        },
+        "budget": {
+          "type": "number",
+          "description": "Optional budget amount"
+        },
+        "inviteCode": {
+          "type": "string",
+          "description": "Active alphanumeric invite code (6-12 uppercase characters)"
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list (1-20) of authorized member UIDs"
+        },
+        "joinCodeAttempt": {
+          "type": "string",
+          "description": "Invite code supplied during self-join action"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp. Clients must write FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp. Clients must write FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["ownerId", "ownerName", "name", "colorHex", "iconName", "inviteCode", "memberUids", "createdAt", "updatedAt"]
+    },
+    "SharedListMember": {
+      "title": "SharedListMember",
+      "description": "Member profile entry inside a collaborative shopping list.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Member Firebase UID"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown to collaborators"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "editor"],
+          "description": "Member role"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Join timestamp. Clients must write FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["uid", "displayName", "role", "joinedAt"]
+    },
+    "SharedShoppingItem": {
+      "title": "SharedShoppingItem",
+      "description": "Individual shopping item within a collaborative shopping list.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Firestore document ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Original creator UID"
+        },
+        "listId": {
+          "type": "string",
+          "description": "Parent SharedShoppingList ID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Item name"
+        },
+        "category": {
+          "type": "string",
+          "description": "Category"
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Quantity to buy"
+        },
+        "unit": {
+          "type": "string",
+          "description": "Optional unit"
+        },
+        "price": {
+          "type": "number",
+          "description": "Optional unit price"
+        },
+        "isPurchased": {
+          "type": "boolean",
+          "description": "Whether the item has been bought"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional notes"
+        },
+        "expiryDate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional expiry/reminder timestamp"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "UID of the member who created or last updated this item"
+        },
+        "updatedByName": {
+          "type": "string",
+          "description": "Display name of the member who created or last updated this item"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp. Clients must write FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp. Clients must write FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "listId", "name", "category", "quantity", "isPurchased", "updatedByUid", "updatedByName", "createdAt", "updatedAt"]
+    },
+    "ListInvite": {
+      "title": "ListInvite",
+      "description": "Invite code lookup record pointing to a collaborative shopping list.",
+      "type": "object",
+      "properties": {
+        "listId": {
+          "type": "string",
+          "description": "Target SharedShoppingList ID"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner user UID"
+        },
+        "listName": {
+          "type": "string",
+          "description": "Name of the shared list"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp. Clients must write FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["listId", "ownerId", "listName", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/lists/{listId}": {
+      "schema": {
+        "$ref": "#/entities/ShoppingList"
+      },
+      "description": "Private shopping lists owned by the user."
+    },
+    "/users/{userId}/items/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/ShoppingItem"
+      },
+      "description": "Private shopping items owned by the user."
+    },
+    "/users/{userId}/storageItems/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/StorageItem"
+      },
+      "description": "Household stored items owned by the user."
+    },
+    "/sharedLists/{listId}": {
+      "schema": {
+        "$ref": "#/entities/SharedShoppingList"
+      },
+      "description": "Collaborative shopping lists accessible to authorized members."
+    },
+    "/sharedLists/{listId}/members/{memberId}": {
+      "schema": {
+        "$ref": "#/entities/SharedListMember"
+      },
+      "description": "Collaborator roster for a shared shopping list."
+    },
+    "/sharedLists/{listId}/items/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/SharedShoppingItem"
+      },
+      "description": "Real-time collaborative items inside a shared shopping list."
+    },
+    "/listInvites/{inviteCode}": {
+      "schema": {
+        "$ref": "#/entities/ListInvite"
+      },
+      "description": "Single-document invite code lookup entries for joining shared lists."
+    }
+  }
+}

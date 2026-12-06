@@ -1,0 +1,1163 @@
+package com.example.data.repository
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Build
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import com.example.data.model.SupermarketChain
+import com.example.data.model.SupermarketStore
+import com.example.data.model.distanceMetersBetween
+import com.example.util.DeviceLocation
+import com.squareup.moshi.Json
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
+import java.net.URLEncoder
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+data class NearestStoresRecommendation(
+    val nearestParknshop: Pair<SupermarketStore, Double>?,
+    val nearestWellcome: Pair<SupermarketStore, Double>?
+)
+
+data class HkAreaAnchor(
+    val nameZh: String,
+    val nameEn: String,
+    val lat: Double,
+    val lon: Double,
+    val radiusMeters: Double = 2600.0,
+    val aliases: List<String> = emptyList(),
+    val isBroadDistrict: Boolean = false
+) {
+    fun matchesQuery(normalizedQuery: String): Boolean {
+        if (normalizedQuery.isBlank()) return false
+        val zhClean = nameZh.removeSuffix("區").lowercase(Locale.US)
+        val enLower = nameEn.lowercase(Locale.US)
+        if (nameZh.lowercase(Locale.US) == normalizedQuery || zhClean == normalizedQuery) return true
+        if (enLower == normalizedQuery || enLower.contains(normalizedQuery) && normalizedQuery.length >= 4) return true
+        if (normalizedQuery.length >= 2 && (nameZh.lowercase(Locale.US).contains(normalizedQuery) || normalizedQuery.contains(zhClean))) return true
+        return aliases.any { alias ->
+            val a = alias.lowercase(Locale.US)
+            a == normalizedQuery ||
+                (normalizedQuery.length >= 2 && a.contains(normalizedQuery)) ||
+                (a.length >= 2 && normalizedQuery.contains(a))
+        }
+    }
+}
+
+data class StoreSearchResult(
+    val stores: List<SupermarketStore>,
+    val matchedAnchor: HkAreaAnchor?
+)
+
+private data class OverpassResponseDto(
+    val elements: List<OverpassElementDto> = emptyList()
+)
+
+private data class OverpassElementDto(
+    val type: String = "node",
+    val id: Long = 0L,
+    val lat: Double? = null,
+    val lon: Double? = null,
+    val center: OverpassCenterDto? = null,
+    val tags: Map<String, String> = emptyMap()
+)
+
+private data class OverpassCenterDto(
+    val lat: Double? = null,
+    val lon: Double? = null
+)
+
+private data class PnsStoresResponseDto(
+    val stores: List<PnsStoreDto> = emptyList()
+)
+
+private data class PnsStoreDto(
+    val name: String = "",
+    val displayName: String = "",
+    val storeContent: String = "",
+    val geoPoint: PnsGeoPointDto? = null,
+    val address: PnsAddressDto? = null,
+    val openingHours: PnsOpeningHoursDto? = null
+)
+
+private data class PnsGeoPointDto(
+    val latitude: Double? = null,
+    val longitude: Double? = null
+)
+
+private data class PnsAddressDto(
+    val formattedAddress: String = "",
+    val line1: String = "",
+    val line2: String = "",
+    val district: String = "",
+    val town: String = "",
+    val phone: String = ""
+)
+
+private data class PnsOpeningHoursDto(
+    val weekDayOpeningList: List<PnsWeekDayOpeningDto> = emptyList()
+)
+
+private data class PnsWeekDayOpeningDto(
+    val openingTime: PnsFormattedTimeDto? = null,
+    val closingTime: PnsFormattedTimeDto? = null
+)
+
+private data class PnsFormattedTimeDto(
+    val formattedHour: String = ""
+)
+
+private data class WellcomeInitResponseDto(
+    val code: String = "",
+    val data: WellcomeInitDataDto? = null
+)
+
+private data class WellcomeInitDataDto(
+    val venderId: Int = 5,
+    val storeId: Int = 43,
+    val venderBrandId: Int = 6,
+    val dmTenantId: Int = 15,
+    val shipmentType: Int = 1
+)
+
+private data class WellcomeStoreLocationResponseDto(
+    val code: String = "",
+    val data: List<WellcomeStoreItemDto> = emptyList()
+)
+
+private data class WellcomeStoreItemDto(
+    val storeId: Long = 0L,
+    val storeName: String = "",
+    val storeAddress: String = "",
+    val district: String = "",
+    val openingHours: String = "",
+    val tel: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null
+)
+
+private data class NominatimReverseDto(
+    @Json(name = "display_name") val displayName: String = "",
+    val address: Map<String, String> = emptyMap()
+)
+
+private data class NominatimSearchItemDto(
+    val lat: String = "",
+    val lon: String = "",
+    @Json(name = "display_name") val displayName: String = ""
+)
+
+class SupermarketStoreRepository(private val context: Context) {
+
+    companion object {
+        private const val CACHE_FILE_NAME = "hk_supermarket_stores_v2.json"
+        private const val CACHE_TTL_MS = 7L * 24 * 60 * 60 * 1000L
+
+        private const val PNS_STORES_API_URL =
+            "https://api.pns.hk/api/v2/pnshk/stores?fields=FULL&pageSize=400&lang=zh_HK"
+        private const val PNS_STORE_LOCATOR_URL = "https://www.pns.hk/zh-hk/store-locator"
+
+        private const val WELLCOME_INIT_URL = "https://www.wellcome.com.hk/api/terns/init"
+        private const val WELLCOME_STORES_URL = "https://www.wellcome.com.hk/api/index/storeLocator/location"
+        private const val MARKETPLACE_INIT_URL = "https://www.marketplacehk.com/api/terns/init"
+        private const val MARKETPLACE_STORES_URL = "https://www.marketplacehk.com/api/index/storeLocator/location"
+
+        private val OVERPASS_ENDPOINTS = listOf(
+            "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+            "https://overpass-api.de/api/interpreter",
+            "https://overpass.kumi.systems/api/interpreter"
+        )
+        private const val OVERPASS_HK_QUERY = """
+            [out:json][timeout:25];
+            (
+              nwr["shop"~"supermarket|convenience|department_store|greengrocer"]["name"~"Wellcome|惠康|Market Place|PARKnSHOP|百佳|TASTE|FUSION|International|food le parc|3hreesixty",i](22.15,113.82,22.58,114.45);
+              nwr["shop"~"supermarket|convenience|department_store|greengrocer"]["brand"~"Wellcome|惠康|Market Place|PARKnSHOP|百佳|TASTE|FUSION|International|food le parc|3hreesixty",i](22.15,113.82,22.58,114.45);
+            );
+            out center tags;
+        """
+        private const val BROWSER_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+        private const val OSM_USER_AGENT =
+            "RememberBuyHK/1.1 (Android; Supermarket Store Locator)"
+        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+
+        private val httpClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(18, TimeUnit.SECONDS)
+                .followRedirects(true)
+                .build()
+        }
+
+        private val overpassClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(8, TimeUnit.SECONDS)
+                .readTimeout(16, TimeUnit.SECONDS)
+                .followRedirects(true)
+                .build()
+        }
+
+        private val moshi: Moshi by lazy {
+            Moshi.Builder()
+                .add(KotlinJsonAdapterFactory())
+                .build()
+        }
+
+        private val listAdapter by lazy {
+            val type = Types.newParameterizedType(List::class.java, SupermarketStore::class.java)
+            moshi.adapter<List<SupermarketStore>>(type)
+        }
+
+        private val overpassAdapter by lazy { moshi.adapter(OverpassResponseDto::class.java) }
+        private val pnsAdapter by lazy { moshi.adapter(PnsStoresResponseDto::class.java) }
+        private val wellcomeInitAdapter by lazy { moshi.adapter(WellcomeInitResponseDto::class.java) }
+        private val wellcomeStoresAdapter by lazy { moshi.adapter(WellcomeStoreLocationResponseDto::class.java) }
+        private val nominatimAdapter by lazy { moshi.adapter(NominatimReverseDto::class.java) }
+        private val nominatimSearchAdapter by lazy {
+            val type = Types.newParameterizedType(List::class.java, NominatimSearchItemDto::class.java)
+            moshi.adapter<List<NominatimSearchItemDto>>(type)
+        }
+
+        private val loadMutex = Mutex()
+        @Volatile
+        private var memoryCache: List<SupermarketStore>? = null
+
+        val HK_DISTRICT_ANCHORS = listOf(
+            HkAreaAnchor("中西區", "Central & Western", 22.2819, 114.1588, 3500.0, isBroadDistrict = true),
+            HkAreaAnchor("灣仔區", "Wan Chai District", 22.2775, 114.1731, 3000.0, isBroadDistrict = true),
+            HkAreaAnchor("東區", "Eastern District", 22.2841, 114.2241, 4500.0, isBroadDistrict = true),
+            HkAreaAnchor("南區", "Southern District", 22.2473, 114.1588, 5500.0, isBroadDistrict = true),
+            HkAreaAnchor("油尖旺區", "Yau Tsim Mong", 22.3135, 114.1704, 3000.0, isBroadDistrict = true),
+            HkAreaAnchor("深水埗區", "Sham Shui Po District", 22.3335, 114.1540, 3200.0, isBroadDistrict = true),
+            HkAreaAnchor("九龍城區", "Kowloon City District", 22.3230, 114.1885, 3400.0, isBroadDistrict = true),
+            HkAreaAnchor("黃大仙區", "Wong Tai Sin District", 22.3420, 114.1965, 3000.0, isBroadDistrict = true),
+            HkAreaAnchor("觀塘區", "Kwun Tong District", 22.3125, 114.2258, 3600.0, isBroadDistrict = true),
+            HkAreaAnchor("葵青區", "Kwai Tsing", 22.3565, 114.1180, 3800.0, isBroadDistrict = true),
+            HkAreaAnchor("荃灣區", "Tsuen Wan District", 22.3707, 114.1135, 4200.0, isBroadDistrict = true),
+            HkAreaAnchor("屯門區", "Tuen Mun District", 22.3908, 113.9725, 4800.0, isBroadDistrict = true),
+            HkAreaAnchor("元朗區", "Yuen Long District", 22.4480, 114.0150, 5800.0, isBroadDistrict = true),
+            HkAreaAnchor("北區", "North District", 22.4960, 114.1340, 5200.0, isBroadDistrict = true),
+            HkAreaAnchor("大埔區", "Tai Po District", 22.4508, 114.1642, 4800.0, isBroadDistrict = true),
+            HkAreaAnchor("沙田區", "Sha Tin District", 22.3960, 114.2050, 5500.0, isBroadDistrict = true),
+            HkAreaAnchor("西貢區", "Sai Kung District", 22.3220, 114.2650, 6200.0, isBroadDistrict = true),
+            HkAreaAnchor("離島區", "Islands District", 22.2750, 113.9700, 9000.0, isBroadDistrict = true)
+        )
+
+        val HK_SUBDISTRICT_ANCHORS = listOf(
+            // New Territories North & East
+            HkAreaAnchor("上水", "Sheung Shui", 22.5016, 114.1282, 2700.0, listOf("彩園", "清河", "天平", "石湖墟", "新豐路")),
+            HkAreaAnchor("粉嶺", "Fanling", 22.4915, 114.1400, 2900.0, listOf("聯和墟", "華明", "牽晴間", "花都", "祥華")),
+            HkAreaAnchor("大埔", "Tai Po", 22.4505, 114.1655, 3200.0, listOf("大埔中心", "大埔墟", "太和", "富善", "富亨", "大元", "廣福")),
+            HkAreaAnchor("太和", "Tai Wo", 22.4513, 114.1611, 1800.0),
+            HkAreaAnchor("馬鞍山", "Ma On Shan", 22.4244, 114.2318, 2800.0, listOf("新港城", "烏溪沙", "恆安", "耀安", "利安", "頌安")),
+            HkAreaAnchor("沙田", "Sha Tin", 22.3822, 114.1880, 3100.0, listOf("新城市", "沙田市中心", "第一城", "沙田圍", "禾輋", "瀝源")),
+            HkAreaAnchor("大圍", "Tai Wai", 22.3729, 114.1786, 2300.0, listOf("隆亨", "顯徑", "新翠", "美林")),
+            HkAreaAnchor("火炭", "Fo Tan", 22.3953, 114.1983, 2100.0, listOf("駿景", "穗禾")),
+            HkAreaAnchor("將軍澳", "Tseung Kwan O", 22.3105, 114.2600, 3400.0, listOf("尚德", "唐明", "翠林", "景林", "厚德", "明德")),
+            HkAreaAnchor("坑口", "Hang Hau", 22.3156, 114.2644, 1800.0, listOf("東港城", "連理街")),
+            HkAreaAnchor("寶琳", "Po Lam", 22.3228, 114.2580, 1800.0, listOf("新都城")),
+            HkAreaAnchor("康城", "LOHAS Park", 22.2958, 114.2688, 1900.0, listOf("日出康城")),
+            HkAreaAnchor("調景嶺", "Tiu Keng Leng", 22.3043, 114.2526, 1700.0, listOf("都會駅", "彩明")),
+            HkAreaAnchor("西貢", "Sai Kung", 22.3818, 114.2735, 3200.0),
+            // New Territories West & South
+            HkAreaAnchor("天水圍", "Tin Shui Wai", 22.4590, 114.0012, 2900.0, listOf("天澤", "天耀", "天瑞", "天恩", "天悅", "嘉湖", "銀座", "濕地")),
+            HkAreaAnchor("元朗", "Yuen Long", 22.4445, 114.0285, 3200.0, listOf("形點", "YOHO", "大馬路", "朗屏", "教育路", "錦繡")),
+            HkAreaAnchor("洪水橋", "Hung Shui Kiu", 22.4355, 113.9970, 2100.0),
+            HkAreaAnchor("屯門", "Tuen Mun", 22.3910, 113.9725, 4000.0, listOf("屯門市廣場", "良景", "山景", "大興", "蝴蝶", "友愛", "安定", "黃金海岸", "兆康")),
+            HkAreaAnchor("荃灣", "Tsuen Wan", 22.3707, 114.1135, 3000.0, listOf("愉景新城", "綠楊", "荃灣廣場", "荃新天地", "海濱", "麗城")),
+            HkAreaAnchor("深井", "Sham Tseng", 22.3673, 114.0613, 2200.0, listOf("碧堤", "麗都")),
+            HkAreaAnchor("葵涌", "Kwai Chung", 22.3585, 114.1305, 2700.0, listOf("石籬", "安蔭", "葵盛", "大窩口")),
+            HkAreaAnchor("葵芳", "Kwai Fong", 22.3568, 114.1277, 1800.0, listOf("新都會", "葵涌廣場")),
+            HkAreaAnchor("青衣", "Tsing Yi", 22.3545, 114.1045, 2600.0, listOf("青衣城", "長發", "長康", "青怡")),
+            HkAreaAnchor("馬灣", "Ma Wan", 22.3510, 114.0604, 1800.0, listOf("珀麗灣", "Park Island")),
+            HkAreaAnchor("東涌", "Tung Chung", 22.2885, 113.9410, 3000.0, listOf("東薈城", "逸東", "富東", "映灣園")),
+            HkAreaAnchor("愉景灣", "Discovery Bay", 22.2957, 114.0157, 2500.0),
+            HkAreaAnchor("長洲", "Cheung Chau", 22.2089, 114.0285, 2200.0),
+            HkAreaAnchor("坪洲", "Peng Chau", 22.2848, 114.0398, 1500.0),
+            HkAreaAnchor("梅窩", "Mui Wo", 22.2647, 114.0011, 2200.0),
+            // Kowloon
+            HkAreaAnchor("旺角", "Mong Kok", 22.3193, 114.1694, 1700.0, listOf("朗豪坊", "新世紀", "MOKO", "亞皆老街", "花園街")),
+            HkAreaAnchor("太子", "Prince Edward", 22.3245, 114.1683, 1500.0, listOf("始創")),
+            HkAreaAnchor("油麻地", "Yau Ma Tei", 22.3130, 114.1707, 1500.0, listOf("彌敦道")),
+            HkAreaAnchor("佐敦", "Jordan", 22.3049, 114.1717, 1500.0),
+            HkAreaAnchor("尖沙咀", "Tsim Sha Tsui", 22.2976, 114.1722, 1800.0, listOf("海港城", "K11", "尖東")),
+            HkAreaAnchor("大角咀", "Tai Kok Tsui", 22.3219, 114.1619, 1600.0, listOf("奧海城", "奧運", "港灣豪庭")),
+            HkAreaAnchor("深水埗", "Sham Shui Po", 22.3302, 114.1622, 1800.0, listOf("西九龍中心", "黃金")),
+            HkAreaAnchor("長沙灣", "Cheung Sha Wan", 22.3365, 114.1555, 1800.0, listOf("蘇屋", "元州")),
+            HkAreaAnchor("荔枝角", "Lai Chi Kok", 22.3372, 114.1484, 1800.0, listOf("昇悅居", "宇晴軒", "碧海藍天")),
+            HkAreaAnchor("美孚", "Mei Foo", 22.3380, 114.1394, 1500.0, listOf("曼克頓")),
+            HkAreaAnchor("石硤尾", "Shek Kip Mei", 22.3318, 114.1686, 1600.0, listOf("白田", "南山")),
+            HkAreaAnchor("紅磡", "Hung Hom", 22.3055, 114.1870, 1900.0, listOf("海逸", "置富都會")),
+            HkAreaAnchor("黃埔", "Whampoa", 22.3049, 114.1897, 1500.0, listOf("黃埔花園")),
+            HkAreaAnchor("土瓜灣", "To Kwa Wan", 22.3170, 114.1886, 1800.0),
+            HkAreaAnchor("九龍城", "Kowloon City", 22.3292, 114.1896, 1800.0, listOf("九龍城廣場")),
+            HkAreaAnchor("啟德", "Kai Tak", 22.3304, 114.1995, 2000.0, listOf("AIRSIDE", "啟晴", "德朗")),
+            HkAreaAnchor("九龍塘", "Kowloon Tong", 22.3369, 114.1762, 1800.0, listOf("又一城")),
+            HkAreaAnchor("何文田", "Ho Man Tin", 22.3142, 114.1818, 1800.0, listOf("愛民")),
+            HkAreaAnchor("黃大仙", "Wong Tai Sin", 22.3418, 114.1937, 1800.0, listOf("黃大仙中心", "竹園")),
+            HkAreaAnchor("樂富", "Lok Fu", 22.3380, 114.1870, 1600.0, listOf("橫頭磡")),
+            HkAreaAnchor("慈雲山", "Tsz Wan Shan", 22.3484, 114.2016, 1700.0),
+            HkAreaAnchor("鑽石山", "Diamond Hill", 22.3400, 114.2017, 1700.0, listOf("荷里活廣場")),
+            HkAreaAnchor("新蒲崗", "San Po Kong", 22.3347, 114.1977, 1500.0, listOf("Mikiki", "譽港灣")),
+            HkAreaAnchor("彩虹", "Choi Hung", 22.3349, 114.2089, 1700.0, listOf("彩雲", "牛池灣")),
+            HkAreaAnchor("九龍灣", "Kowloon Bay", 22.3235, 114.2141, 2000.0, listOf("德福", "淘大", "麗晶")),
+            HkAreaAnchor("牛頭角", "Ngau Tau Kok", 22.3154, 114.2192, 1700.0, listOf("樂華")),
+            HkAreaAnchor("觀塘", "Kwun Tong", 22.3122, 114.2263, 2100.0, listOf("apm", "裕民坊", "翠屏", "順利")),
+            HkAreaAnchor("藍田", "Lam Tin", 22.3069, 114.2333, 2000.0, listOf("匯景", "麗港城", "啟田")),
+            HkAreaAnchor("油塘", "Yau Tong", 22.2977, 114.2372, 1900.0, listOf("大本型", "鯉魚門")),
+            // Hong Kong Island
+            HkAreaAnchor("中環", "Central", 22.2819, 114.1588, 1800.0, listOf("置地", "國際金融中心", "ifc", "皇后大道中")),
+            HkAreaAnchor("上環", "Sheung Wan", 22.2866, 114.1516, 1600.0, listOf("信德", "荷李活道")),
+            HkAreaAnchor("西環", "Sai Wan", 22.2845, 114.1345, 2200.0, listOf("堅尼地城", "石塘咀", "西營盤", "卑路乍街", "西寶城", "Kennedy Town", "Sai Ying Pun")),
+            HkAreaAnchor("半山", "Mid-Levels", 22.2792, 114.1512, 1800.0, listOf("堅道", "羅便臣道")),
+            HkAreaAnchor("金鐘", "Admiralty", 22.2790, 114.1655, 1600.0, listOf("太古廣場", "Pacific Place")),
+            HkAreaAnchor("灣仔", "Wan Chai", 22.2775, 114.1731, 1800.0, listOf("合和", "軒尼詩道", "莊士敦道")),
+            HkAreaAnchor("銅鑼灣", "Causeway Bay", 22.2802, 114.1850, 1800.0, listOf("時代廣場", "崇光", "百德新街", "記利佐治街")),
+            HkAreaAnchor("跑馬地", "Happy Valley", 22.2704, 114.1835, 1600.0),
+            HkAreaAnchor("天后", "Tin Hau", 22.2827, 114.1917, 1500.0),
+            HkAreaAnchor("炮台山", "Fortress Hill", 22.2880, 114.1940, 1500.0),
+            HkAreaAnchor("北角", "North Point", 22.2911, 114.2007, 1900.0, listOf("健威坊", "和富", "英皇道")),
+            HkAreaAnchor("鰂魚涌", "Quarry Bay", 22.2879, 114.2097, 1700.0, listOf("康怡", "康山")),
+            HkAreaAnchor("太古", "Taikoo", 22.2859, 114.2169, 1700.0, listOf("太古城", "Taikoo Shing")),
+            HkAreaAnchor("西灣河", "Sai Wan Ho", 22.2821, 114.2220, 1600.0, listOf("嘉亨灣")),
+            HkAreaAnchor("筲箕灣", "Shau Kei Wan", 22.2789, 114.2286, 1700.0, listOf("愛東", "東大街")),
+            HkAreaAnchor("杏花邨", "Heng Fa Chuen", 22.2768, 114.2398, 1500.0),
+            HkAreaAnchor("柴灣", "Chai Wan", 22.2647, 114.2371, 2000.0, listOf("新翠", "興華")),
+            HkAreaAnchor("小西灣", "Siu Sai Wan", 22.2633, 114.2498, 1600.0, listOf("藍灣廣場")),
+            HkAreaAnchor("香港仔", "Aberdeen", 22.2481, 114.1544, 2100.0, listOf("華富", "香港仔中心")),
+            HkAreaAnchor("鴨脷洲", "Ap Lei Chau", 22.2435, 114.1506, 2000.0, listOf("海怡半島", "利東")),
+            HkAreaAnchor("黃竹坑", "Wong Chuk Hang", 22.2482, 114.1680, 2000.0),
+            HkAreaAnchor("赤柱", "Stanley", 22.2186, 114.2131, 2400.0)
+        )
+
+        private val ALL_AREA_ANCHORS: List<HkAreaAnchor> = HK_SUBDISTRICT_ANCHORS + HK_DISTRICT_ANCHORS
+
+        internal fun inferHkDistrict(lat: Double, lon: Double): String {
+            return HK_DISTRICT_ANCHORS.minByOrNull { anchor ->
+                distanceMetersBetween(lat, lon, anchor.lat, anchor.lon)
+            }?.nameZh ?: "香港"
+        }
+
+        internal fun inferHkSubDistrict(
+            lat: Double,
+            lon: Double,
+            address: String = "",
+            name: String = ""
+        ): String {
+            val combined = "$address $name".lowercase(Locale.US)
+            if (combined.isNotBlank()) {
+                val explicit = HK_SUBDISTRICT_ANCHORS.firstOrNull { anchor ->
+                    combined.contains(anchor.nameZh.lowercase(Locale.US)) ||
+                        combined.contains(anchor.nameEn.lowercase(Locale.US))
+                }
+                if (explicit != null) return explicit.nameZh
+            }
+            return HK_SUBDISTRICT_ANCHORS.minByOrNull { anchor ->
+                distanceMetersBetween(lat, lon, anchor.lat, anchor.lon)
+            }?.nameZh ?: inferHkDistrict(lat, lon)
+        }
+
+        internal fun findAreaAnchor(query: String): HkAreaAnchor? {
+            val q = query.trim().lowercase(Locale.US)
+            if (q.isBlank()) return null
+            // Prefer exact sub-district match before broad 18-district match
+            HK_SUBDISTRICT_ANCHORS.firstOrNull { anchor ->
+                anchor.nameZh.lowercase(Locale.US) == q ||
+                    anchor.nameEn.lowercase(Locale.US) == q
+            }?.let { return it }
+
+            HK_SUBDISTRICT_ANCHORS.firstOrNull { it.matchesQuery(q) }?.let { return it }
+
+            return HK_DISTRICT_ANCHORS.firstOrNull { it.matchesQuery(q) }
+        }
+
+        internal fun filterStores(
+            stores: List<SupermarketStore>,
+            chainFilter: SupermarketChain?,
+            query: String
+        ): StoreSearchResult {
+            val chainScoped = if (chainFilter == null) {
+                stores
+            } else {
+                stores.filter { it.chain == chainFilter }
+            }
+            val rawQuery = query.trim()
+            if (rawQuery.isBlank()) {
+                return StoreSearchResult(stores = chainScoped, matchedAnchor = null)
+            }
+
+            val rawLower = rawQuery.lowercase(Locale.US)
+            val fullAnchor = findAreaAnchor(rawLower)
+
+            // Also detect if query combines an area name + chain/branch keyword (e.g. "Tin Shui Wai 惠康" or "上水 百佳")
+            val embeddedAnchor = fullAnchor ?: ALL_AREA_ANCHORS
+                .sortedByDescending { maxOf(it.nameZh.length, it.nameEn.length) }
+                .firstOrNull { anchor ->
+                    rawLower.contains(anchor.nameZh.removeSuffix("區").lowercase(Locale.US)) ||
+                        rawLower.contains(anchor.nameEn.lowercase(Locale.US))
+                }
+
+            val filtered = if (fullAnchor != null) {
+                chainScoped.filter { store -> storeMatchesAnchor(store, fullAnchor) }
+            } else if (embeddedAnchor != null) {
+                val stripped = rawLower
+                    .replace(embeddedAnchor.nameZh.lowercase(Locale.US), " ")
+                    .replace(embeddedAnchor.nameZh.removeSuffix("區").lowercase(Locale.US), " ")
+                    .replace(embeddedAnchor.nameEn.lowercase(Locale.US), " ")
+                    .trim()
+                val extraTokens = stripped.split(Regex("[\\s,，、]+")).filter { it.isNotBlank() }
+                chainScoped.filter { store ->
+                    storeMatchesAnchor(store, embeddedAnchor) &&
+                        extraTokens.all { tok -> storeMatchesText(store, tok) }
+                }
+            } else {
+                val tokens = rawLower.split(Regex("[\\s,，、]+")).filter { it.isNotBlank() }
+                chainScoped.filter { store ->
+                    storeMatchesText(store, rawLower) ||
+                        tokens.all { tok -> storeMatchesText(store, tok) }
+                }
+            }
+
+            return StoreSearchResult(stores = filtered, matchedAnchor = embeddedAnchor)
+        }
+
+        private fun storeMatchesAnchor(store: SupermarketStore, anchor: HkAreaAnchor): Boolean {
+            return storeMatchesText(store, anchor.nameZh) ||
+                storeMatchesText(store, anchor.nameEn) ||
+                distanceMetersBetween(
+                    store.latitude,
+                    store.longitude,
+                    anchor.lat,
+                    anchor.lon
+                ) <= anchor.radiusMeters
+        }
+
+        private fun storeMatchesText(store: SupermarketStore, tok: String): Boolean {
+            return store.nameZh.lowercase(Locale.US).contains(tok) ||
+                store.nameEn.lowercase(Locale.US).contains(tok) ||
+                store.district.lowercase(Locale.US).contains(tok) ||
+                store.subDistrict.lowercase(Locale.US).contains(tok) ||
+                store.address.lowercase(Locale.US).contains(tok) ||
+                store.phone.lowercase(Locale.US).contains(tok) ||
+                store.brandLabel.lowercase(Locale.US).contains(tok)
+        }
+
+        internal fun classifyChain(rawText: String): SupermarketChain? {
+            val lower = rawText.lowercase(Locale.US)
+            return when {
+                lower.contains("百佳") ||
+                    lower.contains("parknshop") ||
+                    lower.contains("park n shop") ||
+                    lower.contains("taste") ||
+                    lower.contains("fusion") ||
+                    lower.contains("food le parc") ||
+                    lower.contains("great food hall") ||
+                    lower.contains("international") -> SupermarketChain.PARKNSHOP
+                lower.contains("惠康") ||
+                    lower.contains("wellcome") ||
+                    lower.contains("market place") ||
+                    lower.contains("jasons") ||
+                    lower.contains("3hreesixty") ||
+                    lower.contains("oliver's") -> SupermarketChain.WELLCOME
+                else -> null
+            }
+        }
+
+        internal fun parseOverpassStoresJson(jsonText: String): List<SupermarketStore> {
+            if (jsonText.isBlank()) return emptyList()
+            val dto = runCatching { overpassAdapter.fromJson(jsonText) }.getOrNull() ?: return emptyList()
+            val parsed = mutableListOf<SupermarketStore>()
+
+            dto.elements.forEachIndexed { index, el ->
+                val tags = el.tags
+                if (tags.isEmpty()) return@forEachIndexed
+                val lat = el.lat ?: el.center?.lat ?: return@forEachIndexed
+                val lon = el.lon ?: el.center?.lon ?: return@forEachIndexed
+                if (lat !in 22.10..22.62 || lon !in 113.78..114.50) return@forEachIndexed
+
+                val name = tags["name"].orEmpty().trim()
+                val nameZh = tags["name:zh-Hant"].orEmpty()
+                    .ifBlank { tags["name:zh"].orEmpty() }
+                    .ifBlank { name }
+                    .trim()
+                val nameEn = tags["name:en"].orEmpty().trim()
+                val brand = tags["brand"].orEmpty().trim()
+                val branch = tags["branch:zh"].orEmpty()
+                    .ifBlank { tags["branch"].orEmpty() }
+                    .ifBlank { tags["branch:en"].orEmpty() }
+                    .trim()
+
+                val chain = classifyChain("$name $nameZh $nameEn $brand") ?: return@forEachIndexed
+                val brandLabel = when {
+                    brand.isNotBlank() -> brand
+                    chain == SupermarketChain.PARKNSHOP -> "百佳 PARKnSHOP"
+                    else -> "惠康 Wellcome"
+                }
+
+                val displayZh = buildBranchTitle(
+                    baseName = nameZh.ifBlank {
+                        if (chain == SupermarketChain.PARKNSHOP) "百佳超級市場" else "惠康超級市場"
+                    },
+                    branch = branch
+                )
+                val displayEn = buildBranchTitle(
+                    baseName = nameEn.ifBlank {
+                        if (chain == SupermarketChain.PARKNSHOP) "PARKnSHOP" else "Wellcome"
+                    },
+                    branch = tags["branch:en"].orEmpty().trim().ifBlank { branch }
+                )
+
+                val district = tags["addr:district"].orEmpty()
+                    .ifBlank { tags["addr:suburb"].orEmpty() }
+                    .ifBlank { inferHkDistrict(lat, lon) }
+                    .trim()
+
+                // IMPORTANT: Only construct address from actual street/building/shop details,
+                // never bare district alone, so Nominatim enrichment works when OSM lacks street tags.
+                val address = buildOsmAddress(tags)
+                val subDistrict = inferHkSubDistrict(lat, lon, address, "$displayZh $displayEn")
+                val hours = tags["opening_hours"].orEmpty().trim()
+                val phone = tags["phone"].orEmpty()
+                    .ifBlank { tags["contact:phone"].orEmpty() }
+                    .ifBlank { tags["phone:HK"].orEmpty() }
+                    .ifBlank { tags["contact:mobile"].orEmpty() }
+                    .trim()
+
+                val elId = if (el.id != 0L) el.id else index.toLong()
+                parsed += SupermarketStore(
+                    id = "osm_${el.type}_$elId",
+                    chain = chain,
+                    brandLabel = brandLabel,
+                    nameZh = displayZh,
+                    nameEn = displayEn,
+                    district = district,
+                    subDistrict = subDistrict,
+                    address = address,
+                    latitude = lat,
+                    longitude = lon,
+                    openingHours = hours,
+                    phone = phone,
+                    source = "osm"
+                )
+            }
+            return parsed
+        }
+
+        internal fun parseWellcomeApiJson(
+            jsonText: String,
+            isMarketPlace: Boolean = false
+        ): List<SupermarketStore> {
+            if (jsonText.isBlank()) return emptyList()
+            val dto = runCatching { wellcomeStoresAdapter.fromJson(jsonText) }.getOrNull() ?: return emptyList()
+            if (dto.data.isEmpty()) return emptyList()
+
+            val parsed = mutableListOf<SupermarketStore>()
+            for (item in dto.data) {
+                val lat = item.latitude ?: continue
+                val lon = item.longitude ?: continue
+                if (lat !in 22.10..22.62 || lon !in 113.78..114.50) continue
+
+                val rawBranch = item.storeName.trim()
+                if (rawBranch.isBlank()) continue
+                val rawAddr = item.storeAddress.trim()
+                val district = item.district.trim().ifBlank { inferHkDistrict(lat, lon) }
+                val subDistrict = inferHkSubDistrict(lat, lon, rawAddr, rawBranch)
+
+                val prefixZh = if (isMarketPlace) "Market Place" else "惠康超級市場"
+                val prefixEn = if (isMarketPlace) "Market Place" else "Wellcome"
+                val titleZh = if (rawBranch.contains("惠康") || rawBranch.contains("Market Place", ignoreCase = true) || rawBranch.contains("3hreesixty", ignoreCase = true)) {
+                    rawBranch
+                } else {
+                    "$prefixZh ($rawBranch)"
+                }
+                val titleEn = if (rawBranch.contains("Wellcome", ignoreCase = true) || rawBranch.contains("Market Place", ignoreCase = true)) {
+                    rawBranch
+                } else {
+                    "$prefixEn ($rawBranch)"
+                }
+
+                parsed += SupermarketStore(
+                    id = if (isMarketPlace) "mp_${item.storeId}" else "wel_${item.storeId}",
+                    chain = SupermarketChain.WELLCOME,
+                    brandLabel = if (isMarketPlace) "Market Place" else "惠康 Wellcome",
+                    nameZh = titleZh,
+                    nameEn = titleEn,
+                    district = district,
+                    subDistrict = subDistrict,
+                    address = rawAddr,
+                    latitude = lat,
+                    longitude = lon,
+                    openingHours = item.openingHours.trim(),
+                    phone = item.tel.trim(),
+                    source = if (isMarketPlace) "marketplace_api" else "wellcome_api"
+                )
+            }
+            return parsed
+        }
+
+        internal fun parsePnsStoresJson(jsonText: String): List<SupermarketStore> {
+            if (jsonText.isBlank()) return emptyList()
+            val dto = runCatching { pnsAdapter.fromJson(jsonText) }.getOrNull() ?: return emptyList()
+            val parsed = mutableListOf<SupermarketStore>()
+
+            dto.stores.forEachIndexed { index, obj ->
+                val lat = obj.geoPoint?.latitude ?: return@forEachIndexed
+                val lon = obj.geoPoint.longitude ?: return@forEachIndexed
+                if (lat !in 22.10..22.62 || lon !in 113.78..114.50) return@forEachIndexed
+
+                val displayName = obj.displayName.ifBlank { obj.name }.trim()
+                if (displayName.isBlank()) return@forEachIndexed
+
+                val addr = obj.address
+                val formattedAddress = addr?.formattedAddress?.trim().orEmpty()
+                    .ifBlank {
+                        listOfNotNull(
+                            addr?.line1?.trim()?.takeIf { it.isNotBlank() },
+                            addr?.line2?.trim()?.takeIf { it.isNotBlank() }
+                        ).joinToString(" ").trim()
+                    }
+                val district = addr?.district
+                    ?.ifBlank { addr.town }
+                    ?.ifBlank { inferHkDistrict(lat, lon) }
+                    ?.trim()
+                    ?: inferHkDistrict(lat, lon)
+                val subDistrict = inferHkSubDistrict(lat, lon, formattedAddress, displayName)
+                val phone = addr?.phone?.trim().orEmpty()
+                val firstSlot = obj.openingHours?.weekDayOpeningList?.firstOrNull()
+                val openTime = firstSlot?.openingTime?.formattedHour?.trim().orEmpty()
+                val closeTime = firstSlot?.closingTime?.formattedHour?.trim().orEmpty()
+                val hours = when {
+                    openTime.isNotBlank() && closeTime.isNotBlank() -> "$openTime - $closeTime"
+                    obj.storeContent.contains(":") -> obj.storeContent.trim()
+                    else -> ""
+                }
+                val id = obj.name.ifBlank { "pns_$index" }
+
+                parsed += SupermarketStore(
+                    id = "pns_$id",
+                    chain = SupermarketChain.PARKNSHOP,
+                    brandLabel = "百佳 PARKnSHOP",
+                    nameZh = displayName,
+                    nameEn = displayName,
+                    district = district,
+                    subDistrict = subDistrict,
+                    address = formattedAddress,
+                    latitude = lat,
+                    longitude = lon,
+                    openingHours = hours,
+                    phone = phone,
+                    source = "pns"
+                )
+            }
+            return parsed
+        }
+
+        private fun buildBranchTitle(baseName: String, branch: String): String {
+            if (branch.isBlank()) return baseName
+            return if (baseName.contains(branch, ignoreCase = true)) {
+                baseName
+            } else {
+                "$baseName ($branch)"
+            }
+        }
+
+        private fun buildOsmAddress(tags: Map<String, String>): String {
+            val fullZh = tags["addr:full:zh-Hant"].orEmpty()
+                .ifBlank { tags["addr:full:zh"].orEmpty() }
+                .ifBlank { tags["addr:zh"].orEmpty() }
+                .ifBlank { tags["addr:full"].orEmpty() }
+                .trim()
+            if (fullZh.isNotBlank()) return fullZh
+
+            val parts = buildList {
+                val place = tags["addr:housename:zh"].orEmpty()
+                    .ifBlank { tags["addr:housename"].orEmpty() }
+                    .ifBlank { tags["addr:place:zh"].orEmpty() }
+                    .ifBlank { tags["addr:place"].orEmpty() }
+                    .ifBlank { tags["addr:mall"].orEmpty() }
+                    .ifBlank { tags["mall"].orEmpty() }
+                    .trim()
+                val street = tags["addr:street:zh-Hant"].orEmpty()
+                    .ifBlank { tags["addr:street:zh"].orEmpty() }
+                    .ifBlank { tags["addr:street"].orEmpty() }
+                    .trim()
+                val houseNumber = tags["addr:housenumber"].orEmpty().trim()
+                val floor = tags["addr:floor"].orEmpty()
+                    .ifBlank { tags["level"].orEmpty() }
+                    .trim()
+                val unit = tags["addr:unit"].orEmpty().trim()
+
+                if (street.isNotBlank() && houseNumber.isNotBlank()) {
+                    add("$street ${houseNumber}號")
+                } else if (street.isNotBlank()) {
+                    add(street)
+                }
+                if (place.isNotBlank()) add(place)
+                if (floor.isNotBlank()) add("${floor}樓")
+                if (unit.isNotBlank()) add("${unit}號舖")
+            }.distinct()
+
+            return parts.joinToString(" ").trim()
+        }
+
+        private fun isGenericStoreName(name: String): Boolean {
+            val clean = name.lowercase(Locale.US)
+                .replace("超級市場", "")
+                .replace("百佳", "")
+                .replace("惠康", "")
+                .replace("parknshop", "")
+                .replace("wellcome", "")
+                .replace("market place", "")
+                .trim()
+            return clean.isBlank()
+        }
+
+        internal fun deduplicateStores(stores: List<SupermarketStore>): List<SupermarketStore> {
+            val result = mutableListOf<SupermarketStore>()
+            for (candidate in stores) {
+                val existingIdx = result.indexOfFirst { existing ->
+                    if (existing.chain != candidate.chain) return@indexOfFirst false
+                    val dist = distanceMetersBetween(
+                        existing.latitude,
+                        existing.longitude,
+                        candidate.latitude,
+                        candidate.longitude
+                    )
+                    when {
+                        dist <= 35.0 -> true
+                        existing.source != candidate.source && dist <= 90.0 -> {
+                            // Merge cross-source OSM pin with official branch pin if one is generic or shares keywords
+                            isGenericStoreName(existing.nameZh) ||
+                                isGenericStoreName(candidate.nameZh) ||
+                                existing.nameZh.contains(candidate.subDistrict) ||
+                                candidate.nameZh.contains(existing.subDistrict)
+                        }
+                        else -> false
+                    }
+                }
+                if (existingIdx < 0) {
+                    result += candidate
+                } else {
+                    val existing = result[existingIdx]
+                    if (richnessScore(candidate) > richnessScore(existing)) {
+                        result[existingIdx] = candidate.copy(
+                            address = candidate.address.ifBlank { existing.address },
+                            openingHours = candidate.openingHours.ifBlank { existing.openingHours },
+                            phone = candidate.phone.ifBlank { existing.phone },
+                            subDistrict = candidate.subDistrict.ifBlank { existing.subDistrict },
+                            nameEn = candidate.nameEn.ifBlank { existing.nameEn }
+                        )
+                    } else {
+                        result[existingIdx] = existing.copy(
+                            address = existing.address.ifBlank { candidate.address },
+                            openingHours = existing.openingHours.ifBlank { candidate.openingHours },
+                            phone = existing.phone.ifBlank { candidate.phone },
+                            subDistrict = existing.subDistrict.ifBlank { candidate.subDistrict },
+                            nameEn = existing.nameEn.ifBlank { candidate.nameEn }
+                        )
+                    }
+                }
+            }
+            return result
+        }
+
+        private fun richnessScore(store: SupermarketStore): Int {
+            var score = 0
+            if (store.source in setOf("wellcome_api", "marketplace_api", "pns")) score += 6
+            if (store.hasDetailedAddress) score += 5
+            if (store.phone.isNotBlank()) score += 3
+            if (store.openingHours.isNotBlank()) score += 2
+            if (store.nameZh.any { it.code in 0x4E00..0x9FFF } && !isGenericStoreName(store.nameZh)) score += 2
+            return score
+        }
+
+        internal fun findNearestByChain(
+            stores: List<SupermarketStore>,
+            userLat: Double,
+            userLon: Double
+        ): NearestStoresRecommendation {
+            val nearestPns = stores
+                .asSequence()
+                .filter { it.chain == SupermarketChain.PARKNSHOP }
+                .map { it to distanceMetersBetween(userLat, userLon, it.latitude, it.longitude) }
+                .minByOrNull { it.second }
+
+            val nearestWellcome = stores
+                .asSequence()
+                .filter { it.chain == SupermarketChain.WELLCOME }
+                .map { it to distanceMetersBetween(userLat, userLon, it.latitude, it.longitude) }
+                .minByOrNull { it.second }
+
+            return NearestStoresRecommendation(
+                nearestParknshop = nearestPns,
+                nearestWellcome = nearestWellcome
+            )
+        }
+    }
+
+    suspend fun getHongKongStores(forceRefresh: Boolean = false): Result<List<SupermarketStore>> =
+        withContext(Dispatchers.IO) {
+            loadMutex.withLock {
+                if (!forceRefresh) {
+                    memoryCache?.takeIf { it.isNotEmpty() }?.let {
+                        return@withLock Result.success(it)
+                    }
+                    readCacheIfFresh(ignoreExpiry = false)?.takeIf { it.isNotEmpty() }?.let { cached ->
+                        memoryCache = cached
+                        return@withLock Result.success(cached)
+                    }
+                }
+
+                val fetched = fetchAllStoresFromNetwork()
+                if (fetched.isNotEmpty()) {
+                    memoryCache = fetched
+                    writeCache(fetched)
+                    return@withLock Result.success(fetched)
+                }
+
+                readCacheIfFresh(ignoreExpiry = true)?.takeIf { it.isNotEmpty() }?.let { stale ->
+                    memoryCache = stale
+                    return@withLock Result.success(stale)
+                }
+
+                Result.failure(Exception("無法取得全港百佳及惠康分店資料，請檢查網絡連線"))
+            }
+        }
+
+    suspend fun enrichStoreAddressIfBlank(store: SupermarketStore): SupermarketStore =
+        withContext(Dispatchers.IO) {
+            if (store.hasDetailedAddress) return@withContext store
+            val url =
+                "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${store.latitude}&lon=${store.longitude}&zoom=18&addressdetails=1&accept-language=zh-HK,en"
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", OSM_USER_AGENT)
+                .get()
+                .build()
+
+            val resolved = runCatching {
+                httpClient.newCall(request).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use null
+                    val body = resp.body?.string().orEmpty()
+                    if (body.isBlank()) return@use null
+                    val dto = nominatimAdapter.fromJson(body) ?: return@use null
+                    val addr = dto.address
+                    val districtPart = addr["suburb"].orEmpty()
+                        .ifBlank { addr["city_district"].orEmpty() }
+                        .trim()
+                    val areaPart = addr["quarter"].orEmpty()
+                        .ifBlank { addr["neighbourhood"].orEmpty() }
+                        .ifBlank { addr["village"].orEmpty() }
+                        .trim()
+                    val roadPart = addr["road"]?.takeIf { it.isNotBlank() }?.let { road ->
+                        val house = addr["house_number"]?.trim().orEmpty()
+                        if (house.isNotBlank()) "$road ${house}號" else road
+                    }.orEmpty()
+                    val buildingPart = addr["mall"].orEmpty()
+                        .ifBlank { addr["retail"].orEmpty() }
+                        .ifBlank { addr["commercial"].orEmpty() }
+                        .ifBlank { addr["building"].orEmpty() }
+                        .trim()
+
+                    val concise = listOf(districtPart, areaPart, roadPart, buildingPart)
+                        .filter { it.isNotBlank() }
+                        .distinct()
+                        .joinToString(" ")
+                        .trim()
+                    concise.ifBlank { dto.displayName.trim() }
+                }
+            }.getOrNull()
+
+            if (!resolved.isNullOrBlank()) {
+                val updatedSub = inferHkSubDistrict(store.latitude, store.longitude, resolved, store.nameZh)
+                val updated = store.copy(
+                    address = resolved,
+                    subDistrict = updatedSub
+                )
+                memoryCache = memoryCache?.map { if (it.id == store.id) updated else it }
+                memoryCache?.let { writeCache(it) }
+                updated
+            } else {
+                store
+            }
+        }
+
+    suspend fun geocodeHkPlace(query: String): DeviceLocation? = withContext(Dispatchers.IO) {
+        val trimmed = query.trim()
+        if (trimmed.isBlank()) return@withContext null
+        val encoded = URLEncoder.encode(trimmed, "UTF-8")
+        val url =
+            "https://nominatim.openstreetmap.org/search?format=jsonv2&q=$encoded&countrycodes=hk&viewbox=113.80,22.58,114.46,22.14&bounded=1&limit=1&accept-language=zh-HK,en"
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", OSM_USER_AGENT)
+            .get()
+            .build()
+        runCatching {
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use null
+                val body = resp.body?.string().orEmpty()
+                if (body.isBlank()) return@use null
+                val list = nominatimSearchAdapter.fromJson(body).orEmpty()
+                val first = list.firstOrNull() ?: return@use null
+                val lat = first.lat.toDoubleOrNull() ?: return@use null
+                val lon = first.lon.toDoubleOrNull() ?: return@use null
+                if (lat in 22.10..22.62 && lon in 113.78..114.50) {
+                    DeviceLocation(lat, lon)
+                } else {
+                    null
+                }
+            }
+        }.getOrNull()
+    }
+
+    private suspend fun fetchAllStoresFromNetwork(): List<SupermarketStore> = coroutineScope {
+        val wellcomeDeferred = async { fetchFromWellcomeGroupApi(isMarketPlace = false) }
+        val marketplaceDeferred = async { fetchFromWellcomeGroupApi(isMarketPlace = true) }
+        val overpassDeferred = async { fetchFromOverpass() }
+        val pnsDeferred = async {
+            val apiStores = fetchFromPnsApi()
+            if (apiStores.isNotEmpty()) apiStores else fetchFromPnsWebView()
+        }
+
+        val wellcomeStores = wellcomeDeferred.await()
+        val mpStores = marketplaceDeferred.await()
+        val pnsStores = pnsDeferred.await()
+        val overpassStores = overpassDeferred.await()
+
+        // Official APIs come first so their full addresses & phone numbers take precedence
+        deduplicateStores(wellcomeStores + mpStores + pnsStores + overpassStores)
+    }
+
+    private fun fetchFromWellcomeGroupApi(isMarketPlace: Boolean): List<SupermarketStore> {
+        val initUrl = if (isMarketPlace) MARKETPLACE_INIT_URL else WELLCOME_INIT_URL
+        val storesUrl = if (isMarketPlace) MARKETPLACE_STORES_URL else WELLCOME_STORES_URL
+        val origin = if (isMarketPlace) "https://www.marketplacehk.com" else "https://www.wellcome.com.hk"
+        val referer = "$origin/zh-hant/store_locator"
+        val domainFlag = if (isMarketPlace) "marketplace" else "wellcome"
+
+        return runCatching {
+            val initBody = """{"param":{},"comm":{}}""".toRequestBody(JSON_MEDIA_TYPE)
+            val initReq = Request.Builder()
+                .url(initUrl)
+                .post(initBody)
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .header("Accept", "application/json, text/plain, */*")
+                .header("domain-flag", domainFlag)
+                .header("Origin", origin)
+                .header("Referer", "$origin/")
+                .build()
+
+            val initData = runCatching {
+                httpClient.newCall(initReq).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use null
+                    val text = resp.body?.string().orEmpty()
+                    wellcomeInitAdapter.fromJson(text)?.data
+                }
+            }.getOrNull()
+
+            val venderId = initData?.venderId ?: 5
+            val venderBrandId = initData?.venderBrandId ?: if (isMarketPlace) 5 else 6
+            val dmTenantId = initData?.dmTenantId ?: if (isMarketPlace) 0 else 15
+
+            val payload =
+                """{"param":{"venderBrandId":$venderBrandId},"comm":{"venderId":$venderId,"venderBrandId":$venderBrandId,"dmTenantId":$dmTenantId}}"""
+                    .toRequestBody(JSON_MEDIA_TYPE)
+
+            val storeReq = Request.Builder()
+                .url(storesUrl)
+                .post(payload)
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .header("Accept", "application/json, text/plain, */*")
+                .header("Accept-Language", "zh-HK,zh-Hant;q=0.9,en;q=0.8")
+                .header("domain-flag", domainFlag)
+                .header("Origin", origin)
+                .header("Referer", referer)
+                .build()
+
+            httpClient.newCall(storeReq).execute().use { resp ->
+                if (!resp.isSuccessful) return@use emptyList()
+                val body = resp.body?.string().orEmpty()
+                parseWellcomeApiJson(body, isMarketPlace = isMarketPlace)
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun fetchFromOverpass(): List<SupermarketStore> {
+        for (endpoint in OVERPASS_ENDPOINTS) {
+            val result = runCatching {
+                val body = FormBody.Builder()
+                    .add("data", OVERPASS_HK_QUERY.trimIndent())
+                    .build()
+                val req = Request.Builder()
+                    .url(endpoint)
+                    .header("User-Agent", OSM_USER_AGENT)
+                    .header("Accept", "application/json")
+                    .post(body)
+                    .build()
+                overpassClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use emptyList()
+                    val text = resp.body?.string().orEmpty()
+                    parseOverpassStoresJson(text)
+                }
+            }.getOrDefault(emptyList())
+            if (result.isNotEmpty()) return result
+        }
+        return emptyList()
+    }
+
+    private fun fetchFromPnsApi(): List<SupermarketStore> {
+        return runCatching {
+            val req = Request.Builder()
+                .url(PNS_STORES_API_URL)
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .header("Accept", "application/json, text/plain, */*")
+                .header("Accept-Language", "zh-HK,zh-Hant;q=0.9,en;q=0.8")
+                .header("Origin", "https://www.pns.hk")
+                .header("Referer", "https://www.pns.hk/")
+                .get()
+                .build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use emptyList()
+                val text = resp.body?.string().orEmpty()
+                parsePnsStoresJson(text)
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private suspend fun fetchFromPnsWebView(): List<SupermarketStore> {
+        if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
+            return emptyList()
+        }
+        val jsonText = withTimeoutOrNull(11_000L) {
+            withContext(Dispatchers.Main) {
+                val deferred = CompletableDeferred<String?>()
+                val webView = WebView(context.applicationContext)
+                var pollJob: kotlinx.coroutines.Job? = null
+                try {
+                    webView.settings.apply {
+                        javaScriptEnabled = true
+                        domStorageEnabled = true
+                        loadsImagesAutomatically = false
+                        blockNetworkImage = true
+                        userAgentString = BROWSER_USER_AGENT
+                    }
+
+                    val probeScript = """
+                        (function() {
+                          try {
+                            if (window.__pnsStoresJson) return window.__pnsStoresJson;
+                            var ngEl = document.getElementById('ng-state');
+                            if (ngEl && ngEl.textContent && ngEl.textContent.indexOf('"stores"') >= 0) {
+                              var st = JSON.parse(ngEl.textContent);
+                              var s = JSON.stringify(st);
+                              if (s.indexOf('"geoPoint"') >= 0) return s;
+                            }
+                            if (!window.__pnsStoresFetching) {
+                              window.__pnsStoresFetching = true;
+                              fetch('$PNS_STORES_API_URL', { headers: { 'Accept': 'application/json' } })
+                                .then(function(r){ return r.ok ? r.text() : ''; })
+                                .then(function(t){ if (t && t.indexOf('"stores"') >= 0) window.__pnsStoresJson = t; })
+                                .catch(function(){});
+                            }
+                          } catch (e) {}
+                          return '';
+                        })();
+                    """.trimIndent()
+
+                    var startedPolling = false
+                    webView.webViewClient = object : WebViewClient() {
+                        override fun shouldInterceptRequest(
+                            view: WebView?,
+                            request: WebResourceRequest?
+                        ): WebResourceResponse? {
+                            val u = request?.url?.toString().orEmpty()
+                            if (u.endsWith(".png") || u.endsWith(".jpg") || u.endsWith(".webp") || u.endsWith(".woff2")) {
+                                return WebResourceResponse("text/plain", "utf-8", null)
+                            }
+                            return super.shouldInterceptRequest(view, request)
+                        }
+
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            if (startedPolling || deferred.isCompleted) return
+                            startedPolling = true
+                            pollJob = launch {
+                                repeat(14) {
+                                    if (deferred.isCompleted) return@launch
+                                    webView.evaluateJavascript(probeScript) { raw ->
+                                        val clean = raw
+                                            ?.trim()
+                                            ?.removePrefix("\"")
+                                            ?.removeSuffix("\"")
+                                            ?.replace("\\\"", "\"")
+                                            ?.replace("\\\\", "\\")
+                                            .orEmpty()
+                                        if (clean.contains("\"stores\"") && clean.length > 100) {
+                                            deferred.complete(clean)
+                                        }
+                                    }
+                                    delay(550L)
+                                }
+                                if (!deferred.isCompleted) deferred.complete(null)
+                            }
+                        }
+                    }
+
+                    webView.loadUrl(PNS_STORE_LOCATOR_URL)
+                    deferred.await()
+                } catch (_: Throwable) {
+                    null
+                } finally {
+                    pollJob?.cancel()
+                    runCatching {
+                        webView.stopLoading()
+                        webView.destroy()
+                    }
+                }
+            }
+        } ?: return emptyList()
+
+        return parsePnsStoresJson(jsonText)
+    }
+
+    private fun cacheFile(): File = File(context.filesDir, CACHE_FILE_NAME)
+
+    private fun readCacheIfFresh(ignoreExpiry: Boolean): List<SupermarketStore>? {
+        val file = cacheFile()
+        if (!file.exists()) return null
+        if (!ignoreExpiry && (System.currentTimeMillis() - file.lastModified()) > CACHE_TTL_MS) {
+            return null
+        }
+        return runCatching {
+            listAdapter.fromJson(file.readText())
+        }.getOrNull()
+    }
+
+    private fun writeCache(stores: List<SupermarketStore>) {
+        runCatching {
+            cacheFile().writeText(listAdapter.toJson(stores))
+        }
+    }
+}

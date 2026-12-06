@@ -1,0 +1,467 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 12 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSharedListMember(listId) {
+      return exists(/databases/$(database)/documents/sharedLists/$(listId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/sharedLists/$(listId)).data.memberUids;
+    }
+
+    function isSharedListOwner(listId) {
+      return exists(/databases/$(database)/documents/sharedLists/$(listId)) &&
+        get(/databases/$(database)/documents/sharedLists/$(listId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidShoppingList(data, uid) {
+      return data.userId == uid &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+        data.colorHex is string && data.colorHex.size() <= 16 &&
+        data.iconName is string && data.iconName.size() <= 50 &&
+        (!('budget' in data) || (data.budget is number && data.budget >= 0)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidShoppingItem(data, uid) {
+      return data.userId == uid &&
+        data.listId is string && data.listId.size() > 0 && data.listId.size() <= 128 &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+        data.category is string && data.category.size() <= 50 &&
+        data.quantity is int && data.quantity >= 1 && data.quantity <= 99999 &&
+        data.isPurchased is bool &&
+        (!('unit' in data) || (data.unit is string && data.unit.size() <= 20)) &&
+        (!('price' in data) || (data.price is number && data.price >= 0)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        (!('storeName' in data) || (data.storeName is string && data.storeName.size() <= 50)) &&
+        (!('expiryDate' in data) || data.expiryDate is timestamp) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStorageItem(data, uid) {
+      return data.userId == uid &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 50 &&
+        data.quantity is int && data.quantity >= 0 && data.quantity <= 99999 &&
+        (!('unit' in data) || (data.unit is string && data.unit.size() <= 20)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPriceWatch(data, uid) {
+      return data.userId == uid &&
+        data.productName is string && data.productName.size() > 0 && data.productName.size() <= 120 &&
+        data.searchKeyword is string && data.searchKeyword.size() > 0 && data.searchKeyword.size() <= 80 &&
+        (!('itemCode' in data) || (data.itemCode is string && data.itemCode.size() <= 80)) &&
+        (!('targetPrice' in data) || (data.targetPrice is number && data.targetPrice >= 0)) &&
+        data.notifyOnPromo is bool &&
+        data.notifyOnPriceDrop is bool &&
+        data.hasActivePromo is bool &&
+        data.hasPriceDrop is bool &&
+        data.isUnreadAlert is bool &&
+        data.lastCheckedAtMillis is int &&
+        data.lastAlertedAtMillis is int &&
+        (!('lastWellcomePrice' in data) || (data.lastWellcomePrice is number && data.lastWellcomePrice >= 0)) &&
+        (!('lastWellcomeOffer' in data) || (data.lastWellcomeOffer is string && data.lastWellcomeOffer.size() <= 200)) &&
+        (!('lastParknshopPrice' in data) || (data.lastParknshopPrice is number && data.lastParknshopPrice >= 0)) &&
+        (!('lastParknshopOffer' in data) || (data.lastParknshopOffer is string && data.lastParknshopOffer.size() <= 200)) &&
+        (!('lastLowestPrice' in data) || (data.lastLowestPrice is number && data.lastLowestPrice >= 0)) &&
+        (!('lastBestStore' in data) || (data.lastBestStore is string && data.lastBestStore.size() <= 60)) &&
+        (!('baselinePrice' in data) || (data.baselinePrice is number && data.baselinePrice >= 0)) &&
+        (!('alertSummary' in data) || (data.alertSummary is string && data.alertSummary.size() <= 240)) &&
+        (!('lastAlertSignature' in data) || (data.lastAlertSignature is string && data.lastAlertSignature.size() <= 200)) &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // The shared iOS/Android schema stores presets as an array of maps.
+    // Rules validate the document envelope and size; Firestore Rules has no list
+    // iteration primitive for validating every nested map, so clients validate each item.
+    function isValidPresetSettings(data) {
+      return data.keys().hasAll(['items', 'updatedAt']) &&
+        data.keys().hasOnly(['items', 'updatedAt']) &&
+        data.items is list && data.items.size() <= 100 &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSharedList(data) {
+      return data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128 &&
+        data.ownerName is string && data.ownerName.size() > 0 && data.ownerName.size() <= 80 &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+        data.colorHex is string && data.colorHex.size() <= 16 &&
+        data.iconName is string && data.iconName.size() <= 50 &&
+        (!('budget' in data) || (data.budget is number && data.budget >= 0)) &&
+        isValidInviteCode(data.inviteCode) &&
+        data.memberUids is list && data.memberUids.size() <= 20 &&
+        (data.memberUids.size() >= 1 || data.get('status', 'active') == 'dissolved') &&
+        (data.ownerId in data.memberUids || data.get('status', 'active') == 'dissolved') &&
+        (data.memberUids.size() == 0 || data.memberUids[0] is string) &&
+        (!('status' in data) || data.status in ['active', 'dissolved']) &&
+        (!('dissolvedAt' in data) || data.dissolvedAt is timestamp) &&
+        (!('dissolvedBy' in data) || (data.dissolvedBy is string && data.dissolvedBy.size() <= 128)) &&
+        (!('joinCodeAttempt' in data) || isValidInviteCode(data.joinCodeAttempt)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSharedMember(data) {
+      return data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
+        data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 80 &&
+        data.role in ['owner', 'editor'] &&
+        data.joinedAt is timestamp && data.joinedAt <= request.time;
+    }
+
+    function isValidSharedShoppingItem(data, listId) {
+      return data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+        data.listId == listId &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+        data.category is string && data.category.size() <= 50 &&
+        data.quantity is int && data.quantity >= 1 && data.quantity <= 99999 &&
+        data.isPurchased is bool &&
+        (!('unit' in data) || (data.unit is string && data.unit.size() <= 20)) &&
+        (!('price' in data) || (data.price is number && data.price >= 0)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        (!('storeName' in data) || (data.storeName is string && data.storeName.size() <= 50)) &&
+        (!('expiryDate' in data) || data.expiryDate is timestamp) &&
+        data.updatedByUid is string && data.updatedByUid.size() > 0 && data.updatedByUid.size() <= 128 &&
+        data.updatedByName is string && data.updatedByName.size() > 0 && data.updatedByName.size() <= 80 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidListInvite(data) {
+      return isValidId(data.listId) &&
+        data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128 &&
+        data.listName is string && data.listName.size() > 0 && data.listName.size() <= 100 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      // Direct user document
+      allow get: if isSignedIn() && request.auth.uid == userId;
+
+      match /lists/{listId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          request.auth.uid == userId &&
+          isValidId(listId) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll(['userId', 'name', 'colorHex', 'iconName', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'colorHex', 'iconName', 'budget', 'createdAt', 'updatedAt']) &&
+          isValidShoppingList(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+          request.auth.uid == userId &&
+          isValidId(listId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidShoppingList(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'colorHex', 'iconName', 'budget', 'updatedAt']);
+
+        allow delete: if isSignedIn() &&
+          request.auth.uid == userId &&
+          isValidId(listId);
+      }
+
+      match /items/{itemId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          request.auth.uid == userId &&
+          isValidId(itemId) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll(['userId', 'listId', 'name', 'category', 'quantity', 'isPurchased', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'listId', 'name', 'category', 'quantity', 'unit', 'price', 'isPurchased', 'notes', 'storeName', 'expiryDate', 'createdAt', 'updatedAt']) &&
+          isValidShoppingItem(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+          request.auth.uid == userId &&
+          isValidId(itemId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidShoppingItem(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'quantity', 'unit', 'price', 'isPurchased', 'notes', 'storeName', 'expiryDate', 'listId', 'updatedAt']);
+
+        allow delete: if isSignedIn() &&
+          request.auth.uid == userId &&
+          isValidId(itemId);
+      }
+
+      match /storageItems/{itemId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          request.auth.uid == userId &&
+          isValidId(itemId) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll(['userId', 'name', 'category', 'quantity', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'category', 'quantity', 'unit', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidStorageItem(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+          request.auth.uid == userId &&
+          isValidId(itemId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidStorageItem(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'quantity', 'unit', 'notes', 'updatedAt']);
+
+        allow delete: if isSignedIn() &&
+          request.auth.uid == userId &&
+          isValidId(itemId);
+      }
+
+      match /priceWatches/{watchId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          request.auth.uid == userId &&
+          isValidId(watchId) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll(['userId', 'productName', 'searchKeyword', 'notifyOnPromo', 'notifyOnPriceDrop', 'hasActivePromo', 'hasPriceDrop', 'isUnreadAlert', 'lastCheckedAtMillis', 'lastAlertedAtMillis', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'itemCode', 'productName', 'searchKeyword', 'targetPrice', 'notifyOnPromo', 'notifyOnPriceDrop', 'lastWellcomePrice', 'lastWellcomeOffer', 'lastParknshopPrice', 'lastParknshopOffer', 'lastLowestPrice', 'lastBestStore', 'baselinePrice', 'hasActivePromo', 'hasPriceDrop', 'alertSummary', 'lastAlertSignature', 'isUnreadAlert', 'lastCheckedAtMillis', 'lastAlertedAtMillis', 'imageUrl', 'createdAt', 'updatedAt']) &&
+          isValidPriceWatch(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+          request.auth.uid == userId &&
+          isValidId(watchId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidPriceWatch(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['itemCode', 'productName', 'searchKeyword', 'targetPrice', 'notifyOnPromo', 'notifyOnPriceDrop', 'lastWellcomePrice', 'lastWellcomeOffer', 'lastParknshopPrice', 'lastParknshopOffer', 'lastLowestPrice', 'lastBestStore', 'baselinePrice', 'hasActivePromo', 'hasPriceDrop', 'alertSummary', 'lastAlertSignature', 'isUnreadAlert', 'lastCheckedAtMillis', 'lastAlertedAtMillis', 'imageUrl', 'updatedAt']);
+
+        allow delete: if isSignedIn() &&
+          request.auth.uid == userId &&
+          isValidId(watchId);
+      }
+
+      // 快捷品項：單一文件 users/{uid}/presetSettings/quickPresets（iOS / Android 共用）
+      match /presetSettings/{docId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && docId == 'quickPresets';
+
+        allow create, update: if isSignedIn() &&
+          request.auth.uid == userId &&
+          docId == 'quickPresets' &&
+          isValidPresetSettings(incoming());
+
+        allow delete: if isSignedIn() &&
+          request.auth.uid == userId &&
+          docId == 'quickPresets';
+      }
+    }
+
+    // Collaborative Shared Lists
+    match /sharedLists/{listId} {
+      allow get: if isSignedIn() && isValidId(listId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+        isValidId(listId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().memberUids.size() == 1 &&
+        incoming().memberUids[0] == request.auth.uid &&
+        incoming().keys().hasAll(['ownerId', 'ownerName', 'name', 'colorHex', 'iconName', 'inviteCode', 'memberUids', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'ownerName', 'name', 'colorHex', 'iconName', 'budget', 'inviteCode', 'memberUids', 'createdAt', 'updatedAt']) &&
+        isValidSharedList(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(listId) &&
+        isValidSharedList(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().ownerName == existing().ownerName &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Action 1: Owner manages list metadata, members, or invite code
+          (
+            request.auth.uid == existing().ownerId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'colorHex', 'iconName', 'budget', 'inviteCode', 'memberUids', 'updatedAt'])
+          ) ||
+          // Action 2: Collaborator edits list metadata (name, color, icon, budget)
+          (
+            request.auth.uid in existing().memberUids &&
+            incoming().memberUids == existing().memberUids &&
+            incoming().inviteCode == existing().inviteCode &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'colorHex', 'iconName', 'budget', 'updatedAt'])
+          ) ||
+          // Action 3: Non-member joins via valid active invite code (self-addition only)
+          (
+            !(request.auth.uid in existing().memberUids) &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+            incoming().inviteCode == existing().inviteCode &&
+            ('joinCodeAttempt' in incoming()) &&
+            incoming().joinCodeAttempt == existing().inviteCode &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'joinCodeAttempt', 'updatedAt']) &&
+            exists(/databases/$(database)/documents/listInvites/$(existing().inviteCode))
+          ) ||
+          // Action 4: Non-owner member leaves the shared list (self-removal only)
+          (
+            request.auth.uid in existing().memberUids &&
+            request.auth.uid != existing().ownerId &&
+            !(request.auth.uid in incoming().memberUids) &&
+            existing().memberUids.hasAll(incoming().memberUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+            incoming().inviteCode == existing().inviteCode &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+          ) ||
+          // Action 5: Owner dissolves the list (marks dissolved, removes self;
+          // remaining members keep read access so they can save a copy)
+          (
+            request.auth.uid == existing().ownerId &&
+            existing().get('status', 'active') != 'dissolved' &&
+            incoming().status == 'dissolved' &&
+            incoming().dissolvedBy == request.auth.uid &&
+            incoming().dissolvedAt is timestamp &&
+            !(request.auth.uid in incoming().memberUids) &&
+            existing().memberUids.hasAll(incoming().memberUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+            incoming().inviteCode == existing().inviteCode &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'dissolvedAt', 'dissolvedBy', 'memberUids', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() &&
+        isValidId(listId) &&
+        (
+          existing().ownerId == request.auth.uid ||
+          // Dissolved list cleanup: last pending member removed themselves (empty shell)
+          (existing().get('status', 'active') == 'dissolved' && existing().memberUids.size() == 0) ||
+          // Dissolved list expired (30 days): a remaining member may clean up
+          (existing().get('status', 'active') == 'dissolved' &&
+            request.auth.uid in existing().memberUids &&
+            request.time > existing().get('dissolvedAt', request.time) + duration.value(30, 'd'))
+        );
+
+      match /members/{memberId} {
+        allow get, list: if isSignedIn() && isSharedListMember(listId);
+
+        allow create: if isSignedIn() &&
+          isValidId(listId) &&
+          isValidId(memberId) &&
+          request.auth.uid == memberId &&
+          incoming().uid == memberId &&
+          incoming().keys().hasAll(['uid', 'displayName', 'role', 'joinedAt']) &&
+          incoming().keys().hasOnly(['uid', 'displayName', 'role', 'joinedAt']) &&
+          isValidSharedMember(incoming()) &&
+          isSharedListMember(listId) &&
+          (incoming().role == 'editor' || (incoming().role == 'owner' && isSharedListOwner(listId)));
+
+        allow update: if isSignedIn() &&
+          isValidId(listId) &&
+          isValidId(memberId) &&
+          request.auth.uid == memberId &&
+          isValidSharedMember(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().role == existing().role &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName']) &&
+          isSharedListMember(listId);
+
+        allow delete: if isSignedIn() &&
+          isValidId(listId) &&
+          isValidId(memberId) &&
+          (request.auth.uid == memberId || isSharedListOwner(listId));
+      }
+
+      match /items/{itemId} {
+        allow get, list: if isSignedIn() && isSharedListMember(listId);
+
+        allow create: if isSignedIn() &&
+          isValidId(listId) &&
+          isValidId(itemId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().updatedByUid == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'listId', 'name', 'category', 'quantity', 'isPurchased', 'updatedByUid', 'updatedByName', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'listId', 'name', 'category', 'quantity', 'unit', 'price', 'isPurchased', 'notes', 'storeName', 'expiryDate', 'updatedByUid', 'updatedByName', 'createdAt', 'updatedAt']) &&
+          isValidSharedShoppingItem(incoming(), listId) &&
+          isSharedListMember(listId);
+
+        allow update: if isSignedIn() &&
+          isValidId(listId) &&
+          isValidId(itemId) &&
+          isValidSharedShoppingItem(incoming(), listId) &&
+          incoming().userId == existing().userId &&
+          incoming().listId == existing().listId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedByUid == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'quantity', 'unit', 'price', 'isPurchased', 'notes', 'storeName', 'expiryDate', 'updatedByUid', 'updatedByName', 'updatedAt']) &&
+          isSharedListMember(listId);
+
+        allow delete: if isSignedIn() &&
+          isValidId(listId) &&
+          isValidId(itemId) &&
+          isSharedListMember(listId);
+      }
+
+      // Member-left notices for the owner
+      match /notices/{noticeId} {
+        allow get, list: if isSignedIn() && isSharedListOwner(listId);
+
+        allow create: if isSignedIn() &&
+          isValidId(listId) &&
+          isValidId(noticeId) &&
+          incoming().uid == request.auth.uid &&
+          incoming().type == 'memberLeft' &&
+          incoming().keys().hasAll(['type', 'uid', 'name', 'createdAt']) &&
+          incoming().keys().hasOnly(['type', 'uid', 'name', 'createdAt']) &&
+          incoming().name is string && incoming().name.size() > 0 && incoming().name.size() <= 80 &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          isSharedListMember(listId);
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() && isSharedListOwner(listId);
+      }
+    }
+
+    // Invite codes lookup (single-document get only; list strictly forbidden)
+    match /listInvites/{inviteCode} {
+      allow get: if isSignedIn() && isValidInviteCode(inviteCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+        isValidInviteCode(inviteCode) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['listId', 'ownerId', 'listName', 'createdAt']) &&
+        incoming().keys().hasOnly(['listId', 'ownerId', 'listName', 'createdAt']) &&
+        isValidListInvite(incoming()) &&
+        isSharedListOwner(incoming().listId);
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() &&
+        isValidInviteCode(inviteCode) &&
+        existing().ownerId == request.auth.uid;
+    }
+  }
+}

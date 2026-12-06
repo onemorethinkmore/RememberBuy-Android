@@ -1,0 +1,532 @@
+package com.example.util
+
+enum class AppLanguage(val code: String, val displayName: String) {
+    ZH("zh", "繁體中文"),
+    EN("en", "English")
+}
+
+object Strings {
+    fun appName(lang: AppLanguage) = if (lang == AppLanguage.EN) "Remember To Buy" else "記住買"
+    fun shoppingListsTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Shopping Lists" else "採購清單"
+    fun defaultListName(lang: AppLanguage) = if (lang == AppLanguage.EN) "Daily List" else "日常清單"
+    fun createNewList(lang: AppLanguage) = if (lang == AppLanguage.EN) "New List" else "建立新清單"
+    fun shoppingProgress(lang: AppLanguage) = if (lang == AppLanguage.EN) "Shopping Progress" else "採購進度"
+    fun itemsCount(completed: Int, total: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "$completed / $total items" else "$completed / $total 項"
+    fun budgetPlanning(lang: AppLanguage) = if (lang == AppLanguage.EN) "Budget" else "預算規劃"
+    fun estTotal(lang: AppLanguage) = if (lang == AppLanguage.EN) "Est. Total" else "預估金額"
+    fun quickPresets(lang: AppLanguage) = if (lang == AppLanguage.EN) "Quick Presets (HKD):" else "一鍵常備快捷 (港元)："
+    fun editPresets(lang: AppLanguage) = if (lang == AppLanguage.EN) "Edit Presets" else "自訂快捷"
+    fun searchPlaceholder(lang: AppLanguage) = if (lang == AppLanguage.EN) "Search items or notes..." else "搜尋品項或備註..."
+    fun clearSearch(lang: AppLanguage) = if (lang == AppLanguage.EN) "Clear search" else "清除搜尋"
+
+    // Filter Tabs
+    fun filterAll(count: Int, lang: AppLanguage) = if (lang == AppLanguage.EN) "All ($count)" else "全部 ($count)"
+    fun filterToBuy(count: Int, lang: AppLanguage) = if (lang == AppLanguage.EN) "To Buy ($count)" else "待購買 ($count)"
+    fun filterPurchased(count: Int, lang: AppLanguage) = if (lang == AppLanguage.EN) "Purchased ($count)" else "已購買 ($count)"
+
+    // Categories (11 Built-in Categories + User Custom Categories with Icons)
+    fun normalizeCategory(category: String, @Suppress("UNUSED_PARAMETER") itemName: String = ""): String {
+        return CategoryCatalog.sanitizeCategory(category)
+    }
+
+    fun normalizeUnit(unit: String): String {
+        val trimmed = unit.trim()
+        return when {
+            trimmed.equals("kg", ignoreCase = true) -> "公斤"
+            trimmed.isEmpty() -> "個"
+            else -> trimmed
+        }
+    }
+
+    fun category(name: String, lang: AppLanguage): String {
+        val resolved = CategoryCatalog.sanitizeCategory(name).let {
+            if (name.trim() == "全部") "全部" else it
+        }
+        if (lang == AppLanguage.ZH) return resolved
+        return when (resolved) {
+            "全部" -> "All"
+            "蔬菜" -> "Vegetables"
+            "生果" -> "Fruits"
+            "肉品" -> "Meat"
+            "海鮮" -> "Seafood"
+            "飲料" -> "Drinks"
+            "零食" -> "Snacks"
+            "乾貨" -> "Pantry"
+            "調味料" -> "Condiments"
+            "日常用品" -> "Household"
+            "冷凍" -> "Frozen"
+            "其他" -> "Others"
+            "生鮮" -> "Fresh Food"
+            "日用品" -> "Daily Needs"
+            else -> resolved
+        }
+    }
+
+    fun categoryIcon(
+        name: String,
+        customIcons: Map<String, String> = CategoryCatalog.customIconRegistry
+    ): androidx.compose.ui.graphics.vector.ImageVector {
+        return CategoryCatalog.iconForCategory(name, customIcons)
+    }
+
+    fun categoryEmoji(name: String): String {
+        return when (name.trim()) {
+            "全部" -> "🛒"
+            "蔬菜", "生鮮" -> "🥬"
+            "生果" -> "🍎"
+            "肉品" -> "🥩"
+            "海鮮" -> "🐟"
+            "飲料" -> "☕"
+            "零食" -> "🍪"
+            "乾貨" -> "📦"
+            "調味料" -> "🧂"
+            "日常用品", "日用品" -> "🧴"
+            "冷凍" -> "❄️"
+            "其他", "其它" -> "🏷️"
+            else -> "📌"
+        }
+    }
+
+    fun inlineQuickAddPlaceholder(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Quick add item (e.g. Milk, Eggs)..." else "快速新增品項（如：鮮奶、番茄）..."
+
+    fun quickAddShort(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add" else "加入"
+    fun spentAmountLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "In Cart" else "已購金額"
+    fun remainingBudgetLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Remaining" else "剩餘預算"
+    fun overBudgetLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Over Budget" else "超出預算"
+    fun allDoneBadge(lang: AppLanguage) = if (lang == AppLanguage.EN) "All Collected!" else "已全數採購！"
+
+    // Voice-to-Text
+    fun voiceInputDesc(lang: AppLanguage) = if (lang == AppLanguage.EN) "Voice input" else "語音口述新增"
+    fun voiceStopDesc(lang: AppLanguage) = if (lang == AppLanguage.EN) "Stop listening" else "停止聆聽"
+    fun voiceListening(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Listening... say items (e.g. Milk, 2 eggs)" else "正在聆聽…請說出商品（如：鮮奶兩盒、蘋果）"
+    fun voicePermissionNeeded(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Microphone permission is needed for voice input" else "需要麥克風權限才能使用語音口述新增"
+    fun voiceUnavailable(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Speech recognition is not available on this device" else "此裝置暫不支援系統語音辨識服務"
+    fun voiceNoSpeech(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Didn't catch that, please try again" else "未能辨識語音內容，請再說一次"
+    fun voiceAddedSuccess(summary: String, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Added by voice: $summary" else "已語音新增：$summary"
+    fun voiceDialogFilled(name: String, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Voice recognized: $name" else "語音已填入：$name"
+
+    // Units
+    fun unit(name: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ZH) {
+            return if (name.equals("kg", ignoreCase = true)) "公斤" else name
+        }
+        return when (name.lowercase()) {
+            "個" -> "pcs"
+            "隻" -> "pcs"
+            "排" -> "pack"
+            "瓶" -> "btl"
+            "盒" -> "box"
+            "包" -> "pack"
+            "份" -> "portion"
+            "袋" -> "bag"
+            "罐" -> "can"
+            "條" -> "bar"
+            "串" -> "bunch"
+            "顆" -> "pcs"
+            "克" -> "g"
+            "斤" -> "catties"
+            "公斤", "kg" -> "kg"
+            "磅" -> "lbs"
+            else -> name
+        }
+    }
+
+    // Item card & Expiry
+    fun purchasedTag(lang: AppLanguage) = if (lang == AppLanguage.EN) "Bought" else "已購"
+    fun createdDate(lang: AppLanguage) = if (lang == AppLanguage.EN) "Created at" else "建立日期"
+    fun expiryDateLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Expiry / Reminder Date (Optional)" else "到期 / 提醒日期（選填）"
+    fun expiryNotSet(lang: AppLanguage) = if (lang == AppLanguage.EN) "Not set (tap to set reminder)" else "尚未設定（點擊選擇到期提醒）"
+    fun selectExpiryDateTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Select Expiry Date" else "選擇到期 / 提醒日期"
+    fun deleteListShort(lang: AppLanguage) = if (lang == AppLanguage.EN) "Delete List" else "刪除清單"
+    fun checkSupermarket(lang: AppLanguage) = if (lang == AppLanguage.EN) "Check supermarket prices" else "查詢超市價錢"
+    fun editItem(lang: AppLanguage) = if (lang == AppLanguage.EN) "Edit item" else "編輯項目"
+    fun deleteItem(lang: AppLanguage) = if (lang == AppLanguage.EN) "Delete item" else "刪除項目"
+    fun decrease(lang: AppLanguage) = if (lang == AppLanguage.EN) "Decrease" else "減少"
+    fun increase(lang: AppLanguage) = if (lang == AppLanguage.EN) "Increase" else "增加"
+
+    // Empty state
+    fun emptyListTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Your list is empty" else "清單還沒有商品"
+    fun emptyListHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Tap '+' below or use quick presets above to add items!" else "點擊右下角「新增」或上方語音／快捷快速加入！"
+    fun noListsYetTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "No shopping lists yet" else "目前沒有任何清單"
+    fun noListsYetHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Tap 'New List' above or 'Add' below to create your first list!" else "請點擊「建立新清單」或「新增」建立您的第一份清單！"
+    fun noMatchTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "No matching items found" else "沒有符合條件的項目"
+    fun addNewItem(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add" else "新增"
+
+    // Menu and Actions
+    fun languageToggle(lang: AppLanguage) = if (lang == AppLanguage.EN) "繁體中文" else "English"
+    fun currentLanguageLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Language / 語言" else "語言切換 / Language"
+    fun supermarketPriceCheck(lang: AppLanguage) = if (lang == AppLanguage.EN) "Wellcome & PARKnSHOP Prices" else "惠康百佳超市格價"
+    fun driveBackup(lang: AppLanguage) = if (lang == AppLanguage.EN) "Google Drive Backup" else "Google Drive 雲端備份"
+    fun quickPresetsMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "Quick Presets" else "一鍵常備快捷"
+    fun searchItemsMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "Search Items" else "搜尋商品"
+    fun shareList(lang: AppLanguage) = if (lang == AppLanguage.EN) "Share List" else "分享清單"
+    fun createListBeforeSharePrompt(lang: AppLanguage) = if (lang == AppLanguage.EN) "Please create a list before sharing" else "請先建立至少一個清單，才能分享清單"
+    fun moreOptions(lang: AppLanguage) = if (lang == AppLanguage.EN) "More Options" else "更多選項"
+    fun backupRestoreMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "Backup & Restore (Local / Cloud)" else "資料備份與還原（手機本機 / 雲端）"
+    fun editListMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "Edit List Name & Budget" else "編輯清單名稱與預算"
+    fun clearPurchasedMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "Clear Purchased Items" else "清除已購買項目"
+    fun deleteListMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "Delete List" else "刪除清單"
+    fun aboutMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "About" else "關於"
+    fun signOutMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "Sign Out Google Account" else "登出 Google 帳號"
+
+    // About Dialog
+    fun aboutTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "About Remember To Buy" else "關於本應用程式"
+    fun aboutVersionLabel(version: String, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Version $version" else "版本 $version"
+    fun aboutIntro(lang: AppLanguage) =
+        if (lang == AppLanguage.EN)
+            "A smart and practical shopping list app built to make daily grocery shopping faster, organized, and budget-friendly."
+        else
+            "這是一款專為日常採購設計的智慧「記住買」應用程式，協助您輕鬆規劃預算、追蹤購買進度與即時格價。"
+    fun aboutFeaturesHeader(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Key Features" else "主要功能簡介"
+    fun aboutFeatures(lang: AppLanguage): List<String> =
+        if (lang == AppLanguage.EN) listOf(
+            "Multiple lists, color-coded categories & budget tracking",
+            "Voice-to-text grocery dictation for hands-free entry",
+            "Barcode scanner & photo AI search with instant HK prices",
+            "Customizable 1-tap quick presets for essentials",
+            "Live HK Wellcome & PARKnSHOP price comparison",
+            "Local device & Google Drive backup/restore",
+            "Instant Traditional Chinese / English switching"
+        ) else listOf(
+            "多清單彩色分類管理、數量調節與採購進度追蹤",
+            "支援麥克風語音轉文字，快速口述新增購物項目",
+            "支援條碼掃描及拍照 AI 辨識，即時搜百佳及惠康價格",
+            "自訂一鍵常備快捷鍵，快速加入常買品項",
+            "香港惠康與百佳超市即時格價及單價套用",
+            "預算上限提醒與預估總金額自動試算",
+            "支援手機本機及 Google Drive 雲端備份還原",
+            "繁體中文 / English 雙語介面即時切換"
+        )
+    fun aboutFeedbackHeader(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Feedback" else "意見反映"
+
+    // Dialogs: Common
+    fun confirm(lang: AppLanguage) = if (lang == AppLanguage.EN) "Confirm" else "確認"
+    fun cancel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Cancel" else "取消"
+    fun save(lang: AppLanguage) = if (lang == AppLanguage.EN) "Save" else "儲存"
+    fun delete(lang: AppLanguage) = if (lang == AppLanguage.EN) "Delete" else "刪除"
+    fun reset(lang: AppLanguage) = if (lang == AppLanguage.EN) "Reset" else "重設"
+    fun close(lang: AppLanguage) = if (lang == AppLanguage.EN) "Close" else "關閉"
+
+    // Presets Management
+    fun managePresetsTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Custom Quick Presets" else "自訂常備快捷物品"
+    fun managePresetsSubtitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Tap any item to add quickly, or customize your common groceries below."
+        else "點擊上方快捷可直接加入購物單。您可在下方編輯、刪除或新增您常買的物品。"
+    fun addPresetBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add Preset" else "新增快捷品項"
+    fun resetToDefault(lang: AppLanguage) = if (lang == AppLanguage.EN) "Reset to Defaults" else "恢復預設快捷"
+    fun editPresetTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Edit Preset Item" else "編輯快捷品項"
+    fun newPresetTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "New Preset Item" else "新增快捷品項"
+    fun itemName(lang: AppLanguage) = if (lang == AppLanguage.EN) "Item Name" else "商品名稱"
+    fun itemCategory(lang: AppLanguage) = if (lang == AppLanguage.EN) "Category" else "分類標籤"
+    fun itemUnit(lang: AppLanguage) = if (lang == AppLanguage.EN) "Default Unit" else "預設單位"
+    fun estPrice(lang: AppLanguage) = if (lang == AppLanguage.EN) "Est. Price (HK$)" else "預估單價 (HK$)"
+    fun selectEmoji(lang: AppLanguage) = if (lang == AppLanguage.EN) "Select Icon" else "選擇圖示"
+
+    // Supermarket Comparison Dialog
+    fun supermarketDialogTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "HK Wellcome & PARKnSHOP Live Prices" else "香港惠康 & 百佳 實時比價"
+    fun searchSupermarketPlaceholder(lang: AppLanguage) = if (lang == AppLanguage.EN) "Search item in Wellcome / PARKnSHOP..." else "搜尋惠康 / 百佳商品..."
+    fun search(lang: AppLanguage) = if (lang == AppLanguage.EN) "Search" else "查詢"
+    fun bestPrice(lang: AppLanguage) = if (lang == AppLanguage.EN) "Best Price" else "最抵價"
+    fun wellcome(lang: AppLanguage) = if (lang == AppLanguage.EN) "Wellcome" else "惠康超級市場"
+    fun parknshop(lang: AppLanguage) = if (lang == AppLanguage.EN) "PARKnSHOP" else "百佳超級市場"
+    fun applyPrice(lang: AppLanguage) = if (lang == AppLanguage.EN) "Apply Price" else "套用此價格"
+    fun visitOfficial(lang: AppLanguage) = if (lang == AppLanguage.EN) "Visit Store" else "前往官網"
+    fun searching(lang: AppLanguage) = if (lang == AppLanguage.EN) "Searching HK supermarkets..." else "正在向惠康與百佳搜尋最新價格..."
+    fun noSupermarketResults(lang: AppLanguage) = if (lang == AppLanguage.EN) "No items found in supermarkets" else "未找到相關超市商品"
+
+    // Dialogs: Add/Edit Item
+    fun addItemDialogTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add Shopping Item" else "新增購物項目"
+    fun editItemDialogTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Edit Shopping Item" else "編輯購物項目"
+    fun itemQuantity(lang: AppLanguage) = if (lang == AppLanguage.EN) "Quantity" else "數量"
+    fun unitPrice(lang: AppLanguage) = if (lang == AppLanguage.EN) "Unit Price (HK$)" else "單價 (港幣 HK$)"
+    fun notes(lang: AppLanguage) = if (lang == AppLanguage.EN) "Notes (Optional)" else "備註 (選填)"
+    fun quickPickFromSupermarket(lang: AppLanguage) = if (lang == AppLanguage.EN) "Compare Supermarkets" else "惠康/百佳比價"
+    fun selectTargetListsLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add to Lists * (Multi-select)" else "加入清單 *（可多選）"
+    fun selectAtLeastOneListError(lang: AppLanguage) = if (lang == AppLanguage.EN) "Please select at least one list" else "請至少選擇一個清單"
+    fun createListFirstPrompt(lang: AppLanguage) = if (lang == AppLanguage.EN) "Please create at least one list before adding items" else "請先建立至少一個清單，才能新增物品項目"
+    fun selectAllLists(lang: AppLanguage) = if (lang == AppLanguage.EN) "Select All" else "全選"
+
+    // Storage Inventory
+    fun storageInventoryTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Item Storage" else "物品存放數量"
+    fun addStorageItemBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add Item" else "新增物品"
+    fun addStorageDialogTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add Stored Item" else "新增存放物品"
+    fun editStorageDialogTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Edit Stored Item" else "編輯存放物品"
+    fun storageItemNameLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Item Name *" else "物品名稱 *"
+    fun storageItemNamePlaceholder(lang: AppLanguage) = if (lang == AppLanguage.EN) "e.g. Milk, Rice, Tissue..." else "例如：鮮奶、白米、衛生紙"
+    fun storageCategoryLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Category" else "所屬種類"
+    fun storageQuantityLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Quantity" else "存放數量"
+    fun storageNotesPlaceholder(lang: AppLanguage) = if (lang == AppLanguage.EN) "e.g. Fridge top shelf, Pantry..." else "例如：雪櫃上格、儲物櫃"
+    fun storageEmptyTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "No stored items yet" else "尚未記錄任何存放物品"
+    fun storageEmptyHint(lang: AppLanguage) = if (lang == AppLanguage.EN) "Tap '+' below to record home stock quantities!" else "點擊右下角「新增物品」開始記錄家中存貨數量！"
+    fun storageOutOfStock(lang: AppLanguage) = if (lang == AppLanguage.EN) "Out of stock" else "已用完"
+    fun storageAddToCart(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add to Remember To Buy" else "加入記住買"
+    fun storageAddedToCartToast(name: String, lang: AppLanguage) = if (lang == AppLanguage.EN) "Added \"$name\" to Remember To Buy" else "已將「$name」加入記住買"
+
+    // Real-time Collaboration
+    fun collaborateShort(lang: AppLanguage) = if (lang == AppLanguage.EN) "Collaborate" else "多人協力"
+    fun collaborateMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "Real-Time Collaboration" else "多人協力"
+    fun collaborateDialogTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "List Collaboration" else "多人共同協作"
+    fun collaboratingBadge(count: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Shared ($count)" else "協作中 ($count 人)"
+    fun joinByCodeTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Join with Invite Code" else "輸入邀請碼加入清單"
+    fun inviteCodeHint(lang: AppLanguage) = if (lang == AppLanguage.EN) "Enter 8-character code" else "輸入 6-12 位英數字邀請碼"
+    fun joinNowBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Join List" else "加入協作"
+    fun inviteCodeLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Invite Code" else "協作邀請碼"
+    fun copyCodeBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Copy Code" else "複製邀請碼"
+    fun shareInviteBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Share Invite" else "傳送邀請"
+    fun regenerateCodeBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "New Code" else "重設邀請碼"
+    fun convertToSharedBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Enable Collaboration on This List" else "將此清單升級為多人即時協作"
+    fun createSharedListTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Or Create a New Collaborative List" else "或直接建立新協作清單"
+    fun createSharedListBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Create Shared List" else "建立即時協作清單"
+    fun membersHeader(count: Int, lang: AppLanguage) = if (lang == AppLanguage.EN) "Collaborators ($count/20)" else "協作成員 ($count/20)"
+    fun ownerRoleBadge(lang: AppLanguage) = if (lang == AppLanguage.EN) "Owner" else "建立者"
+    fun editorRoleBadge(lang: AppLanguage) = if (lang == AppLanguage.EN) "Editor" else "協作者"
+    fun leaveSharedListBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Leave Shared List" else "退出此協作清單"
+    fun convertToPrivateBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Switch to Personal Single-User List" else "改為單人操作清單"
+    fun convertToPrivateCopyBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Save Copy as Personal List & Leave" else "轉存為單人操作清單並退出"
+    fun guestCollabPrompt(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Sign in with Google to create, invite, and sync collaborative shopping lists in real time across devices."
+        else "登入 Google 帳號後，即可建立即時協作清單、透過邀請碼邀請家人朋友一起勾選及編輯商品。"
+    fun signInToCollabBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Sign in with Google" else "使用 Google 帳號登入並開啟協作"
+    fun updatedByLabel(name: String, lang: AppLanguage) = if (lang == AppLanguage.EN) "Edited by $name" else "$name 更新"
+
+    // Photo or Upload Image AI Price Search
+    fun imagePriceScanMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "Photo / Upload AI Search" else "拍照或上載圖片搜尋"
+    fun imagePriceScanDesc(lang: AppLanguage) = if (lang == AppLanguage.EN) "Photo / Upload image for AI price search" else "拍照／上載圖片 AI 辨識搜百佳惠康價"
+    fun imageSourcePickerTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Photo or Upload Image AI Search" else "拍照或上載圖片搜尋 / AI 辨識"
+    fun imageSourcePickerSubtitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Take a photo or choose an image from your gallery. AI will identify the item and search PARKnSHOP & Wellcome prices." else "選擇即時拍攝商品或從相簿上載圖片，AI 辨識商品後會自動搜尋百佳與惠康即時價錢。"
+    fun takePhotoOption(lang: AppLanguage) = if (lang == AppLanguage.EN) "Take Photo" else "拍照搜尋"
+    fun uploadImageOption(lang: AppLanguage) = if (lang == AppLanguage.EN) "Upload Image from Gallery" else "從相簿上載圖片"
+    fun cameraUnavailableMsg(lang: AppLanguage) = if (lang == AppLanguage.EN) "No camera app available on this device" else "此裝置暫未偵測到相機應用程式"
+    fun imageCompressingTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Optimizing Image..." else "正在最佳化圖片..."
+    fun imageCompressingHint(lang: AppLanguage) = if (lang == AppLanguage.EN) "Scaling & compressing photo locally while warming up price search" else "正在本地壓縮圖片並預載超市報價資料"
+    fun imageAnalyzingTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "AI Identifying Product..." else "AI 正在快速辨識商品..."
+    fun imageAnalyzingHint(lang: AppLanguage) = if (lang == AppLanguage.EN) "Recognizing product & preparing PARKnSHOP/Wellcome price search" else "辨識完成後將即時呈現百佳及惠康價錢"
+    fun imageUnrecognizedMsg(lang: AppLanguage) = if (lang == AppLanguage.EN) "Couldn't clearly recognize an item in the image. Please take/upload a clearer product image or enter a keyword manually." else "未能清晰辨識圖片中的商品，請重新拍攝或上載較清晰的貨品包裝／實物圖片，或直接輸入商品名稱搜尋。"
+    fun imageRetryBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Retake / Re-upload" else "重新拍照／上載"
+    fun imageManualSearchBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Manual Search" else "手動輸入搜尋"
+    fun imagePickerUnavailableMsg(lang: AppLanguage) = if (lang == AppLanguage.EN) "Unable to open image picker on this device" else "此裝置暫時無法開啟圖片選擇器"
+    fun imageReadErrorMsg(lang: AppLanguage) = if (lang == AppLanguage.EN) "Unable to read selected image, please try again" else "無法讀取圖片內容，請再試一次"
+    fun applyAndAddToList(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add & Use Price" else "套用並加入清單"
+    fun aiDetectedProductPrefix(lang: AppLanguage) = if (lang == AppLanguage.EN) "AI Detected" else "AI 辨識"
+    fun debugAppCheckTokenLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Debug App Check Token (Dev Only)" else "測試版 App Check Debug Token"
+    fun copyDebugTokenBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Copy Token" else "複製 Token"
+    fun debugTokenCopiedMsg(lang: AppLanguage) = if (lang == AppLanguage.EN) "Debug token copied & logged to Logcat" else "已複製 Debug Token（同時已印出至 Logcat）"
+    fun suggestedKeywordsLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Suggested keywords:" else "推薦搜尋詞："
+    fun autoFallbackSearchBanner(query: String, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Auto-switched to \"$query\" and found matches" else "已自動改用較通用關鍵字「$query」找到超市商品"
+
+    // Custom Categories
+    fun addCustomCategoryShort(lang: AppLanguage) = if (lang == AppLanguage.EN) "Custom" else "自訂分類"
+    fun addCategoryInlineShort(lang: AppLanguage) = if (lang == AppLanguage.EN) "New" else "自訂"
+    fun manageCategoriesTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Custom Categories" else "管理／新增自訂分類"
+    fun manageCategoriesSubtitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Create custom categories with icons alongside built-in categories." else "除了系統預設分類外，可自訂專屬分類與圖示。"
+    fun newCategoryInputLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "New category name" else "輸入新分類名稱"
+    fun newCategoryPlaceholder(lang: AppLanguage) = if (lang == AppLanguage.EN) "e.g. Pets, Baby, Bakery" else "例如：寵物用品、母嬰、烘焙材料"
+    fun selectCategoryIconLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Select Category Icon" else "選擇分類圖示"
+    fun addCategoryBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add" else "新增分類"
+    fun builtInCategoriesHeader(lang: AppLanguage) = if (lang == AppLanguage.EN) "Built-in Categories" else "系統預設分類"
+    fun customCategoriesHeader(lang: AppLanguage) = if (lang == AppLanguage.EN) "My Custom Categories (Tap icon to change)" else "我的自訂分類（點擊圖示可更換）"
+    fun noCustomCategoriesHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No custom categories yet. Enter a name and pick an icon above." else "尚未建立任何自訂分類，請在上方輸入名稱並選擇圖示。"
+
+    // Supermarket Price Tracker (PARKnSHOP & Wellcome Deal Tracker)
+    fun priceMonitorMenu(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Price Tracker (PARKnSHOP & Wellcome)" else "商品價格追蹤（百佳・惠康特價）"
+    fun priceMonitorShort(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Price Tracker" else "價格追蹤"
+    fun priceMonitorSubtitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Track PARKnSHOP & Wellcome promos and price drops with instant alerts." else "自動追蹤百佳及惠康特價優惠與減價動態，有平即通知並於清單標示。"
+    fun trackPromoBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Track Deals" else "追蹤特價"
+    fun trackingActiveBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Tracking" else "追蹤中"
+    fun checkAllDealsNowBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Check Deals Now" else "立即檢查所有特價"
+    fun checkingDealsBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Checking..." else "正在檢查..."
+    fun priceMonitorBgAlertsLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Background Deal Notifications" else "背景特價通知"
+    fun priceMonitorBgAlertsHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Auto-check every 6h & push alert on promo" else "每 6 小時自動檢查並於特價／跌破目標價時發通知"
+    fun watchKeywordLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Product or keyword to track" else "輸入追蹤商品或關鍵字"
+    fun watchKeywordPlaceholder(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "e.g. Vita Lemon Tea, Tempo, Milk" else "例如：維他檸檬茶、出前一丁、Tempo 紙巾"
+    fun watchTargetPriceLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Target price HK$ (optional)" else "目標提醒價 HK$（可留空）"
+    fun addPriceWatchBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Track Item" else "加入追蹤"
+    fun quickWatchFromListLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Quick track from your lists:" else "從現有購物清單一鍵追蹤："
+    fun emptyPriceWatchTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No tracked products yet" else "尚未設定任何價格追蹤商品"
+    fun emptyPriceWatchHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Enter a product above or tap 'Track Deals' in Supermarket Price Comparison." else "可在上方輸入商品名稱，或在「超市比價」搜尋商品後點擊「追蹤特價」。"
+    fun promoDealTag(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "DEAL" else "特價優惠"
+    fun priceDropTag(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "PRICE DROP" else "減價 / 達目標"
+    fun viewCompareBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Compare" else "即時比價"
+    fun addToListFromWatchBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Add to List" else "加入清單"
+    fun editWatchBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Edit" else "修改名稱"
+    fun editWatchDialogTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Edit Tracked Product" else "修改追蹤商品設定"
+    fun editWatchKeywordLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Search keyword (Wellcome / PARKnSHOP) *" else "商品搜尋名稱（百佳・惠康關鍵字）*"
+    fun editWatchKeywordHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Saves the new keyword and immediately searches Wellcome & PARKnSHOP." else "儲存後會即時以新搜尋名稱查詢百佳及惠康最新價錢。"
+    fun editWatchDisplayNameLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Display name (leave blank to auto-match)" else "顯示名稱（選填，留空依搜尋結果自動更新）"
+    fun editWatchDisplayNamePlaceholder(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Optional custom label" else "可留空自動套用超市商品名稱"
+    fun saveAndRecheckBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Save & Search" else "儲存並搜尋"
+    fun removeWatchBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Remove" else "移除"
+    fun dealBannerHeadline(dealCount: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Price Tracker: $dealCount item(s) on sale!" else "價格追蹤：$dealCount 項追蹤商品有特價／減價！"
+    fun watchStatusBanner(watchCount: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Price Tracker: Tracking $watchCount item(s) • Tap to check deals" else "百佳・惠康價格追蹤（追蹤中 $watchCount 項）• 點擊查看或設定"
+    fun watchZeroBanner(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Price Tracker: Track PARKnSHOP & Wellcome deals" else "百佳・惠康特價追蹤 • 點擊加入商品追蹤與降價通知"
+    fun manageWatchesShort(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Manage" else "管理"
+    fun tapForDealDetailsHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Tap for deal details" else "按此查看特價詳情"
+    fun dealDetailTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Tracked Product Deal Details" else "商品特價資料"
+    fun refreshSingleDealBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Refresh Deal" else "更新此商品特價"
+    fun openStorePageBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Open Store" else "前往超市"
+    fun manageAllWatchesBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "All Tracked" else "管理全部追蹤"
+
+    // Barcode Scanner
+    fun barcodeScanMenu(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Scan Product Barcode" else "掃描商品條碼"
+    fun barcodeScanShort(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Scan Barcode" else "掃描條碼"
+    fun barcodeScannerSubtitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Point camera at EAN/UPC/QR barcode, pick a photo, or enter digits manually" else "將鏡頭對準商品條碼（EAN/UPC/QR）、從相簿選圖或手動輸入條碼"
+    fun barcodeAimHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Align barcode inside the frame..." else "請將商品條碼對準掃描框內..."
+    fun barcodePermissionTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Camera permission needed for live scanning" else "需要相機權限以開啟即時條碼掃描"
+    fun barcodePermissionDesc(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Allow camera access to scan barcodes instantly, or choose a barcode photo / type digits below." else "允許相機權限即可即時掃描商品條碼；您亦可選擇從相簿選圖或直接手動輸入條碼。"
+    fun grantCameraPermissionBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Allow Camera Scan" else "允許相機掃描"
+    fun scanFromGalleryBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Scan from Photo" else "相簿圖片掃條碼"
+    fun manualBarcodeLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Or enter barcode digits" else "或手動輸入條碼編號"
+    fun manualBarcodePlaceholder(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "e.g. 4890008100309" else "例如：4890008100309"
+    fun lookupBarcodeBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Lookup" else "查詢"
+    fun barcodeLookingUp(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Looking up product & HK supermarket prices..." else "正在查詢商品資料及百佳／惠康即時價錢..."
+    fun barcodeFoundTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Product Identified" else "成功識別條碼商品"
+    fun barcodeNotFoundTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No database match for this barcode" else "公開資料庫暫未收錄此條碼"
+    fun barcodeNotFoundHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "You can type the item name below to add or compare prices, or snap the front package with AI." else "可直接輸入商品名稱加入清單／格價，或改用「拍照 AI 辨識」拍攝貨品正面。"
+    fun barcodeItemNameFieldLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Product name (editable)" else "商品名稱（可自行修改）"
+    fun barcodeAddToListBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Add to List" else "加入購物清單"
+    fun barcodeApplyToFormBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Fill Item Form" else "填入目前項目"
+    fun barcodeComparePriceBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Compare Prices" else "惠康・百佳比價"
+    fun barcodeTrackDealBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Track Deals" else "追蹤特價"
+    fun barcodePhotoAiFallbackBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Try Photo AI Recognition" else "改用拍照 AI 辨識包裝"
+    fun barcodeScanAgainBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Scan Another" else "重新掃描"
+    fun barcodeFlashOnDesc(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Turn on flash" else "開啟補光燈"
+    fun barcodeFlashOffDesc(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Turn off flash" else "關閉補光燈"
+    fun barcodeNoBarcodeInPhoto(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No barcode detected in the selected photo" else "圖片中未偵測到清晰條碼，請換一張較清晰的圖片"
+    fun barcodeLivePricesHeader(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Live Wellcome / PARKnSHOP Matches" else "百佳・惠康即時格價參考"
+    fun barcodeAddedToast(name: String, listCount: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Added \"$name\" to $listCount list(s)" else "已將掃描商品「$name」加入 $listCount 個清單"
+    fun barcodeFillActionChip(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Scan Barcode" else "掃描條碼填入"
+    fun barcodeFillActionSub(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Auto-fill name & HK price" else "自動帶入名稱及格價"
+
+    // Store Map (Hong Kong PARKnSHOP & Wellcome)
+    fun storeMapMenu(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "HK Store Map" else "百佳惠康分店地圖"
+    fun storeMapTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "HK PARKnSHOP & Wellcome Map" else "全港百佳・惠康分店地圖"
+    fun storeMapLoading(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Loading HK PARKnSHOP & Wellcome branches..." else "正在載入全港百佳及惠康分店位置..."
+    fun storeMapAllFilter(count: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "All ($count)" else "全部 ($count)"
+    fun storeMapPnsFilter(count: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "PARKnSHOP ($count)" else "百佳 ($count)"
+    fun storeMapWellcomeFilter(count: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Wellcome ($count)" else "惠康 ($count)"
+    fun storeSearchPlaceholder(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Search area, mall or branch (e.g. Sheung Shui, Tin Shui Wai)" else "搜尋地區、商場或分店（如：上水、天水圍、旺角）"
+    fun nearestRecommendationsTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Nearest Branches to You" else "根據你的位置推薦最近分店"
+    fun locateMeBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "My Location" else "我的位置"
+    fun locatingStatus(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Locating..." else "正在定位..."
+    fun locationPermissionPrompt(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Enable location to show your pin & nearest PARKnSHOP / Wellcome" else "開啟定位即可顯示你的位置及推薦最近百佳、惠康分店"
+    fun enableLocationBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Locate Now" else "立即定位"
+    fun tapMarkerHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Tap any map pin to view full address & navigate" else "點擊地圖上的分店標示，查看詳細地址及導航"
+    fun navigateGoogleMapsBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Google Maps Navigate" else "Google 地圖導航"
+    fun copyAddressBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Copy Address" else "複製地址"
+    fun addressCopiedToast(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Branch address copied" else "已複製分店地址"
+    fun addressLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Address" else "詳細地址"
+    fun resolvingAddressHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Looking up street address..." else "正在查詢街道詳細地址..."
+    fun openingHoursLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Hours" else "營業時間"
+    fun phoneLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Phone" else "電話"
+    fun phoneUnavailable(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Not listed for this branch" else "暫無分店直線資料"
+    fun searchResultsCount(count: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "$count matching branches" else "找到 $count 間分店"
+    fun noMatchingStoresHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No matching stores. Try e.g. Sheung Shui, Tin Shui Wai, Mong Kok." else "找不到相關分店，可試試搜尋「上水」「天水圍」「旺角」等地區"
+    fun retryLoadStoresBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Retry" else "重新載入"
+}
