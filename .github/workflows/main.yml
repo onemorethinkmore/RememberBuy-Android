@@ -26,6 +26,22 @@ jobs:
           unzip -q /tmp/gradle.zip -d /opt
           echo "/opt/gradle-9.3.1/bin" >> $GITHUB_PATH
 
+      # 用返原本嗰條 debug keystore 簽名，等 CI 版同 AI Studio 版同一個簽名（Google 登入指紋先啱）。
+      # 注意：呢個專案嘅 debugConfig 指向 ${rootDir}/debug.keystore（repo 根目錄），唔係 Gradle
+      # 預設嘅 ~/.android/debug.keystore，所以一定要還原去 repo 根目錄先有用。
+      # Secret 未設定嗰陣就即場起一條新嘅 debug key（build 照行得，只係簽名唔同，Google 登入未必得）。
+      - name: Restore debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/debug.keystore"
+            echo "debug keystore restored from secret"
+          else
+            keytool -genkeypair -keystore "$GITHUB_WORKSPACE/debug.keystore" -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
+            echo "DEBUG_KEYSTORE_BASE64 secret not set; generated a fresh debug keystore (Google Sign-In may not work on this build)"
+          fi
+
       - name: Build Debug APK
         run: gradle assembleDebug
 
