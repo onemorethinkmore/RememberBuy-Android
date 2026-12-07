@@ -78,3 +78,16 @@ Wong's Android change (2026-12-07 14:44 HKT): implement the 「附近邊間最�
 - Full changed files / regions read back; every new symbol verified defined +
   referenced (cross-check counts in the delivery report); no TODOs left.
 - No Firestore schema or rules change; `debug.keystore`, `.aistudio/`, `public/` untouched.
+
+## Fix — filename typo (2026-12-07 evening, same versionCode 69)
+- The new model file was created as `CheapestNearbykt` (missing the `.` before
+  `kt`), so kotlinc never compiled it: every symbol it defines
+  (CheapestNearbyLine, ChainPrice, NearbyBranchOption, buildNearbyOptions,
+  cheapestLineFor, effectiveChainPrice, normalizeCheapestName, chainTitle,
+  formatKmDistance, formatShortPrice) was "Unresolved reference" in both the
+  AI Studio build and GitHub Actions (run #9 + re-run job 146603684390).
+  The file's own content was always correct; only the name was wrong. This
+  also explains the AI Studio symptoms (file showed "Created" with no "Open"
+  button and its symbols were unsearchable — it was not a Kotlin source).
+- Fix: rename to `CheapestNearby.kt` (no code change). Verified by a local
+  `gradle assembleDebug` build (see TOOLS.md for the local-build setup).
