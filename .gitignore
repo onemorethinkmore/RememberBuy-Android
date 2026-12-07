@@ -17,3 +17,11 @@ local.properties
 .env
 debug.keystore
 *-debug.log
+
+# Added v54.17: never commit signing material or local artefacts
+debug.keystore.base64
+*.keystore
+*.jks
+.aistudio/
+public/assets/aistudio/
+firebase-applet-config.json
