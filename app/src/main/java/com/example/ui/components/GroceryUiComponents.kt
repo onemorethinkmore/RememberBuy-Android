@@ -79,8 +79,13 @@ import coil.ImageLoader
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.example.data.model.ExpiryStatus
+import com.example.data.model.CheapestNearbyLine
 import com.example.data.model.PriceWatchItem
 import com.example.data.model.ShoppingItem
+import com.example.data.model.chainTitle
+import com.example.data.model.formatKmDistance
+import com.example.data.model.formatShortPrice
+import com.example.data.model.normalizeCheapestName
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -1409,6 +1414,8 @@ fun CategoryAisleCard(
     priceWatches: List<PriceWatchItem> = emptyList(),
     onDealBadgeClick: ((PriceWatchItem) -> Unit)? = null,
     storeTags: List<com.example.data.model.StoreTag> = emptyList(),
+    cheapestNearbyLines: Map<String, CheapestNearbyLine> = emptyMap(),
+    onCheapestNearbyClick: ((ShoppingItem) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var expanded by remember(category) { mutableStateOf(true) }
@@ -1523,6 +1530,8 @@ fun CategoryAisleCard(
                             lang = lang,
                             matchedDeal = matchedDeal,
                             onDealBadgeClick = onDealBadgeClick,
+                            cheapestNearbyLine = cheapestNearbyLines[normalizeCheapestName(item.name)],
+                            onCheapestNearbyClick = { onCheapestNearbyClick?.invoke(item) },
                             onTogglePurchased = { onTogglePurchased(item) },
                             onIncrement = { onIncrement(item) },
                             onDecrement = { onDecrement(item) },
@@ -1553,6 +1562,8 @@ private fun GroceryAisleItemRow(
     lang: AppLanguage,
     matchedDeal: PriceWatchItem? = null,
     onDealBadgeClick: ((PriceWatchItem) -> Unit)? = null,
+    cheapestNearbyLine: CheapestNearbyLine? = null,
+    onCheapestNearbyClick: (() -> Unit)? = null,
     onTogglePurchased: () -> Unit,
     onIncrement: () -> Unit,
     onDecrement: () -> Unit,
@@ -1764,6 +1775,45 @@ private fun GroceryAisleItemRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
+            }
+
+            // v54.16 「附近邊間最平」：有格價資料先顯示（已購隱藏，同特價徽章一樣），撳落去開比較表
+            if (cheapestNearbyLine != null && !item.isPurchased) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { onCheapestNearbyClick?.invoke() }
+                        .testTag("cheapest_nearby_${item.id}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.MapPin,
+                        contentDescription = Strings.cheapestNearbyPrefix(lang),
+                        tint = EmeraldSolid,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Text(
+                        text = buildString {
+                            append(Strings.cheapestNearbyPrefix(lang))
+                            append("：")
+                            append(chainTitle(cheapestNearbyLine.chain, lang))
+                            append(" ")
+                            append(formatShortPrice(cheapestNearbyLine.price))
+                            cheapestNearbyLine.distanceMeters?.let {
+                                append(" · ")
+                                append(formatKmDistance(it))
+                            }
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = EmeraldSolid,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

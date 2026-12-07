@@ -147,6 +147,23 @@ object Strings {
     fun selectExpiryDateTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Select Expiry Date" else "選擇到期 / 提醒日期"
     fun deleteListShort(lang: AppLanguage) = if (lang == AppLanguage.EN) "Delete List" else "刪除清單"
     fun checkSupermarket(lang: AppLanguage) = if (lang == AppLanguage.EN) "Check supermarket prices" else "查詢超市價錢"
+
+    // Cheapest nearby store (v54.16)
+    fun cheapestNearbyPrefix(lang: AppLanguage) = if (lang == AppLanguage.EN) "Cheapest nearby" else "附近最平"
+    fun cheapestNearbyTitle(itemName: String, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Cheapest nearby — $itemName" else "附近邊間最平 — $itemName"
+    fun cheapestBadge(lang: AppLanguage) = if (lang == AppLanguage.EN) "Cheapest" else "最平"
+    fun cheapestPriceNote(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Online chain prices; individual branches may vary slightly"
+        else "價錢為連鎖店網上價，個別分店或有差異"
+    fun cheapestEnableLocation(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Enable location to show nearest branches"
+        else "開啟定位，顯示最近分店及距離"
+    fun cheapestNoLocationHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No location yet — showing chain prices only"
+        else "未有定位，只顯示各連鎖店價錢"
+    fun cheapestNoPriceData(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No price data for this item yet" else "呢件貨暫無格價資料"
     fun editItem(lang: AppLanguage) = if (lang == AppLanguage.EN) "Edit item" else "編輯項目"
     fun deleteItem(lang: AppLanguage) = if (lang == AppLanguage.EN) "Delete item" else "刪除項目"
     fun decrease(lang: AppLanguage) = if (lang == AppLanguage.EN) "Decrease" else "減少"

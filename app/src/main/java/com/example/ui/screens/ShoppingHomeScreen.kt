@@ -116,6 +116,7 @@ import com.example.ui.components.PriceMonitorBanner
 import com.example.ui.components.StandardNavDialog
 import com.example.ui.components.StatusSegmentedPillBar
 import com.example.ui.dialogs.AddEditItemDialog
+import com.example.ui.dialogs.CheapestNearbyBottomSheet
 import com.example.ui.dialogs.AddEditListDialog
 import com.example.ui.dialogs.BackupAndRestoreDialog
 import com.example.ui.dialogs.BarcodeScannerDialog
@@ -218,6 +219,8 @@ fun ShoppingHomeScreen(
     val customCategories by viewModel.customCategories.collectAsState()
     val customCategoryIcons by viewModel.customCategoryIcons.collectAsState()
     val priceWatches by viewModel.priceWatches.collectAsState()
+    val cheapestNearbyLines by viewModel.cheapestNearbyLines.collectAsState()
+    val cheapestNearbyLocation by viewModel.cheapestNearbyLocation.collectAsState()
     val isCheckingPriceWatches by viewModel.isCheckingPriceWatches.collectAsState()
     val priceMonitorNotificationsEnabled by viewModel.priceMonitorNotificationsEnabled.collectAsState()
     val lastPriceCheckMillis by viewModel.lastPriceCheckMillis.collectAsState()
@@ -247,6 +250,7 @@ fun ShoppingHomeScreen(
     var showSearchDialog by remember { mutableStateOf(false) }
     var priceCheckItemName by remember { mutableStateOf<String?>(null) }
     var priceCheckTargetItem by remember { mutableStateOf<ShoppingItem?>(null) }
+    var cheapestNearbySheetItem by remember { mutableStateOf<ShoppingItem?>(null) }
     var aiRecognizedProduct by remember { mutableStateOf<RecognizedProductResult?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var showImageSourcePickerDialog by remember { mutableStateOf(false) }
@@ -275,6 +279,17 @@ fun ShoppingHomeScreen(
         }
     }
 
+    // v54.16 「附近邊間最平」：只喺比較表入面撳「開啟定位」先會問權限，首頁本身唔會彈出嚟問
+    val cheapestNearbyLocationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val granted = results[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            results[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            viewModel.refreshCheapestNearbyLocation(context)
+        }
+    }
+
     LaunchedEffect(openPriceMonitorSignal) {
         if (openPriceMonitorSignal) {
             showPriceMonitorDialog = true
@@ -291,6 +306,14 @@ fun ShoppingHomeScreen(
         val twoHoursMillis = 2 * 60 * 60 * 1000L
         if (priceWatches.isNotEmpty() && System.currentTimeMillis() - lastPriceCheckMillis > twoHoursMillis) {
             viewModel.checkAllPriceWatchesNow(context, isAutoCheck = true)
+        }
+    }
+
+    // v54.16 「附近邊間最平」：為目前顯示嘅商品預先查 OPW 連鎖店價錢＋最近分店
+    // （ViewModel 入面有快取，名已查過就唔會再查）
+    LaunchedEffect(filteredItems.map { it.id to it.name }) {
+        if (filteredItems.isNotEmpty()) {
+            viewModel.ensureCheapestNearbyData(context, filteredItems.map { it.name })
         }
     }
 
@@ -2072,6 +2095,8 @@ fun ShoppingHomeScreen(
                                                 viewModel.markPriceAlertsRead(context)
                                             },
                                             storeTags = storeTags,
+                                            cheapestNearbyLines = cheapestNearbyLines,
+                                            onCheapestNearbyClick = { item -> cheapestNearbySheetItem = item },
                                             onTogglePurchased = { item -> viewModel.toggleItemPurchased(item.id, item.isPurchased) },
                                             onIncrement = { item -> viewModel.adjustItemQuantity(item, 1) },
                                             onDecrement = { item -> viewModel.adjustItemQuantity(item, -1) },
@@ -2543,6 +2568,8 @@ fun ShoppingHomeScreen(
                                     viewModel.markPriceAlertsRead(context)
                                 },
                                 storeTags = storeTags,
+                                cheapestNearbyLines = cheapestNearbyLines,
+                                onCheapestNearbyClick = { item -> cheapestNearbySheetItem = item },
                                 onTogglePurchased = { item -> viewModel.toggleItemPurchased(item.id, item.isPurchased) },
                                 onIncrement = { item -> viewModel.adjustItemQuantity(item, 1) },
                                 onDecrement = { item -> viewModel.adjustItemQuantity(item, -1) },
@@ -3049,6 +3076,25 @@ fun ShoppingHomeScreen(
                 priceCheckTargetItem = null
                 aiRecognizedProduct = null
             }
+        )
+    }
+
+    // Dialog: v54.16 「附近邊間最平」 bottom sheet
+    cheapestNearbySheetItem?.let { sheetItem ->
+        CheapestNearbyBottomSheet(
+            item = sheetItem,
+            lang = currentLanguage,
+            options = viewModel.cheapestNearbyOptionsFor(sheetItem.name),
+            hasLocation = cheapestNearbyLocation != null,
+            onRequestLocation = {
+                cheapestNearbyLocationLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                )
+            },
+            onDismissRequest = { cheapestNearbySheetItem = null }
         )
     }
 

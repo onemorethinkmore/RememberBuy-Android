@@ -245,6 +245,23 @@ class SupermarketPriceRepository(private val context: Context) {
     }
 
     /**
+     * v54.16 「附近邊間最平」: OPW-index-only best match for one item name.
+     * Unlike [searchPrices] this never touches the live Wellcome / PARKnSHOP
+     * sites (no WebView), so it is cheap enough to call once per visible
+     * list item: the OPW JSON is loaded once and then searched in memory.
+     * Returns null when the OPW index has no WELLCOME / PARKnSHOP price
+     * for the item.
+     */
+    suspend fun findBestOpwMatch(query: String): ProductPriceResult? = withContext(Dispatchers.IO) {
+        val cleanQuery = query.trim()
+        if (cleanQuery.isBlank()) return@withContext null
+        val normalizedQuery = normalizeText(cleanQuery)
+        val tokens = normalizedQuery.split(Regex("[\\s,，+]+")).filter { it.isNotBlank() }
+        val matched = searchOpwSafe(normalizedQuery, tokens).getOrNull().orEmpty()
+        matched.firstOrNull()?.result
+    }
+
+    /**
      * Search using primary query and automatically fall back to simpler/alternative keywords
      * when zero results are found, or supplement a missing supermarket store when only one store matched.
      * Deduplicates in-flight searches and caches non-empty outcomes briefly across dialog openings.

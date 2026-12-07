@@ -25,15 +25,28 @@ import com.example.data.model.DissolvedNoticeRecord
 import com.example.data.model.DissolvedStateRecord
 import com.example.data.model.SharedListSnapshotRecord
 import com.example.data.model.StorageItem
+import com.example.data.model.ChainPrice
+import com.example.data.model.CheapestNearbyLine
+import com.example.data.model.NearbyBranchOption
+import com.example.data.model.SupermarketChain
+import com.example.data.model.SupermarketStore
+import com.example.data.model.buildNearbyOptions
+import com.example.data.model.cheapestLineFor
+import com.example.data.model.effectiveChainPrice
+import com.example.data.model.normalizeCheapestName
 import com.example.data.repository.LocalShoppingStorage
 import com.example.data.repository.PriceMonitorEngine
 import com.example.data.repository.ProductVisionRecognizer
 import com.example.data.repository.RecognizedProductResult
 import com.example.data.repository.ShoppingRepository
 import com.example.data.repository.SupermarketPriceRepository
+import com.example.data.repository.SupermarketStoreRepository
 import com.example.notifications.PriceAlertNotifier
 import com.example.notifications.PriceMonitorScheduler
 import com.example.util.ImageUploadHelper
+import com.example.util.DeviceLocation
+import com.example.util.fetchCurrentDeviceLocation
+import com.example.util.hasAnyLocationPermission
 import com.example.util.PreparedProductImage
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
@@ -240,6 +253,106 @@ class ShoppingViewModel(
 
     fun clearImageScanState() {
         _imageScanState.value = ImageScanUiState.Idle
+    }
+
+    // ---- 「附近邊間最平」 (v54.16) ----
+    // Prices come from the OPW index only (per-chain online prices); nothing is
+    // written to Firestore, so no schema / rules change. The cache is keyed by
+    // normalised item name and lives only for this app session.
+    private val _cheapestNearbyPrices = MutableStateFlow<Map<String, List<ChainPrice>>>(emptyMap())
+    private val _cheapestNearbyLocation = MutableStateFlow<DeviceLocation?>(null)
+    val cheapestNearbyLocation = _cheapestNearbyLocation.asStateFlow()
+    private val _cheapestNearbyStores = MutableStateFlow<List<SupermarketStore>>(emptyList())
+    private val _cheapestNearbyLines = MutableStateFlow<Map<String, CheapestNearbyLine>>(emptyMap())
+    val cheapestNearbyLines = _cheapestNearbyLines.asStateFlow()
+    private val cheapestNearbyInFlight = mutableSetOf<String>()
+    private var cheapestNearbyStoresRequested = false
+    private var cheapestNearbyLocationRequested = false
+
+    /**
+     * Loads, once per session, everything the cheapest-nearby line needs for
+     * the given item names: OPW chain prices per name, the device location
+     * (only if permission is already granted — never prompts here) and the
+     * cached HK branch list. Safe to call on every home recomposition: names
+     * already cached or in flight are skipped (a duplicate fetch is harmless —
+     * same result, last write wins).
+     */
+    fun ensureCheapestNearbyData(context: Context, itemNames: List<String>) {
+        val appCtx = context.applicationContext ?: context
+        viewModelScope.launch(Dispatchers.IO) {
+            if (!cheapestNearbyLocationRequested) {
+                cheapestNearbyLocationRequested = true
+                if (hasAnyLocationPermission(appCtx)) {
+                    runCatching { fetchCurrentDeviceLocation(appCtx) }.getOrNull()?.let {
+                        _cheapestNearbyLocation.value = it
+                    }
+                }
+            }
+            if (!cheapestNearbyStoresRequested) {
+                cheapestNearbyStoresRequested = true
+                runCatching { SupermarketStoreRepository(appCtx).getHongKongStores() }
+                    .getOrNull()?.onSuccess { stores ->
+                        if (stores.isNotEmpty()) _cheapestNearbyStores.value = stores
+                    }
+            }
+            val pending = itemNames
+                .map { it to normalizeCheapestName(it) }
+                .filter { (_, key) -> key.isNotBlank() }
+                .distinctBy { (_, key) -> key }
+                .filter { (_, key) -> !_cheapestNearbyPrices.value.containsKey(key) && cheapestNearbyInFlight.add(key) }
+            for ((originalName, key) in pending) {
+                val result = runCatching {
+                    SupermarketPriceRepository(appCtx).findBestOpwMatch(originalName)
+                }.getOrNull()
+                val chainPrices = listOfNotNull(
+                    result?.wellcome?.let { comp ->
+                        effectiveChainPrice(comp)?.let { price ->
+                            ChainPrice(SupermarketChain.WELLCOME, price, comp.promoPricePerUnit != null)
+                        }
+                    },
+                    result?.parknshop?.let { comp ->
+                        effectiveChainPrice(comp)?.let { price ->
+                            ChainPrice(SupermarketChain.PARKNSHOP, price, comp.promoPricePerUnit != null)
+                        }
+                    }
+                )
+                _cheapestNearbyPrices.value = _cheapestNearbyPrices.value + (key to chainPrices)
+                cheapestNearbyInFlight.remove(key)
+            }
+            recomputeCheapestNearbyLines()
+        }
+    }
+
+    /** Re-fetches the device location (call after the user grants permission) and refreshes the lines. */
+    fun refreshCheapestNearbyLocation(context: Context) {
+        val appCtx = context.applicationContext ?: context
+        viewModelScope.launch(Dispatchers.IO) {
+            if (hasAnyLocationPermission(appCtx)) {
+                runCatching { fetchCurrentDeviceLocation(appCtx) }.getOrNull()?.let {
+                    _cheapestNearbyLocation.value = it
+                    recomputeCheapestNearbyLines()
+                }
+            }
+        }
+    }
+
+    /** Nearest-branch rows for one item, cheapest first (for the bottom sheet). */
+    fun cheapestNearbyOptionsFor(itemName: String): List<NearbyBranchOption> {
+        val key = normalizeCheapestName(itemName)
+        val prices = _cheapestNearbyPrices.value[key].orEmpty()
+        if (prices.isEmpty()) return emptyList()
+        val loc = _cheapestNearbyLocation.value
+        return buildNearbyOptions(prices, _cheapestNearbyStores.value, loc?.latitude, loc?.longitude)
+    }
+
+    private fun recomputeCheapestNearbyLines() {
+        val loc = _cheapestNearbyLocation.value
+        val stores = _cheapestNearbyStores.value
+        val lines = _cheapestNearbyPrices.value.mapNotNull { (key, prices) ->
+            val options = buildNearbyOptions(prices, stores, loc?.latitude, loc?.longitude)
+            cheapestLineFor(options)?.let { key to it }
+        }.toMap()
+        _cheapestNearbyLines.value = lines
     }
 
     // Language preference
