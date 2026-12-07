@@ -1,12 +1,19 @@
 package com.example.ui.viewmodel
 
+import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.example.backup.BackupPreferences
 import com.example.backup.GoogleDriveService
 import com.example.backup.LastBackupInfo
@@ -28,6 +35,8 @@ import com.example.data.model.StorageItem
 import com.example.data.model.ChainPrice
 import com.example.data.model.CheapestNearbyLine
 import com.example.data.model.NearbyBranchOption
+import com.example.data.model.ReceiptLineItem
+import com.example.data.model.ScannedReceipt
 import com.example.data.model.SupermarketChain
 import com.example.data.model.SupermarketStore
 import com.example.data.model.buildNearbyOptions
@@ -37,6 +46,8 @@ import com.example.data.model.normalizeCheapestName
 import com.example.data.repository.LocalShoppingStorage
 import com.example.data.repository.PriceMonitorEngine
 import com.example.data.repository.ProductVisionRecognizer
+import com.example.data.repository.ReceiptRecognizer
+import com.example.data.repository.ReceiptStore
 import com.example.data.repository.RecognizedProductResult
 import com.example.data.repository.ShoppingRepository
 import com.example.data.repository.SupermarketPriceRepository
@@ -94,6 +105,15 @@ sealed interface ImageScanUiState {
     data object Analyzing : ImageScanUiState
     data class Success(val result: RecognizedProductResult) : ImageScanUiState
     data class Error(val message: String) : ImageScanUiState
+}
+
+// v54.19 「收據掃描入單」
+sealed interface ReceiptScanUiState {
+    data object Idle : ReceiptScanUiState
+    data object Compressing : ReceiptScanUiState
+    data object Analyzing : ReceiptScanUiState
+    data class Success(val receipt: ScannedReceipt) : ReceiptScanUiState
+    data class Error(val message: String) : ReceiptScanUiState
 }
 
 val CATEGORIES = CategoryCatalog.ALL_CATEGORIES
@@ -253,6 +273,286 @@ class ShoppingViewModel(
 
     fun clearImageScanState() {
         _imageScanState.value = ImageScanUiState.Idle
+    }
+
+    // ==================== Receipt Scan 收據掃描入單 (v54.19) ====================
+    // 收據只存喺手機（ReceiptStore）＋可選 Drive 備份；唔寫 Firestore，
+    // 所以唔使改 schema / rules。辨識用同產品搜尋一樣嘅 Gemini 管道。
+    private val receiptRecognizer = ReceiptRecognizer()
+
+    private val _receiptScanState = MutableStateFlow<ReceiptScanUiState>(ReceiptScanUiState.Idle)
+    val receiptScanState = _receiptScanState.asStateFlow()
+
+    private val _receiptHistory = MutableStateFlow<List<ScannedReceipt>>(emptyList())
+    val receiptHistory = _receiptHistory.asStateFlow()
+
+    fun warmUpReceiptScan(context: Context) {
+        val appCtx = context.applicationContext ?: context
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { receiptRecognizer.prewarm(appCtx) }
+        }
+    }
+
+    fun clearReceiptScanState() {
+        _receiptScanState.value = ReceiptScanUiState.Idle
+    }
+
+    fun analyzeReceiptUri(
+        context: Context,
+        uri: Uri,
+        onReadFailure: () -> Unit
+    ) {
+        val appCtx = context.applicationContext ?: context
+        viewModelScope.launch {
+            _receiptScanState.value = ReceiptScanUiState.Compressing
+            try {
+                val prepared = withContext(Dispatchers.IO) {
+                    coroutineScope {
+                        val compressDeferred = async {
+                            ImageUploadHelper.prepareCompressedImageForAi(appCtx, uri)
+                        }
+                        val prewarmDeferred = async { receiptRecognizer.prewarm(appCtx) }
+                        val preparedImg = compressDeferred.await()
+                        prewarmDeferred.await()
+                        preparedImg
+                    }
+                }
+                if (prepared == null) {
+                    _receiptScanState.value = ReceiptScanUiState.Idle
+                    onReadFailure()
+                    return@launch
+                }
+                _receiptScanState.value = ReceiptScanUiState.Analyzing
+                val result = receiptRecognizer.recognizeReceipt(prepared, appCtx)
+                result.onSuccess { receipt ->
+                    // 原相存入 receipts 目錄，等 PDF／分享／儲存到手機用
+                    val imageFileName = withContext(Dispatchers.IO) {
+                        ReceiptStore(appCtx).saveImageFromUri(uri, receipt.id)
+                    }
+                    _receiptScanState.value =
+                        ReceiptScanUiState.Success(receipt.copy(imageFileName = imageFileName))
+                }.onFailure { err ->
+                    _receiptScanState.value = ReceiptScanUiState.Error(
+                        err.localizedMessage ?: "收據辨識失敗，請再試一次。"
+                    )
+                }
+            } catch (e: CancellationException) {
+                _receiptScanState.value = ReceiptScanUiState.Idle
+                throw e
+            } catch (e: Exception) {
+                _receiptScanState.value = ReceiptScanUiState.Error(
+                    e.localizedMessage ?: "收據分析發生錯誤，請再試一次。"
+                )
+            }
+        }
+    }
+
+    /**
+     * 將收據行加入而家揀緊嘅清單，價錢記錄為實付價錢。
+     * 同名未買項目唔會重複加入 —— 會更新佢嘅價錢（合併）。
+     * 同一張收據入面重複嘅名會先合併做一行先加入。
+     */
+    fun addReceiptItemsToCurrentList(
+        lines: List<ReceiptLineItem>,
+        storeName: String,
+        onFinished: (added: Int, updated: Int) -> Unit
+    ) {
+        val listId = _selectedListId.value
+        if (listId == null) {
+            _errorMessage.value = "請先建立至少一個清單，才能新增物品項目"
+            onFinished(0, 0)
+            return
+        }
+        // 同名行先合併（數量相加，價錢用第一個有價錢嘅）
+        val mergedLines = lines.filter { it.name.isNotBlank() }
+            .groupBy { it.name.trim().lowercase() }
+            .values.map { group ->
+                val first = group.first()
+                val totalQty = group.sumOf { it.quantity.coerceAtLeast(1) }
+                val unitPrice = group.firstNotNullOfOrNull { it.unitPrice }
+                    ?: group.firstNotNullOfOrNull { it.lineTotal }?.let { it / totalQty }
+                val lineTotal = group.sumOf { it.effectiveTotal() ?: 0.0 }
+                    .takeIf { group.any { line -> line.effectiveTotal() != null } }
+                first.copy(quantity = totalQty, unitPrice = unitPrice, lineTotal = lineTotal)
+            }
+        if (mergedLines.isEmpty()) {
+            onFinished(0, 0)
+            return
+        }
+        val currentItems = (rawItemsState.value as? UiState.Success)?.data.orEmpty()
+        viewModelScope.launch {
+            var added = 0
+            var updated = 0
+            for (line in mergedLines) {
+                val unitPrice = line.unitPrice
+                    ?: line.lineTotal?.let { it / line.quantity.coerceAtLeast(1) }
+                val normalized = line.name.trim().lowercase()
+                val existing = currentItems.firstOrNull {
+                    !it.isPurchased && it.name.trim().lowercase() == normalized
+                }
+                if (existing != null) {
+                    // 已經喺清單上面：有價錢就更新價錢，冇價錢就唔郁（唔重複加）
+                    if (unitPrice != null) {
+                        updateItem(existing.copy(price = unitPrice))
+                        updated++
+                    }
+                } else {
+                    addItem(
+                        name = line.name,
+                        category = CategoryCatalog.CATEGORY_OTHER,
+                        quantity = line.quantity,
+                        unit = "個",
+                        price = unitPrice,
+                        notes = "",
+                        storeName = storeName
+                    )
+                    added++
+                }
+            }
+            onFinished(added, updated)
+        }
+    }
+
+    /** 收據記錄存入手機（JSON）。相片喺辨識成功嗰陣已經存咗。 */
+    fun saveReceiptRecord(context: Context, receipt: ScannedReceipt): Boolean {
+        return ReceiptStore(context).saveRecord(receipt)
+    }
+
+    fun refreshReceiptHistory(context: Context) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _receiptHistory.value = ReceiptStore(context).loadRecords()
+        }
+    }
+
+    fun deleteReceiptRecord(context: Context, receipt: ScannedReceipt) {
+        viewModelScope.launch(Dispatchers.IO) {
+            ReceiptStore(context).deleteRecord(receipt.id)
+            _receiptHistory.value = ReceiptStore(context).loadRecords()
+        }
+    }
+
+    /** 取消掃描時清理未儲存嘅暫存相（有記錄就唔郁）。 */
+    fun discardUnsavedReceipt(context: Context, receipt: ScannedReceipt) {
+        viewModelScope.launch(Dispatchers.IO) {
+            ReceiptStore(context).discardUnsavedImage(receipt.id)
+        }
+    }
+
+    /** 收據相片存入 Downloads（Android 10+ 唔使額外權限）。舊機回傳 null 由 SAF 處理。 */
+    fun saveReceiptImageToDownloads(
+        context: Context,
+        receipt: ScannedReceipt,
+        onFinished: (String?) -> Unit
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val fileName: String? = try {
+                val store = ReceiptStore(context)
+                val src = receipt.imageFileName?.let { store.imageFile(it) }
+                    ?.takeIf { it.exists() }
+                if (src == null) {
+                    null
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val displayName = receiptImageFileName(receipt)
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+                        put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    }
+                    val uri = context.contentResolver.insert(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        values
+                    )
+                    if (uri == null) {
+                        null
+                    } else {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            src.inputStream().use { input -> input.copyTo(out) }
+                        }
+                        displayName
+                    }
+                } else {
+                    null
+                }
+            } catch (e: Exception) {
+                Log.e("ShoppingVM", "Save receipt image to Downloads failed", e)
+                null
+            }
+            withContext(Dispatchers.Main) { onFinished(fileName) }
+        }
+    }
+
+    fun receiptImageBytes(context: Context, receipt: ScannedReceipt): ByteArray? {
+        return try {
+            val store = ReceiptStore(context)
+            receipt.imageFileName?.let { store.imageFile(it) }
+                ?.takeIf { it.exists() }?.readBytes()
+        } catch (e: Exception) {
+            Log.e("ShoppingVM", "Read receipt image failed", e)
+            null
+        }
+    }
+
+    fun receiptImageFileName(receipt: ScannedReceipt): String {
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault())
+            .format(Date(receipt.createdAtMillis))
+        val store = receipt.storeName.ifBlank { "receipt" }
+            .replace(Regex("[^A-Za-z0-9\\u4e00-\\u9fa5_-]"), "")
+            .take(20).ifBlank { "receipt" }
+        return "Receipt_${store}_$stamp.jpg"
+    }
+
+    /** 收據記錄 JSON＋相片上傳去 Google Drive（檔名有時間戳，每次都係新檔案）。 */
+    fun uploadReceiptToDrive(
+        context: Context,
+        accessToken: String,
+        receipt: ScannedReceipt,
+        onFinished: (Boolean, String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val store = ReceiptStore(context)
+                val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
+                val json = moshi.adapter(ScannedReceipt::class.java).toJson(receipt)
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
+                    .format(Date(receipt.createdAtMillis))
+                val base = "Receipt_${receipt.storeName.ifBlank { "Unknown" }
+                    .replace(Regex("[^A-Za-z0-9\\u4e00-\\u9fa5_-]"), "").take(20)
+                    .ifBlank { "Unknown" }}_$stamp"
+                val driveService = GoogleDriveService()
+                val jsonResult = driveService.uploadFile(
+                    accessToken = accessToken,
+                    fileName = "$base.json",
+                    bytes = json.toByteArray(Charsets.UTF_8),
+                    mimeType = "application/json",
+                    description = "記住買收據記錄"
+                )
+                if (jsonResult.isFailure) {
+                    val err = jsonResult.exceptionOrNull()?.message ?: "上傳失敗"
+                    onFinished(false, err)
+                    return@launch
+                }
+                val imageFile = receipt.imageFileName?.let { store.imageFile(it) }
+                    ?.takeIf { it.exists() }
+                if (imageFile != null) {
+                    val imgResult = driveService.uploadFile(
+                        accessToken = accessToken,
+                        fileName = "$base.jpg",
+                        bytes = imageFile.readBytes(),
+                        mimeType = "image/jpeg",
+                        description = "記住買收據相片"
+                    )
+                    if (imgResult.isFailure) {
+                        val err = imgResult.exceptionOrNull()?.message ?: "上傳失敗"
+                        onFinished(false, err)
+                        return@launch
+                    }
+                }
+                onFinished(true, "ok")
+            } catch (e: Exception) {
+                Log.e("ShoppingVM", "Upload receipt to Drive failed", e)
+                onFinished(false, e.localizedMessage ?: "上傳失敗")
+            }
+        }
     }
 
     // ---- 「附近邊間最平」 (v54.16) ----

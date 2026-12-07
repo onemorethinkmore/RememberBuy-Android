@@ -348,6 +348,58 @@ object Strings {
     fun autoFallbackSearchBanner(query: String, lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Auto-switched to \"$query\" and found matches" else "已自動改用較通用關鍵字「$query」找到超市商品"
 
+    // Receipt Scan (v54.19 收據掃描入單）
+    fun receiptScanMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "Scan Receipt" else "掃描收據"
+    fun receiptSourcePickerTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Scan Receipt" else "掃描收據"
+    fun receiptSourcePickerSubtitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Take a photo of a supermarket receipt, or choose one from your gallery. AI will read the items and prices so you can add them to your list."
+        else "影張超市收據相，或者由相簿揀一張，AI 會讀出上面嘅商品同價錢，畀你一次過加入清單。"
+    fun receiptTakePhotoOption(lang: AppLanguage) = if (lang == AppLanguage.EN) "Take Photo of Receipt" else "影收據相"
+    fun receiptUploadImageOption(lang: AppLanguage) = if (lang == AppLanguage.EN) "Choose Receipt from Gallery" else "由相簿揀收據相"
+    fun receiptAnalyzingTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "AI Reading Receipt..." else "AI 正在讀取收據..."
+    fun receiptAnalyzingHint(lang: AppLanguage) = if (lang == AppLanguage.EN) "Reading store, items and prices from the receipt" else "正在辨識店名、商品同價錢"
+    fun receiptScanResultTitle(store: String, lang: AppLanguage) =
+        if (store.isBlank()) {
+            if (lang == AppLanguage.EN) "Scan Result" else "掃描結果"
+        } else if (lang == AppLanguage.EN) "Scan Result — $store" else "掃描結果 — $store"
+    fun receiptReviewHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Check the items below — you can edit name, quantity or price, or delete a row."
+        else "請覆核以下項目，可以改名、數量、價錢，或者刪除唔要嘅行。"
+    fun receiptNeedsReview(lang: AppLanguage) = if (lang == AppLanguage.EN) "Needs review — please fill in the price" else "待覆核 — 請補填價錢"
+    fun receiptNoLines(lang: AppLanguage) = if (lang == AppLanguage.EN) "No items to show" else "冇可以顯示嘅項目"
+    fun receiptTotalLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Total" else "合計"
+    fun receiptSaveToPhone(lang: AppLanguage) = if (lang == AppLanguage.EN) "Save to Phone" else "儲存到手機"
+    fun receiptCloudBackup(lang: AppLanguage) = if (lang == AppLanguage.EN) "Cloud Backup" else "雲端備份"
+    fun receiptExportPdf(lang: AppLanguage) = if (lang == AppLanguage.EN) "Export PDF" else "輸出 PDF"
+    fun receiptShare(lang: AppLanguage) = if (lang == AppLanguage.EN) "Share" else "分享"
+    fun receiptPaidPriceNote(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Prices are recorded as actual paid prices"
+        else "價錢已記錄為實付價錢"
+    fun receiptAddAllToList(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add All to List" else "全部加入清單"
+    fun receiptHistoryTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Receipt History" else "收據記錄"
+    fun receiptNoRecords(lang: AppLanguage) = if (lang == AppLanguage.EN) "No saved receipts yet" else "未有儲存嘅收據"
+    fun receiptUnknownStore(lang: AppLanguage) = if (lang == AppLanguage.EN) "Receipt" else "收據"
+    fun receiptItemsCount(lang: AppLanguage) = if (lang == AppLanguage.EN) "items" else "項"
+    fun receiptDeleteTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Delete this receipt?" else "刪除呢張收據？"
+    fun receiptDeleteMessage(store: String, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "This will delete the receipt record and its photo from this phone."
+        else "會一併刪除手機入面呢張「${store.ifBlank { "收據" }}」嘅記錄同相片。"
+    fun receiptSavedToPhoneMsg(lang: AppLanguage) = if (lang == AppLanguage.EN) "Receipt saved to phone" else "收據已儲存到手機"
+    fun receiptSavedToDownloadsMsg(fileName: String, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Receipt photo saved to Downloads ($fileName)" else "收據相片已儲存到 Downloads（$fileName）"
+    fun receiptDriveUploadedMsg(lang: AppLanguage) = if (lang == AppLanguage.EN) "Receipt backed up to Google Drive" else "收據已備份到 Google Drive"
+    fun receiptDriveFailedMsg(lang: AppLanguage) = if (lang == AppLanguage.EN) "Cloud backup failed — receipt is still saved on this phone" else "雲端備份失敗，收據仍然儲存喺手機"
+    fun receiptPdfSavedMsg(lang: AppLanguage) = if (lang == AppLanguage.EN) "Choose where to save the PDF" else "請選擇 PDF 儲存位置"
+    fun receiptPdfExportedMsg(lang: AppLanguage) = if (lang == AppLanguage.EN) "PDF exported" else "PDF 已輸出"
+    fun receiptShareUnavailableMsg(lang: AppLanguage) = if (lang == AppLanguage.EN) "Nothing to share yet" else "暫時冇可以分享嘅內容"
+    fun receiptAddedToListMsg(added: Int, updated: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Added $added item(s) to the list, updated $updated price(s)"
+        else "已加入 $added 項，更新咗 $updated 項價錢"
+    fun receiptAddedToListNoListMsg(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Please create a list first before adding receipt items" else "請先建立一個清單，先可以加入收據項目"
+    fun receiptNoCheckedItemsMsg(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Please tick at least one item" else "請至少剔選一項"
+
     // Custom Categories
     fun addCustomCategoryShort(lang: AppLanguage) = if (lang == AppLanguage.EN) "Custom" else "自訂分類"
     fun addCategoryInlineShort(lang: AppLanguage) = if (lang == AppLanguage.EN) "New" else "自訂"

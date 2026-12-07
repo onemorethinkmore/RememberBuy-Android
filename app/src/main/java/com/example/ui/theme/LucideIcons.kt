@@ -931,6 +931,61 @@ object LucideIcons {
         }
     }
 
+    // v54.19 receipt scan entry + PDF export
+    val Receipt: ImageVector by lazy {
+        lucideIcon("LucideReceipt") {
+            strokePath {
+                moveTo(4f, 2f)
+                verticalLineTo(20f)
+                lineTo(6f, 19f)
+                lineTo(8f, 20f)
+                lineTo(10f, 19f)
+                lineTo(12f, 20f)
+                lineTo(14f, 19f)
+                lineTo(16f, 20f)
+                lineTo(18f, 19f)
+                lineTo(20f, 20f)
+                verticalLineTo(2f)
+                lineTo(18f, 3f)
+                lineTo(16f, 2f)
+                lineTo(14f, 3f)
+                lineTo(12f, 2f)
+                lineTo(10f, 3f)
+                lineTo(8f, 2f)
+                lineTo(6f, 3f)
+                close()
+                moveTo(8f, 7f)
+                horizontalLineTo(16f)
+                moveTo(8f, 11f)
+                horizontalLineTo(16f)
+                moveTo(8f, 15f)
+                horizontalLineTo(13f)
+            }
+        }
+    }
+
+    val FileText: ImageVector by lazy {
+        lucideIcon("LucideFileText") {
+            strokePath {
+                moveTo(14f, 2f)
+                horizontalLineTo(6f)
+                verticalLineTo(20f)
+                horizontalLineTo(18f)
+                verticalLineTo(8f)
+                close()
+                moveTo(14f, 2f)
+                verticalLineTo(8f)
+                horizontalLineTo(18f)
+                moveTo(16f, 13f)
+                horizontalLineTo(8f)
+                moveTo(16f, 17f)
+                horizontalLineTo(8f)
+                moveTo(10f, 9f)
+                horizontalLineTo(8f)
+            }
+        }
+    }
+
     val ImageUp: ImageVector by lazy {
         lucideIcon("LucideImageUp") {
             strokePath {

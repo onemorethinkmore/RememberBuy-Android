@@ -1,0 +1,463 @@
+package com.example.ui.dialogs
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.data.model.ReceiptLineItem
+import com.example.data.model.ScannedReceipt
+import com.example.ui.theme.CoralCTA
+import com.example.ui.theme.DarkCardElevated
+import com.example.ui.theme.DarkWarmBorder
+import com.example.ui.theme.EmeraldSolid
+import com.example.ui.theme.WarmIvoryText
+import com.example.ui.theme.WarmSandSubtext
+import com.example.ui.theme.LucideIcons
+import com.example.util.AppLanguage
+import com.example.util.Strings
+
+/**
+ * v54.19 「收據掃描入單」結果 bottom sheet（跟 demo v3 一樣）。
+ *
+ * 每行都可以改名、數量、價錢或者刪除；睇唔清楚嘅行會標「待覆核」，
+ * 唔會靜靜丟棄。合計只計已打勾嘅行。價錢一律記錄為實付價錢。
+ */
+@Composable
+fun ReceiptScanResultDialog(
+    receipt: ScannedReceipt,
+    lang: AppLanguage,
+    onSaveToPhone: (ScannedReceipt) -> Unit,
+    onBackupToDrive: (ScannedReceipt) -> Unit,
+    onExportPdf: (ScannedReceipt) -> Unit,
+    onShare: (ScannedReceipt) -> Unit,
+    onAddToList: (ScannedReceipt) -> Unit,
+    onDismissRequest: () -> Unit
+) {
+    val editableLines = remember(receipt.id) {
+        mutableStateListOf<EditableReceiptLine>().apply {
+            addAll(receipt.lines.map { EditableReceiptLine.from(it) })
+        }
+    }
+
+    fun currentReceipt(checkedOnly: Boolean = false): ScannedReceipt {
+        val lines = editableLines
+            .filter { !checkedOnly || it.checked }
+            .map { it.toLine() }
+            .filter { it.name.isNotBlank() }
+        return receipt.copy(lines = lines)
+    }
+
+    val checkedTotal = editableLines.filter { it.checked }.sumOf { line ->
+        val unit = line.priceText.toDoubleOrNull()
+        val qty = line.qtyText.toIntOrNull()?.coerceAtLeast(1) ?: 1
+        val total = line.totalText.toDoubleOrNull()
+        total ?: (unit?.let { it * qty } ?: 0.0)
+    }
+    val hasPricedChecked = editableLines.any { it.checked && (it.priceText.toDoubleOrNull() != null || it.totalText.toDoubleOrNull() != null) }
+
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.45f))
+                .navigationBarsPadding(),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, DarkWarmBorder)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 640.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .width(40.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(DarkWarmBorder)
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = Strings.receiptScanResultTitle(receipt.storeName, lang),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp
+                            ),
+                            color = WarmIvoryText,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = onDismissRequest,
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = LucideIcons.X,
+                                contentDescription = Strings.close(lang),
+                                tint = WarmSandSubtext,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = Strings.receiptReviewHint(lang),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = WarmSandSubtext
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    if (editableLines.isEmpty()) {
+                        Text(
+                            text = Strings.receiptNoLines(lang),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = WarmSandSubtext
+                        )
+                    } else {
+                        editableLines.forEachIndexed { index, line ->
+                            ReceiptLineEditorRow(
+                                line = line,
+                                lang = lang,
+                                onCheckedChange = { editableLines[index] = line.copy(checked = it) },
+                                onNameChange = { editableLines[index] = line.copy(name = it) },
+                                onQtyChange = { editableLines[index] = line.copy(qtyText = it.filter { c -> c.isDigit() }.take(4)) },
+                                onPriceChange = { editableLines[index] = line.copy(priceText = it.filter { c -> c.isDigit() || c == '.' }.take(10)) },
+                                onDelete = { editableLines.removeAt(index) }
+                            )
+                            if (index < editableLines.lastIndex) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = Strings.receiptTotalLabel(lang),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = WarmIvoryText
+                        )
+                        Text(
+                            text = if (hasPricedChecked) {
+                                "$${String.format(java.util.Locale.US, "%.2f", checkedTotal)}"
+                            } else {
+                                "—"
+                            },
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp
+                            ),
+                            color = CoralCTA
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    // 四個動作掣：儲存到手機 / 雲端備份 / 輸出 PDF / 分享
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        ReceiptActionButton(
+                            icon = LucideIcons.Download,
+                            label = Strings.receiptSaveToPhone(lang),
+                            onClick = { onSaveToPhone(currentReceipt()) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        ReceiptActionButton(
+                            icon = LucideIcons.CloudUpload,
+                            label = Strings.receiptCloudBackup(lang),
+                            onClick = { onBackupToDrive(currentReceipt()) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        ReceiptActionButton(
+                            icon = LucideIcons.FileText,
+                            label = Strings.receiptExportPdf(lang),
+                            onClick = { onExportPdf(currentReceipt()) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        ReceiptActionButton(
+                            icon = LucideIcons.Share2,
+                            label = Strings.receiptShare(lang),
+                            onClick = { onShare(currentReceipt()) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(CoralCTA.copy(alpha = 0.10f))
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = Strings.receiptPaidPriceNote(lang),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CoralCTA
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Button(
+                            onClick = onDismissRequest,
+                            colors = ButtonDefaults.buttonColors(containerColor = DarkCardElevated),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = Strings.cancel(lang),
+                                color = WarmIvoryText,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Button(
+                            onClick = { onAddToList(currentReceipt(checkedOnly = true)) },
+                            colors = ButtonDefaults.buttonColors(containerColor = CoralCTA),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.weight(2f)
+                        ) {
+                            Text(
+                                text = Strings.receiptAddAllToList(lang),
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+            }
+        }
+    }
+}
+
+private data class EditableReceiptLine(
+    val checked: Boolean = true,
+    val name: String = "",
+    val qtyText: String = "1",
+    val priceText: String = "",
+    val totalText: String = "",
+    val needsReview: Boolean = false
+) {
+    fun toLine(): ReceiptLineItem {
+        val qty = qtyText.toIntOrNull()?.coerceIn(1, 9999) ?: 1
+        val unit = priceText.toDoubleOrNull()
+        val total = totalText.toDoubleOrNull() ?: unit?.let { it * qty }
+        return ReceiptLineItem(
+            name = name.trim(),
+            quantity = qty,
+            unitPrice = unit,
+            lineTotal = total,
+            rawText = name.trim(),
+            needsReview = needsReview && unit == null && total == null
+        )
+    }
+
+    companion object {
+        fun from(line: ReceiptLineItem): EditableReceiptLine {
+            return EditableReceiptLine(
+                checked = true,
+                name = line.name,
+                qtyText = line.quantity.toString(),
+                priceText = line.unitPrice?.let { trimMoney(it) } ?: "",
+                totalText = line.lineTotal?.let { trimMoney(it) } ?: "",
+                needsReview = line.needsReview
+            )
+        }
+
+        private fun trimMoney(value: Double): String {
+            return if (value == value.toLong().toDouble()) {
+                value.toLong().toString()
+            } else {
+                String.format(java.util.Locale.US, "%.2f", value)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptActionButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, DarkWarmBorder),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+        modifier = modifier
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = WarmIvoryText,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                color = WarmIvoryText,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReceiptLineEditorRow(
+    line: EditableReceiptLine,
+    lang: AppLanguage,
+    onCheckedChange: (Boolean) -> Unit,
+    onNameChange: (String) -> Unit,
+    onQtyChange: (String) -> Unit,
+    onPriceChange: (String) -> Unit,
+    onDelete: () -> Unit
+) {
+    val fieldColors = TextFieldDefaults.colors(
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
+        disabledContainerColor = Color.Transparent,
+        focusedIndicatorColor = CoralCTA,
+        unfocusedIndicatorColor = DarkWarmBorder
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (line.needsReview) Color(0xFFFFF4E0) else Color.Transparent)
+            .padding(4.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Checkbox(
+                checked = line.checked,
+                onCheckedChange = onCheckedChange,
+                colors = CheckboxDefaults.colors(checkedColor = CoralCTA),
+                modifier = Modifier.size(36.dp)
+            )
+            TextField(
+                value = line.name,
+                onValueChange = onNameChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                colors = fieldColors,
+                modifier = Modifier.weight(1f)
+            )
+            TextField(
+                value = line.qtyText,
+                onValueChange = onQtyChange,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                textStyle = MaterialTheme.typography.bodyMedium,
+                colors = fieldColors,
+                modifier = Modifier.width(52.dp)
+            )
+            TextField(
+                value = line.priceText,
+                onValueChange = onPriceChange,
+                singleLine = true,
+                placeholder = { Text("$", color = WarmSandSubtext) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                textStyle = MaterialTheme.typography.bodyMedium,
+                colors = fieldColors,
+                modifier = Modifier.width(76.dp)
+            )
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    imageVector = LucideIcons.X,
+                    contentDescription = Strings.delete(lang),
+                    tint = WarmSandSubtext,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+        }
+        if (line.needsReview) {
+            Text(
+                text = Strings.receiptNeedsReview(lang),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFFB25E00),
+                modifier = Modifier.padding(start = 44.dp)
+            )
+        }
+    }
+}

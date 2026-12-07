@@ -209,6 +209,57 @@ class GoogleDriveService(
         }
     }
 
+    // v54.19 「收據掃描入單」：上傳單一檔案（收據 JSON 記錄／相片）到 Google Drive。
+    // 收據每次都係新檔案（檔名有時間戳），所以只做新增，唔做更新。
+    suspend fun uploadFile(
+        accessToken: String,
+        fileName: String,
+        bytes: ByteArray,
+        mimeType: String,
+        description: String = ""
+    ): Result<DriveFileInfo> = withContext(Dispatchers.IO) {
+        try {
+            val boundary = "drive_upload_boundary_" + System.currentTimeMillis()
+            val metadata = JSONObject().apply {
+                put("name", fileName)
+                put("mimeType", mimeType)
+                if (description.isNotBlank()) put("description", description)
+            }.toString()
+
+            val multipartBody = MultipartBody.Builder(boundary)
+                .setType("multipart/related".toMediaType())
+                .addPart(metadata.toRequestBody("application/json; charset=UTF-8".toMediaType()))
+                .addPart(bytes.toRequestBody(mimeType.toMediaType()))
+                .build()
+
+            val uploadUrl = "$DRIVE_UPLOAD_URL?uploadType=multipart"
+            val request = Request.Builder()
+                .url(uploadUrl)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .post(multipartBody)
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val errorBody = response.body?.string() ?: ""
+                    Log.e(TAG, "Upload file $fileName failed: $errorBody")
+                    return@withContext Result.failure(
+                        parseDriveHttpError("上傳 $fileName 到 Google Drive 失敗", response.code, errorBody)
+                    )
+                }
+                val respBody = response.body?.string() ?: "{}"
+                val json = JSONObject(respBody)
+                val newId = json.getString("id")
+                val newName = json.optString("name", fileName)
+                Log.i(TAG, "Google Drive file uploaded: $newId ($newName)")
+                Result.success(DriveFileInfo(newId, newName, null, bytes.size.toLong()))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "uploadFile exception", e)
+            Result.failure(e)
+        }
+    }
+
     // Download backup file content from Google Drive
     suspend fun downloadBackup(
         accessToken: String,

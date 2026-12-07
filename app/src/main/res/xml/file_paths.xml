@@ -3,4 +3,12 @@
     <cache-path
         name="camera_photos"
         path="camera_photos/" />
+    <!-- v54.19 receipt scan: share generated receipt PDFs via FileProvider -->
+    <cache-path
+        name="receipt_share"
+        path="receipt_share/" />
+    <!-- v54.19 receipt scan: share saved receipt photos (filesDir/receipts/) -->
+    <files-path
+        name="receipts"
+        path="receipts/" />
 </paths>

@@ -134,6 +134,12 @@ import com.example.ui.dialogs.SupermarketPriceDialog
 import com.example.ui.dialogs.WatchDealDetailDialog
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.FileProvider
+import com.example.data.model.ScannedReceipt
+import com.example.data.repository.ReceiptStore
+import com.example.ui.dialogs.ReceiptHistoryDialog
+import com.example.ui.dialogs.ReceiptScanResultDialog
+import com.example.ui.viewmodel.ReceiptScanUiState
 import com.example.ui.theme.AmberSolid
 import com.example.ui.theme.BurntTerracotta
 import com.example.ui.theme.CatFrozenColors
@@ -173,6 +179,7 @@ import com.example.data.repository.RecognizedProductResult
 import com.example.util.AppLanguage
 import com.example.util.CategoryCatalog
 import com.example.util.ImageUploadHelper
+import com.example.util.ReceiptPdfExporter
 import com.example.util.Strings
 import com.example.util.VoiceGroceryParser
 import com.example.util.getAppCheckDebugSecret
@@ -183,6 +190,7 @@ import com.google.firebase.auth.auth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -258,6 +266,14 @@ fun ShoppingHomeScreen(
     var showImageUnrecognizedDialog by remember { mutableStateOf(false) }
     var imageErrorMessage by remember { mutableStateOf<String?>(null) }
 
+    // v54.19 收據掃描入單
+    var receiptScanResult by remember { mutableStateOf<ScannedReceipt?>(null) }
+    var showReceiptHistoryDialog by remember { mutableStateOf(false) }
+    var showReceiptSourcePickerDialog by remember { mutableStateOf(false) }
+    var pendingReceiptCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingReceiptPdfBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var pendingReceiptImageBytes by remember { mutableStateOf<ByteArray?>(null) }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -320,6 +336,8 @@ fun ShoppingHomeScreen(
     val coroutineScope = rememberCoroutineScope()
     val imageScanState by viewModel.imageScanState.collectAsState()
     val lastCompressionInfo by viewModel.lastImageCompressionInfo.collectAsState()
+    val receiptScanState by viewModel.receiptScanState.collectAsState()
+    val receiptHistory by viewModel.receiptHistory.collectAsState()
 
     fun analyzeImageUri(uri: Uri) {
         viewModel.analyzeImageUri(context, uri) {
@@ -384,6 +402,103 @@ fun ShoppingHomeScreen(
         showImageSourcePickerDialog = true
     }
 
+    // v54.19 收據掃描入單：影相／揀相 → analyzeReceiptUri（Gemini 讀收據）
+    val receiptCameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val capturedUri = pendingReceiptCameraUri
+        pendingReceiptCameraUri = null
+        if (success && capturedUri != null) {
+            viewModel.analyzeReceiptUri(context, capturedUri) {
+                Toast.makeText(
+                    context,
+                    Strings.imageReadErrorMsg(currentLanguage),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    val receiptPickImageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { selectedUri ->
+        if (selectedUri != null) {
+            viewModel.analyzeReceiptUri(context, selectedUri) {
+                Toast.makeText(
+                    context,
+                    Strings.imageReadErrorMsg(currentLanguage),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    val receiptPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        val bytes = pendingReceiptPdfBytes
+        pendingReceiptPdfBytes = null
+        if (uri != null && bytes != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                Toast.makeText(context, Strings.receiptPdfExportedMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, e.localizedMessage ?: Strings.receiptPdfExportedMsg(currentLanguage), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    // Android 9 或以下儲存收據相片到手機嘅後備（SAF 揀位置）
+    val receiptImageSaveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/jpeg")
+    ) { uri ->
+        val bytes = pendingReceiptImageBytes
+        pendingReceiptImageBytes = null
+        if (uri != null && bytes != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                Toast.makeText(context, Strings.receiptSavedToPhoneMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, e.localizedMessage ?: Strings.receiptSavedToPhoneMsg(currentLanguage), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    fun launchCameraForReceiptScan() {
+        val uri = ImageUploadHelper.createTempCameraUri(context)
+        if (uri == null) {
+            Toast.makeText(context, Strings.cameraUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+            return
+        }
+        pendingReceiptCameraUri = uri
+        try {
+            receiptCameraLauncher.launch(uri)
+        } catch (_: ActivityNotFoundException) {
+            pendingReceiptCameraUri = null
+            Toast.makeText(context, Strings.cameraUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            pendingReceiptCameraUri = null
+            Toast.makeText(context, e.localizedMessage ?: Strings.cameraUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun launchImagePickerForReceiptScan() {
+        try {
+            receiptPickImageLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, Strings.imagePickerUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(context, e.localizedMessage ?: Strings.imagePickerUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openReceiptScanChooser() {
+        viewModel.warmUpReceiptScan(context)
+        showReceiptSourcePickerDialog = true
+    }
+
     LaunchedEffect(imageScanState) {
         when (val state = imageScanState) {
             is ImageScanUiState.Success -> {
@@ -399,6 +514,21 @@ fun ShoppingHomeScreen(
             is ImageScanUiState.Error -> {
                 imageErrorMessage = state.message
                 viewModel.clearImageScanState()
+            }
+            else -> Unit
+        }
+    }
+
+    // v54.19 收據掃描入單：辨識成功開結果頁，失敗沿用圖片錯誤對話框
+    LaunchedEffect(receiptScanState) {
+        when (val state = receiptScanState) {
+            is ReceiptScanUiState.Success -> {
+                receiptScanResult = state.receipt
+                viewModel.clearReceiptScanState()
+            }
+            is ReceiptScanUiState.Error -> {
+                imageErrorMessage = state.message
+                viewModel.clearReceiptScanState()
             }
             else -> Unit
         }
@@ -639,6 +769,29 @@ fun ShoppingHomeScreen(
                                     .horizontalScroll(rememberScrollState()),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                            // 0. Receipt Scan 收據掃描入單 (v54.19)
+                            IconButton(
+                                onClick = { openReceiptScanChooser() },
+                                modifier = Modifier
+                                    .size(width = 25.dp, height = 48.dp)
+                                    .testTag("action_receipt_scan_btn")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(23.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFE64980)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = LucideIcons.Receipt,
+                                        contentDescription = Strings.receiptScanMenu(currentLanguage),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                            }
+
                             // 1. Household Item Storage Inventory (Package)
                             IconButton(
                                 onClick = {
@@ -1107,6 +1260,47 @@ fun ShoppingHomeScreen(
                                                             .verticalScroll(menuScrollState)
                                                             .padding(vertical = 4.dp)
                                                     ) {
+                                    // 0. Receipt Scan 收據掃描入單 (matches TopAppBar #0, v54.19)
+                                    DropdownMenuItem(
+                                        text = { Text(Strings.receiptScanMenu(currentLanguage)) },
+                                        onClick = {
+                                            showMenu = false
+                                            openReceiptScanChooser()
+                                        },
+                                        leadingIcon = {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xFFE64980)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(LucideIcons.Receipt, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("menu_receipt_scan")
+                                    )
+                                    // 0b. Receipt History 收據記錄 (v54.19)
+                                    DropdownMenuItem(
+                                        text = { Text(Strings.receiptHistoryTitle(currentLanguage)) },
+                                        onClick = {
+                                            showMenu = false
+                                            viewModel.refreshReceiptHistory(context)
+                                            showReceiptHistoryDialog = true
+                                        },
+                                        leadingIcon = {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .clip(CircleShape)
+                                                    .background(PlumSolid),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(LucideIcons.History, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("menu_receipt_history")
+                                    )
                                     // 1. Storage Inventory (matches TopAppBar #1)
                                     DropdownMenuItem(
                                         text = { Text(Strings.storageInventoryTitle(currentLanguage)) },
@@ -3098,6 +3292,147 @@ fun ShoppingHomeScreen(
         )
     }
 
+    // Dialog: Receipt Scan Result (v54.19 收據掃描入單）
+    receiptScanResult?.let { scanned ->
+        ReceiptScanResultDialog(
+            receipt = scanned,
+            lang = currentLanguage,
+            onSaveToPhone = { edited ->
+                val saved = viewModel.saveReceiptRecord(context, edited)
+                if (saved) {
+                    viewModel.refreshReceiptHistory(context)
+                }
+                viewModel.saveReceiptImageToDownloads(context, edited) { fileName ->
+                    if (fileName != null) {
+                        Toast.makeText(
+                            context,
+                            Strings.receiptSavedToDownloadsMsg(fileName, currentLanguage),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                        val bytes = viewModel.receiptImageBytes(context, edited)
+                        if (bytes != null) {
+                            pendingReceiptImageBytes = bytes
+                            receiptImageSaveLauncher.launch(viewModel.receiptImageFileName(edited))
+                        } else {
+                            Toast.makeText(context, Strings.receiptSavedToPhoneMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
+                        Toast.makeText(context, Strings.receiptSavedToPhoneMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            onBackupToDrive = { edited ->
+                if (viewModel.saveReceiptRecord(context, edited)) {
+                    viewModel.refreshReceiptHistory(context)
+                }
+                executeDriveAction { token ->
+                    viewModel.uploadReceiptToDrive(context, token, edited) { ok, _ ->
+                        Toast.makeText(
+                            context,
+                            if (ok) Strings.receiptDriveUploadedMsg(currentLanguage)
+                            else Strings.receiptDriveFailedMsg(currentLanguage),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            },
+            onExportPdf = { edited ->
+                coroutineScope.launch(Dispatchers.IO) {
+                    val store = ReceiptStore(context)
+                    val imageFile = edited.imageFileName?.let { store.imageFile(it) }
+                        ?.takeIf { it.exists() }
+                    val bytes = ReceiptPdfExporter.buildPdf(edited, imageFile)
+                    withContext(Dispatchers.Main) {
+                        pendingReceiptPdfBytes = bytes
+                        receiptPdfLauncher.launch(ReceiptPdfExporter.pdfFileName(edited))
+                    }
+                }
+            },
+            onShare = { edited ->
+                coroutineScope.launch(Dispatchers.IO) {
+                    try {
+                        val shareDir = File(context.cacheDir, "receipt_share").apply { mkdirs() }
+                        val shareFile = File(shareDir, ReceiptPdfExporter.pdfFileName(edited))
+                        val store = ReceiptStore(context)
+                        val imageFile = edited.imageFileName?.let { store.imageFile(it) }
+                            ?.takeIf { it.exists() }
+                        shareFile.writeBytes(ReceiptPdfExporter.buildPdf(edited, imageFile))
+                        withContext(Dispatchers.Main) {
+                            val uri = FileProvider.getUriForFile(
+                                context,
+                                "${context.packageName}.fileprovider",
+                                shareFile
+                            )
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "application/pdf"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                putExtra(
+                                    Intent.EXTRA_SUBJECT,
+                                    Strings.receiptScanResultTitle(edited.storeName, currentLanguage)
+                                )
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            try {
+                                context.startActivity(
+                                    Intent.createChooser(intent, Strings.receiptShare(currentLanguage))
+                                )
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, Strings.receiptShareUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    } catch (e: Exception) {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(context, e.localizedMessage ?: Strings.receiptShareUnavailableMsg(currentLanguage), Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            },
+            onAddToList = { edited ->
+                if (edited.lines.isEmpty()) {
+                    Toast.makeText(context, Strings.receiptNoCheckedItemsMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+                } else {
+                    if (viewModel.saveReceiptRecord(context, edited)) {
+                        viewModel.refreshReceiptHistory(context)
+                    }
+                    viewModel.addReceiptItemsToCurrentList(edited.lines, edited.storeName) { added, updated ->
+                        Toast.makeText(
+                            context,
+                            Strings.receiptAddedToListMsg(added, updated, currentLanguage),
+                            Toast.LENGTH_LONG
+                        ).show()
+                        if (added > 0 || updated > 0) {
+                            receiptScanResult = null
+                        }
+                    }
+                }
+            },
+            onDismissRequest = {
+                val dismissed = receiptScanResult
+                receiptScanResult = null
+                if (dismissed != null) {
+                    viewModel.discardUnsavedReceipt(context, dismissed)
+                }
+            }
+        )
+    }
+
+    // Dialog: Receipt History (v54.19 收據記錄）
+    if (showReceiptHistoryDialog) {
+        ReceiptHistoryDialog(
+            receipts = receiptHistory,
+            lang = currentLanguage,
+            onOpenReceipt = { receipt ->
+                showReceiptHistoryDialog = false
+                receiptScanResult = receipt
+            },
+            onDeleteReceipt = { receipt ->
+                viewModel.deleteReceiptRecord(context, receipt)
+            },
+            onDismissRequest = { showReceiptHistoryDialog = false }
+        )
+    }
+
     // Dialog: PARKnSHOP & Wellcome Price Monitor
     if (showPriceMonitorDialog) {
         PriceMonitorDialog(
@@ -3498,9 +3833,145 @@ fun ShoppingHomeScreen(
         }
     }
 
-    // Dialog: AI Image Compressing / Analyzing
-    if (imageScanState is ImageScanUiState.Compressing || imageScanState is ImageScanUiState.Analyzing) {
-        val isCompressingStage = imageScanState is ImageScanUiState.Compressing
+    // Dialog: Receipt Scan Source Picker (v54.19 收據掃描入單）
+    if (showReceiptSourcePickerDialog) {
+        StandardNavDialog(
+            onDismissRequest = { showReceiptSourcePickerDialog = false },
+            containerColor = DarkCardSurface,
+            surfaceModifier = Modifier.testTag("receipt_source_picker_dialog")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFE64980)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = LucideIcons.Receipt,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Text(
+                        text = Strings.receiptSourcePickerTitle(currentLanguage),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = WarmIvoryText
+                    )
+                }
+                IconButton(
+                    onClick = { showReceiptSourcePickerDialog = false },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(CloseCancelButtonBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = LucideIcons.X,
+                            contentDescription = Strings.close(currentLanguage),
+                            tint = OnCloseCancelButton,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = DarkWarmBorder)
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+            ) {
+                Text(
+                    text = Strings.receiptSourcePickerSubtitle(currentLanguage),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = WarmSandSubtext
+                )
+                Button(
+                    onClick = {
+                        showReceiptSourcePickerDialog = false
+                        launchCameraForReceiptScan()
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE64980), contentColor = Color.White),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .testTag("receipt_take_photo_btn")
+                ) {
+                    Icon(LucideIcons.Camera, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(Strings.receiptTakePhotoOption(currentLanguage), fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = {
+                        showReceiptSourcePickerDialog = false
+                        launchImagePickerForReceiptScan()
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = OceanBlueSolid, contentColor = Color.White),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .testTag("receipt_upload_image_btn")
+                ) {
+                    Icon(LucideIcons.ImageUp, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(Strings.receiptUploadImageOption(currentLanguage), fontWeight = FontWeight.Bold)
+                }
+            }
+
+            HorizontalDivider(color = DarkWarmBorder)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = { showReceiptSourcePickerDialog = false },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CloseCancelButtonBg,
+                        contentColor = OnCloseCancelButton
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(Strings.close(currentLanguage), fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+
+    // Dialog: AI Image Compressing / Analyzing (v54.19: 收據掃描共用呢個進度框)
+    val isReceiptScanning = receiptScanState is ReceiptScanUiState.Compressing ||
+        receiptScanState is ReceiptScanUiState.Analyzing
+    if (imageScanState is ImageScanUiState.Compressing || imageScanState is ImageScanUiState.Analyzing || isReceiptScanning) {
+        val isCompressingStage = imageScanState is ImageScanUiState.Compressing ||
+            receiptScanState is ReceiptScanUiState.Compressing
         AlertDialog(
             onDismissRequest = {},
             containerColor = DarkCardSurface,
@@ -3525,10 +3996,10 @@ fun ShoppingHomeScreen(
                         )
                     }
                     Text(
-                        text = if (isCompressingStage) {
-                            Strings.imageCompressingTitle(currentLanguage)
-                        } else {
-                            Strings.imageAnalyzingTitle(currentLanguage)
+                        text = when {
+                            isReceiptScanning -> Strings.receiptAnalyzingTitle(currentLanguage)
+                            isCompressingStage -> Strings.imageCompressingTitle(currentLanguage)
+                            else -> Strings.imageAnalyzingTitle(currentLanguage)
                         },
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = WarmIvoryText
@@ -3553,17 +4024,17 @@ fun ShoppingHomeScreen(
                             strokeWidth = 3.dp
                         )
                         Text(
-                            text = if (isCompressingStage) {
-                                Strings.imageCompressingHint(currentLanguage)
-                            } else {
-                                Strings.imageAnalyzingHint(currentLanguage)
+                            text = when {
+                                isReceiptScanning -> Strings.receiptAnalyzingHint(currentLanguage)
+                                isCompressingStage -> Strings.imageCompressingHint(currentLanguage)
+                                else -> Strings.imageAnalyzingHint(currentLanguage)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = WarmSandSubtext,
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    if (BuildConfig.DEBUG && !isCompressingStage && !lastCompressionInfo.isNullOrBlank()) {
+                    if (BuildConfig.DEBUG && !isReceiptScanning && !isCompressingStage && !lastCompressionInfo.isNullOrBlank()) {
                         Text(
                             text = lastCompressionInfo.orEmpty(),
                             style = MaterialTheme.typography.labelSmall.copy(
