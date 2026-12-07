@@ -322,6 +322,20 @@ fun SupermarketMapDialog(
         SupermarketStoreRepository.findNearestByChain(stores, loc.latitude, loc.longitude)
     }
 
+    // Nearby branches list (v54.17, matches iOS map): the filtered stores
+    // (chain filter + search) sorted by distance from the user. Without
+    // location the store-table order is kept and no distances are shown.
+    // Capped at 80 rows like iOS (filteredStores.prefix(80)).
+    val nearbyBranches = remember(filteredStores, userLocation) {
+        val loc = userLocation
+        val sorted = if (loc != null) {
+            filteredStores.sortedBy { distanceMetersBetween(loc.latitude, loc.longitude, it.latitude, it.longitude) }
+        } else {
+            filteredStores
+        }
+        sorted.take(80)
+    }
+
     // Auto-select the closest store once when user location & stores are both ready
     LaunchedEffect(nearestRecommendation) {
         if (selectedStore == null && nearestRecommendation != null && searchQuery.isBlank()) {
@@ -1141,6 +1155,35 @@ fun SupermarketMapDialog(
                     }
                 }
             }
+
+            // Nearby branches list (v54.17, matches iOS map): filtered stores
+            // sorted by distance; tap selects the branch and centres the map.
+            // Shown only when more than one branch matches, like iOS.
+            if (nearbyBranches.size > 1) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    nearbyBranches.forEach { branch ->
+                        val branchDistance = userLocation?.let { loc ->
+                            distanceMetersBetween(loc.latitude, loc.longitude, branch.latitude, branch.longitude)
+                        }
+                        NearbyBranchRow(
+                            store = branch,
+                            distanceMeters = branchDistance,
+                            isSelected = selectedStore?.id == branch.id,
+                            lang = lang,
+                            onClick = {
+                                keyboardController?.hide()
+                                focusManager.clearFocus()
+                                selectedStore = branch
+                                mapRef?.controller?.let { ctrl ->
+                                    ctrl.setZoom(16.0)
+                                    ctrl.animateTo(GeoPoint(branch.latitude, branch.longitude))
+                                }
+                            },
+                            modifier = Modifier.testTag("nearby_branch_row_${branch.id}")
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -1442,6 +1485,77 @@ private fun NearestStoreSuggestionCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+@Composable
+private fun NearbyBranchRow(
+    store: SupermarketStore,
+    distanceMeters: Double?,
+    isSelected: Boolean,
+    lang: AppLanguage,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // v54.17, matches the iOS map nearby list: chain colour dot, branch name,
+    // address, distance on the right; selected row highlighted in ocean blue.
+    val chainColor = if (store.chain == SupermarketChain.PARKNSHOP) StampIndigo else StampRose
+    val rowAddress = if (store.hasDetailedAddress) store.address else store.areaLabel()
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (isSelected) OceanBlueSolid.copy(alpha = 0.08f) else DarkCardElevated,
+        border = BorderStroke(1.dp, if (isSelected) OceanBlueSolid else DarkWarmBorder),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onClick() }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(chainColor)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = store.displayName(lang),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = WarmIvoryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (rowAddress.isNotBlank()) {
+                    Text(
+                        text = rowAddress,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                        color = WarmSandSubtext,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (distanceMeters != null) {
+                Text(
+                    text = formatDistanceLabel(distanceMeters, lang),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = EmeraldSolid
+                )
+            }
         }
     }
 }
