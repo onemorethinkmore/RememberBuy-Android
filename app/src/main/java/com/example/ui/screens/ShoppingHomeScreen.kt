@@ -2097,7 +2097,7 @@ fun ShoppingHomeScreen(
                         .fillMaxSize()
                         .padding(innerPadding),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 96.dp)
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp)
                 ) {
                     // 1. （採購進度卡已移除）
 
