@@ -302,6 +302,7 @@ object Strings {
         else "登入 Google 帳號後，即可建立即時協作清單、透過邀請碼邀請家人朋友一起勾選及編輯商品。"
     fun signInToCollabBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Sign in with Google" else "使用 Google 帳號登入並開啟協作"
     fun guestMode(lang: AppLanguage) = if (lang == AppLanguage.EN) "Guest Mode" else "訪客模式"
+    fun signInShort(lang: AppLanguage) = if (lang == AppLanguage.EN) "Sign in" else "登入"
     fun updatedByLabel(name: String, lang: AppLanguage) = if (lang == AppLanguage.EN) "Edited by $name" else "$name 更新"
 
     // Photo or Upload Image AI Price Search

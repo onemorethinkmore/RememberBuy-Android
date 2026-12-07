@@ -1054,6 +1054,27 @@ fun ShoppingHomeScreen(
                                                             overflow = TextOverflow.Ellipsis,
                                                             modifier = Modifier.weight(1f, fill = false)
                                                         )
+                                                        // 未登入時，帳戶列最右邊加「登入」按鈕（撳落去即用 Google 登入）
+                                                        if (currentGoogleUser == null) {
+                                                            Button(
+                                                                onClick = {
+                                                                    showMenu = false
+                                                                    performGoogleSignIn { }
+                                                                },
+                                                                colors = ButtonDefaults.buttonColors(
+                                                                    containerColor = CoralCTA,
+                                                                    contentColor = OnCoralCTA
+                                                                ),
+                                                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                                                shape = RoundedCornerShape(50),
+                                                                modifier = Modifier.testTag("more_menu_sign_in_btn")
+                                                            ) {
+                                                                Text(
+                                                                    text = Strings.signInShort(currentLanguage),
+                                                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                                                )
+                                                            }
+                                                        }
                                                     }
                                                     HorizontalDivider(color = DarkWarmBorder)
                                                     Column(
