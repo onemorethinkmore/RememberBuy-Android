@@ -1021,6 +1021,41 @@ fun ShoppingHomeScreen(
                                                     )
                                             ) {
                                                 Column(modifier = Modifier.fillMaxWidth()) {
+                                                    // 帳戶列（固定置頂，唔會跟住捲走）：已登入顯示名稱，未登入顯示訪客模式
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                                                            .testTag("more_menu_account_header"),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(36.dp)
+                                                                .clip(CircleShape)
+                                                                .background(OceanBlueSolid),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = LucideIcons.Users,
+                                                                contentDescription = null,
+                                                                tint = Color.White,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        }
+                                                        Text(
+                                                            text = currentGoogleUser?.displayName?.takeIf { it.isNotBlank() }
+                                                                ?: currentGoogleUser?.email
+                                                                ?: Strings.guestMode(currentLanguage),
+                                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                            color = WarmIvoryText,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.weight(1f, fill = false)
+                                                        )
+                                                    }
+                                                    HorizontalDivider(color = DarkWarmBorder)
                                                     Column(
                                                         modifier = Modifier
                                                             .fillMaxWidth()
@@ -1998,22 +2033,6 @@ fun ShoppingHomeScreen(
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = WarmSandSubtext
                                                 )
-                                                if (hasNoLists) {
-                                                    Spacer(modifier = Modifier.height(10.dp))
-                                                    Button(
-                                                        onClick = { showAddListDialog = true },
-                                                        shape = RoundedCornerShape(50),
-                                                        colors = ButtonDefaults.buttonColors(
-                                                            containerColor = CoralCTA,
-                                                            contentColor = OnCoralCTA
-                                                        ),
-                                                        modifier = Modifier.testTag("empty_create_list_btn_land")
-                                                    ) {
-                                                        Icon(LucideIcons.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                        Spacer(modifier = Modifier.width(6.dp))
-                                                        Text(Strings.createNewList(currentLanguage), fontWeight = FontWeight.Bold)
-                                                    }
-                                                }
                                             }
                                         }
                                     }
@@ -2074,35 +2093,7 @@ fun ShoppingHomeScreen(
                         }
                     }
 
-                    // 1c. Supermarket Price Monitor Deal Banner
-                    item(key = "price_monitor_banner_item") {
-                        PriceMonitorBanner(
-                            watches = priceWatches,
-                            isChecking = isCheckingPriceWatches,
-                            lang = currentLanguage,
-                            onOpenMonitor = {
-                                showPriceMonitorDialog = true
-                                viewModel.markPriceAlertsRead(context)
-                            },
-                            onRefreshNow = {
-                                viewModel.checkAllPriceWatchesNow(context) { checked, newDeals, totalDeals ->
-                                    val msg = if (currentLanguage == AppLanguage.EN) {
-                                        "Checked $checked items: $totalDeals deal(s) ($newDeals new)"
-                                    } else {
-                                        "已檢查 $checked 項追蹤商品：共有 $totalDeals 項特價（新觸發 $newDeals 項）"
-                                    }
-                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            onSelectWatch = { watch ->
-                                selectedWatchForDetail = watch
-                                viewModel.markPriceAlertsRead(context)
-                            },
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                    }
-
-                    // 2. Inline Voice & Quick-Add Bar
+                    // 1. Inline Voice & Quick-Add Bar (moved above price banner)
                     item(key = "quick_add_bar") {
                         InlineQuickAddBar(
                             lang = currentLanguage,
@@ -2134,11 +2125,39 @@ fun ShoppingHomeScreen(
                         )
                     }
 
+                    // 2. Supermarket Price Monitor Deal Banner
+                    item(key = "price_monitor_banner_item") {
+                        PriceMonitorBanner(
+                            watches = priceWatches,
+                            isChecking = isCheckingPriceWatches,
+                            lang = currentLanguage,
+                            onOpenMonitor = {
+                                showPriceMonitorDialog = true
+                                viewModel.markPriceAlertsRead(context)
+                            },
+                            onRefreshNow = {
+                                viewModel.checkAllPriceWatchesNow(context) { checked, newDeals, totalDeals ->
+                                    val msg = if (currentLanguage == AppLanguage.EN) {
+                                        "Checked $checked items: $totalDeals deal(s) ($newDeals new)"
+                                    } else {
+                                        "已檢查 $checked 項追蹤商品：共有 $totalDeals 項特價（新觸發 $newDeals 項）"
+                                    }
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            onSelectWatch = { watch ->
+                                selectedWatchForDetail = watch
+                                viewModel.markPriceAlertsRead(context)
+                            },
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
+
                     // 4. Status Segmented Pills + Solid Colorful Category Pills
                     item(key = "filters_section") {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             StatusSegmentedPillBar(
                                 filterPurchased = filterPurchased,
@@ -2266,18 +2285,15 @@ fun ShoppingHomeScreen(
                                     modifier = Modifier.testTag("add_custom_category_chip")
                                 )
                             }
+                            // 店舖篩選列（第三行，同上面兩行共用 4.dp 間距）
+                            StoreFilterRow(
+                                storeTags = storeTags,
+                                selectedStoreFilter = selectedStoreFilter,
+                                lang = currentLanguage,
+                                onSelectStore = { viewModel.setStoreFilter(it) },
+                                onManageStores = { showStoreManagerDialog = true }
+                            )
                         }
-                    }
-
-                    // 店舖篩選列（清單列上面）：撳店舖即出該店舖所有商品
-                    item(key = "header_stores") {
-                        StoreFilterRow(
-                            storeTags = storeTags,
-                            selectedStoreFilter = selectedStoreFilter,
-                            lang = currentLanguage,
-                            onSelectStore = { viewModel.setStoreFilter(it) },
-                            onManageStores = { showStoreManagerDialog = true }
-                        )
                     }
 
                     // 4. Moved Lists Switcher Strip (Centered at the active list position above category cards)
@@ -2489,22 +2505,6 @@ fun ShoppingHomeScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = WarmSandSubtext
                                 )
-                                if (hasNoLists) {
-                                    Spacer(modifier = Modifier.height(16.dp))
-                                    Button(
-                                        onClick = { showAddListDialog = true },
-                                        shape = RoundedCornerShape(50),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = CoralCTA,
-                                            contentColor = OnCoralCTA
-                                        ),
-                                        modifier = Modifier.testTag("empty_create_list_btn_portrait")
-                                    ) {
-                                        Icon(LucideIcons.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(Strings.createNewList(currentLanguage), fontWeight = FontWeight.Bold)
-                                    }
-                                }
                             }
                         }
                     } else {

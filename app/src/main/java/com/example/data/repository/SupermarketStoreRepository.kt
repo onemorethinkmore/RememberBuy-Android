@@ -171,11 +171,11 @@ private data class NominatimSearchItemDto(
 class SupermarketStoreRepository(private val context: Context) {
 
     companion object {
-        private const val CACHE_FILE_NAME = "hk_supermarket_stores_v2.json"
+        private const val CACHE_FILE_NAME = "hk_supermarket_stores_v3.json"
         private const val CACHE_TTL_MS = 7L * 24 * 60 * 60 * 1000L
 
         private const val PNS_STORES_API_URL =
-            "https://api.pns.hk/api/v2/pnshk/stores?fields=FULL&pageSize=400&lang=zh_HK"
+            "https://api.pns.hk/api/v2/pnshk/stores?fields=FULL&pageSize=1000&lang=zh_HK"
         private const val PNS_STORE_LOCATOR_URL = "https://www.pns.hk/zh-hk/store-locator"
 
         private const val WELLCOME_INIT_URL = "https://www.wellcome.com.hk/api/terns/init"
@@ -733,6 +733,18 @@ class SupermarketStoreRepository(private val context: Context) {
             return clean.isBlank()
         }
 
+        private fun sameBranchLikely(a: SupermarketStore, b: SupermarketStore): Boolean {
+            if (isGenericStoreName(a.nameZh) || isGenericStoreName(b.nameZh)) return true
+            if (b.subDistrict.isNotBlank() && a.nameZh.contains(b.subDistrict)) return true
+            if (a.subDistrict.isNotBlank() && b.nameZh.contains(a.subDistrict)) return true
+            val na = a.nameZh.lowercase(Locale.US)
+            val nb = b.nameZh.lowercase(Locale.US)
+            if (na.isNotBlank() && nb.isNotBlank() && (na.contains(nb) || nb.contains(na))) return true
+            val ea = a.nameEn.lowercase(Locale.US)
+            val eb = b.nameEn.lowercase(Locale.US)
+            return ea.isNotBlank() && eb.isNotBlank() && (ea.contains(eb) || eb.contains(ea))
+        }
+
         internal fun deduplicateStores(stores: List<SupermarketStore>): List<SupermarketStore> {
             val result = mutableListOf<SupermarketStore>()
             for (candidate in stores) {
@@ -745,13 +757,12 @@ class SupermarketStoreRepository(private val context: Context) {
                         candidate.longitude
                     )
                     when {
-                        dist <= 35.0 -> true
+                        // 35 米內都唔一定係同一間：同一商場可以有兩間同品牌分店（例如 TASTE + PARKnSHOP），
+                        // 一定要有名相似（其中一邊係通用名，或者名互相包含）先可以合併
+                        dist <= 35.0 -> sameBranchLikely(existing, candidate)
                         existing.source != candidate.source && dist <= 90.0 -> {
                             // Merge cross-source OSM pin with official branch pin if one is generic or shares keywords
-                            isGenericStoreName(existing.nameZh) ||
-                                isGenericStoreName(candidate.nameZh) ||
-                                existing.nameZh.contains(candidate.subDistrict) ||
-                                candidate.nameZh.contains(existing.subDistrict)
+                            sameBranchLikely(existing, candidate)
                         }
                         else -> false
                     }

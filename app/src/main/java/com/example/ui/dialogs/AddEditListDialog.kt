@@ -94,7 +94,7 @@ fun AddEditListDialog(
                 text = if (isEditing) {
                     if (lang == AppLanguage.EN) "Edit Shopping List" else "編輯記住買清單"
                 } else {
-                    if (lang == AppLanguage.EN) "Create Shopping List" else "建立新採購清單"
+                    if (lang == AppLanguage.EN) "Create New List" else "建立新清單"
                 },
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.weight(1f)
@@ -301,22 +301,6 @@ fun AddEditListDialog(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CloseCancelButtonBg,
-                    contentColor = OnCloseCancelButton
-                ),
-                shape = RoundedCornerShape(50),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("dialog_cancel_list_btn")
-            ) {
-                Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            Button(
                 onClick = {
                     if (name.isBlank()) {
                         nameError = true
@@ -335,6 +319,22 @@ fun AddEditListDialog(
                     .testTag("dialog_confirm_list_btn")
             ) {
                 Text(if (isEditing) "儲存" else "建立清單", fontWeight = FontWeight.Bold)
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CloseCancelButtonBg,
+                    contentColor = OnCloseCancelButton
+                ),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("dialog_cancel_list_btn")
+            ) {
+                Text(Strings.close(lang), fontWeight = FontWeight.SemiBold)
             }
         }
     }

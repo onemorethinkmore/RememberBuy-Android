@@ -683,7 +683,7 @@ fun CollaborationDialog(
                                                 handleFeedback(ok, msg)
                                             }
                                         },
-                                        enabled = inviteInput.trim().length >= 6 && !isBusy,
+                                        enabled = inviteInput.trim().length >= 4 && !isBusy,
                                         shape = RoundedCornerShape(50),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = CoralCTA,

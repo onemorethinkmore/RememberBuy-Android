@@ -33,26 +33,27 @@ class ShoppingRepository(private val db: FirebaseFirestore) {
     )
 
     companion object {
-        private const val INVITE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+        private const val INVITE_DIGITS = "0123456789"
         private val secureRandom = SecureRandom()
-        private val INVITE_CODE_REGEX = Regex("^[A-Z0-9]{6,12}$")
+        private val INVITE_CODE_REGEX = Regex("^([0-9]{4}|[A-Z0-9]{6,12})$")
         const val MAX_COLLABORATORS = 20
     }
 
-    private fun randomInviteCode(length: Int = 8): String =
-        buildString(length) {
-            repeat(length) {
-                append(INVITE_ALPHABET[secureRandom.nextInt(INVITE_ALPHABET.length)])
+    // 新邀請碼：4 位隨機數字（舊嘅 6–12 位英數字碼仍然有效，join 時兩種格式都接受）
+    private fun randomDigitInviteCode(): String =
+        buildString(4) {
+            repeat(4) {
+                append(INVITE_DIGITS[secureRandom.nextInt(INVITE_DIGITS.length)])
             }
         }
 
     private suspend fun generateUniqueInviteCode(): String {
-        repeat(6) {
-            val candidate = randomInviteCode(8)
+        repeat(20) {
+            val candidate = randomDigitInviteCode()
             val existing = db.collection("listInvites").document(candidate).get().await()
             if (!existing.exists()) return candidate
         }
-        return randomInviteCode(10)
+        throw IllegalStateException("無法產生不重複的邀請碼，請稍後再試")
     }
 
     // Observe all private shopping lists owned by the user
@@ -419,7 +420,7 @@ class ShoppingRepository(private val db: FirebaseFirestore) {
         require(userId.isNotBlank()) { "User ID must not be blank" }
         val code = rawCode.trim().uppercase()
         if (!INVITE_CODE_REGEX.matches(code)) {
-            return Result.failure(IllegalArgumentException("邀請碼格式不正確，請輸入 6 至 12 位英數字"))
+            return Result.failure(IllegalArgumentException("邀請碼格式不正確，請輸入 4 位數字或 6 至 12 位英數字"))
         }
         val inviteRef = db.collection("listInvites").document(code)
         return try {

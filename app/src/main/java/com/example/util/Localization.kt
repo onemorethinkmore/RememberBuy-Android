@@ -282,7 +282,7 @@ object Strings {
     fun collaboratingBadge(count: Int, lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Shared ($count)" else "協作中 ($count 人)"
     fun joinByCodeTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Join with Invite Code" else "輸入邀請碼加入清單"
-    fun inviteCodeHint(lang: AppLanguage) = if (lang == AppLanguage.EN) "Enter 8-character code" else "輸入 6-12 位英數字邀請碼"
+    fun inviteCodeHint(lang: AppLanguage) = if (lang == AppLanguage.EN) "Enter invite code" else "輸入邀請碼"
     fun joinNowBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Join List" else "加入協作"
     fun inviteCodeLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Invite Code" else "協作邀請碼"
     fun copyCodeBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Copy Code" else "複製邀請碼"
@@ -301,6 +301,7 @@ object Strings {
         if (lang == AppLanguage.EN) "Sign in with Google to create, invite, and sync collaborative shopping lists in real time across devices."
         else "登入 Google 帳號後，即可建立即時協作清單、透過邀請碼邀請家人朋友一起勾選及編輯商品。"
     fun signInToCollabBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Sign in with Google" else "使用 Google 帳號登入並開啟協作"
+    fun guestMode(lang: AppLanguage) = if (lang == AppLanguage.EN) "Guest Mode" else "訪客模式"
     fun updatedByLabel(name: String, lang: AppLanguage) = if (lang == AppLanguage.EN) "Edited by $name" else "$name 更新"
 
     // Photo or Upload Image AI Price Search
