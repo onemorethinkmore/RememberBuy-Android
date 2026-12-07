@@ -2157,7 +2157,7 @@ fun ShoppingHomeScreen(
                     item(key = "filters_section") {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
                             StatusSegmentedPillBar(
                                 filterPurchased = filterPurchased,
