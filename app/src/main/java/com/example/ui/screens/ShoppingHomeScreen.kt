@@ -108,6 +108,7 @@ import com.example.data.model.ExpiryStatus
 import com.example.data.model.PriceTrendSummary
 import com.example.data.model.PriceWatchItem
 import com.example.data.model.ShoppingItem
+import com.example.data.model.StorageItem
 import com.example.data.model.StoreTag
 import com.example.data.repository.daysUntilExpiryMillis
 import com.example.notifications.PriceAlertNotifier
@@ -126,6 +127,8 @@ import com.example.ui.dialogs.CollaborationDialog
 import com.example.ui.dialogs.CustomCategoryDialog
 import com.example.ui.dialogs.DeleteListsDialog
 import com.example.ui.dialogs.ExpiryListDialog
+import com.example.ui.dialogs.LowStockBanner
+import com.example.ui.dialogs.LowStockDialog
 import com.example.ui.dialogs.TodaySpecialsDialog
 import com.example.ui.dialogs.TodaySpecialsEntryButton
 import com.example.ui.dialogs.ExpiryListEntry
@@ -244,6 +247,7 @@ fun ShoppingHomeScreen(
     val priceHistories by viewModel.priceHistories.collectAsState()
     val storageUiState by viewModel.storageItemsState.collectAsState()
     val storageExpiries by viewModel.storageExpiries.collectAsState()
+    val lowStockSettings by viewModel.lowStockSettings.collectAsState()
     val priceTrendSummaries = remember(priceHistories) {
         priceHistories.mapValues { (_, points) -> PriceTrendSummary.from(points) }
     }
@@ -274,6 +278,8 @@ fun ShoppingHomeScreen(
     var showExpiryListDialog by remember { mutableStateOf(false) }
     // v54.21：今日特價對話框（語音新增 bar 旁邊個掣開）
     var showTodaySpecialsDialog by remember { mutableStateOf(false) }
+    // v54.22：存貨低水位清單對話框（低水位橫幅撳入）
+    var showLowStockDialog by remember { mutableStateOf(false) }
     var pendingStorageEditItemId by remember { mutableStateOf<String?>(null) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showSearchDialog by remember { mutableStateOf(false) }
@@ -763,6 +769,24 @@ fun ShoppingHomeScreen(
             )
         }
         (shopping + storage).sortedBy { it.daysLeft }
+    }
+
+    // v54.22：存貨低水位（數量跌到提醒水平或以下）
+    val lowStockItems = remember(storageUiState, lowStockSettings) {
+        val items = (storageUiState as? UiState.Success)?.data.orEmpty()
+        items.filter { it.quantity <= lowStockSettings.thresholdFor(it.id) }
+            .sortedWith(compareBy<StorageItem> { it.quantity }.thenBy { it.name })
+    }
+    // v54.22：開咗自動加入就喺低水位嗰陣自動加入清單（每次低水位只加一次）
+    LaunchedEffect(lowStockItems, lowStockSettings.autoAddEnabled, allItemsForList) {
+        if (lowStockSettings.autoAddEnabled && allLists.isNotEmpty()) {
+            val storageItems = (storageUiState as? UiState.Success)?.data.orEmpty()
+            viewModel.checkLowStockAutoAdd(
+                context = context,
+                storageItems = storageItems,
+                currentListItemNames = allItemsForList.filter { !it.isPurchased }.map { it.name }.toSet()
+            )
+        }
     }
 
     var voiceLocaleTag by rememberSaveable { mutableStateOf("zh-HK") }
@@ -2300,6 +2324,16 @@ fun ShoppingHomeScreen(
                                     }
                                 }
 
+                                if (lowStockItems.isNotEmpty()) {
+                                    item(key = "land_low_stock_banner") {
+                                        LowStockBanner(
+                                            lowItems = lowStockItems,
+                                            lang = currentLanguage,
+                                            onClick = { showLowStockDialog = true }
+                                        )
+                                    }
+                                }
+
                                 if (rawItemsUiState is UiState.Loading) {
                                     item(key = "land_loading") {
                                         Box(
@@ -2487,6 +2521,18 @@ fun ShoppingHomeScreen(
                                 lang = currentLanguage,
                                 modifier = Modifier.padding(horizontal = 16.dp),
                                 onClick = { showExpiryListDialog = true }
+                            )
+                        }
+                    }
+
+                    // 2c. v54.22：存貨低水位橫幅（到期橫幅下面；冇低水位就唔出現）
+                    if (lowStockItems.isNotEmpty()) {
+                        item(key = "low_stock_banner_item") {
+                            LowStockBanner(
+                                lowItems = lowStockItems,
+                                lang = currentLanguage,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                onClick = { showLowStockDialog = true }
                             )
                         }
                     }
@@ -3671,6 +3717,45 @@ fun ShoppingHomeScreen(
                 showStorageInventoryDialog = true
             },
             onDismiss = { showExpiryListDialog = false }
+        )
+    }
+
+    // v54.22 Dialog: 存貨低水位清單（改提醒水平、自動加入開關、加入清單）
+    if (showLowStockDialog) {
+        LowStockDialog(
+            storageItems = (storageUiState as? UiState.Success)?.data.orEmpty(),
+            settings = lowStockSettings,
+            lang = currentLanguage,
+            onThresholdChange = { itemId, threshold ->
+                viewModel.setLowStockThreshold(context, itemId, threshold)
+            },
+            onAutoAddChange = { enabled ->
+                viewModel.setLowStockAutoAdd(context, enabled)
+            },
+            onAddToList = { item ->
+                if (allLists.isEmpty()) {
+                    Toast.makeText(context, Strings.createListFirstPrompt(currentLanguage), Toast.LENGTH_LONG).show()
+                    showLowStockDialog = false
+                    showAddListDialog = true
+                    false
+                } else {
+                    viewModel.addItem(
+                        name = item.name,
+                        category = item.category,
+                        quantity = 1,
+                        unit = item.unit,
+                        price = null,
+                        notes = "存貨低水位（剩 ${item.quantity} ${item.unit}）"
+                    )
+                    Toast.makeText(
+                        context,
+                        Strings.lowStockAdded(currentLanguage, item.name),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    true
+                }
+            },
+            onDismiss = { showLowStockDialog = false }
         )
     }
 

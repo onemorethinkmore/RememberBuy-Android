@@ -52,6 +52,8 @@ import com.example.data.repository.ReceiptRecognizer
 import com.example.data.repository.ReceiptStore
 import com.example.data.repository.RecognizedProductResult
 import com.example.data.repository.ShoppingRepository
+import com.example.data.repository.LowStockSettings
+import com.example.data.repository.LowStockStore
 import com.example.data.repository.StorageExpiryStore
 import com.example.data.repository.SupermarketPriceRepository
 import com.example.data.repository.SupermarketStoreRepository
@@ -2636,12 +2638,85 @@ class ShoppingViewModel(
     private val _storageExpiries = MutableStateFlow<Map<String, Long>>(emptyMap())
     val storageExpiries = _storageExpiries.asStateFlow()
 
+    // v54.22：存貨低水位提醒設定（本地 only）
+    private val _lowStockSettings = MutableStateFlow(LowStockSettings())
+    val lowStockSettings = _lowStockSettings.asStateFlow()
+
     /** App 啟動／主頁載入時，讀返本地價錢歷史＋存貨到期日。 */
     fun warmUpLocalTrendData(context: Context) {
         val appCtx = context.applicationContext ?: context
         viewModelScope.launch(Dispatchers.IO) {
             _priceHistories.value = runCatching { PriceHistoryStore(appCtx).loadAll() }.getOrElse { emptyMap() }
             _storageExpiries.value = runCatching { StorageExpiryStore(appCtx).loadAll() }.getOrElse { emptyMap() }
+            _lowStockSettings.value = runCatching { LowStockStore(appCtx).load() }.getOrElse { LowStockSettings() }
+        }
+    }
+
+    private fun persistLowStockSettings(context: Context) {
+        val appCtx = context.applicationContext ?: context
+        val snapshot = _lowStockSettings.value
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { LowStockStore(appCtx).save(snapshot) }
+        }
+    }
+
+    /** 設定一件存貨嘅低水位提醒水平（0–99；預設 1）。 */
+    fun setLowStockThreshold(context: Context, itemId: String, threshold: Int) {
+        if (itemId.isBlank()) return
+        val current = _lowStockSettings.value
+        _lowStockSettings.value = current.copy(
+            thresholds = current.thresholds + (itemId to threshold.coerceIn(0, 99))
+        )
+        persistLowStockSettings(context)
+    }
+
+    /** 開／關「低水位自動加入購物清單」。 */
+    fun setLowStockAutoAdd(context: Context, enabled: Boolean) {
+        _lowStockSettings.value = _lowStockSettings.value.copy(autoAddEnabled = enabled)
+        persistLowStockSettings(context)
+    }
+
+    /**
+     * v54.22 低水位自動加入：開咗自動加入嗰陣，存貨數量跌到提醒水平
+     * （或以下）就自動加入目前清單，每次低水位只加一次；清單已經有
+     * 同名未買項目就唔重複加。數量升返過水平會重置，下次再跌會再加。
+     */
+    fun checkLowStockAutoAdd(
+        context: Context,
+        storageItems: List<StorageItem>,
+        currentListItemNames: Set<String>
+    ) {
+        val settings = _lowStockSettings.value
+        if (!settings.autoAddEnabled) return
+        if (_selectedListId.value == null) return
+
+        var autoAdded = settings.autoAddedItemIds
+        var changed = false
+        storageItems.forEach { item ->
+            val isLow = item.quantity <= settings.thresholdFor(item.id)
+            if (!isLow) {
+                if (item.id in autoAdded) {
+                    autoAdded = autoAdded - item.id
+                    changed = true
+                }
+            } else if (item.id !in autoAdded) {
+                if (item.name !in currentListItemNames) {
+                    addItem(
+                        name = item.name,
+                        category = item.category,
+                        quantity = 1,
+                        unit = item.unit,
+                        price = null,
+                        notes = "存貨低水位自動加入（剩 ${item.quantity} ${item.unit}）"
+                    )
+                }
+                autoAdded = autoAdded + item.id
+                changed = true
+            }
+        }
+        if (changed) {
+            _lowStockSettings.value = settings.copy(autoAddedItemIds = autoAdded)
+            persistLowStockSettings(context)
         }
     }
 

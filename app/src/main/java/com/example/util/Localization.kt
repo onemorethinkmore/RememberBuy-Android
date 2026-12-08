@@ -530,6 +530,29 @@ object Strings {
     fun todaySpecialsSourceNote(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Source: Consumer Council OPW, updated daily"
         else "資料：消委會 OPW，每日更新"
+    fun lowStockTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Low Stock Reminder" else "存貨低水位提醒"
+    fun lowStockBannerHeadline(count: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Low stock: $count item(s) running low"
+        else "存貨低水位：$count 項就快用完"
+    fun lowStockSample(name: String, quantity: Int, unit: String, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "$name $quantity $unit left" else "$name 剩$quantity$unit"
+    fun lowStockAutoAdd(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Auto-add to shopping list" else "自動加入購物清單"
+    fun lowStockAutoAddHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "When stock drops to the reminder level, add it to your list automatically"
+        else "存貨跌到提醒水平嗰陣，自動加入清單提你補貨"
+    fun lowStockThresholdLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Remind at" else "提醒水平"
+    fun lowStockRemaining(quantity: Int, unit: String, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "$quantity $unit left" else "剩 $quantity $unit"
+    fun lowStockAddToList(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Add to list" else "加入清單"
+    fun lowStockAdded(lang: AppLanguage, name: String) =
+        if (lang == AppLanguage.EN) "Added to list: $name" else "已加入清單：$name"
+    fun lowStockEmpty(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No storage items yet. Add some in Storage first."
+        else "暫時冇存貨物品，先去「存貨」加啲啦。"
     fun expiryListTitle(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Expiry List" else "到期清單"
     fun expiryExpiredSection(lang: AppLanguage) =
