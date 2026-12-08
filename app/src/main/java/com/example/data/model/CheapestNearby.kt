@@ -38,10 +38,9 @@ data class CheapestNearbyLine(
 
 fun normalizeCheapestName(name: String): String = name.trim().lowercase(Locale.ROOT)
 
-fun chainTitle(chain: SupermarketChain, lang: AppLanguage): String = when (chain) {
-    SupermarketChain.PARKNSHOP -> if (lang == AppLanguage.EN) "PARKnSHOP" else "百佳"
-    SupermarketChain.WELLCOME -> if (lang == AppLanguage.EN) "Wellcome" else "惠康"
-}
+// Cheapest-nearby price comparison stays 2-chain (PARKNSHOP/WELLCOME);
+// titles for the v54.27 map-only chains come from chainTitleOf.
+fun chainTitle(chain: SupermarketChain, lang: AppLanguage): String = chainTitleOf(chain, lang)
 
 /** Effective shelf price: promo unit price when there is one, else the current price. */
 fun effectiveChainPrice(comparison: SupermarketComparison?): Double? =

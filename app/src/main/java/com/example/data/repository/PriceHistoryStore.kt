@@ -25,6 +25,7 @@ class PriceHistoryStore(private val context: Context) {
         private const val TAG = "PriceHistoryStore"
         const val HISTORY_DIR = "price_history"
         const val HISTORY_FILE = "history.json"
+        const val OPW_HISTORY_FILE = "history_opw.json"
         const val MAX_DAYS = 120L
         const val MAX_POINTS_PER_WATCH = 150
         private const val DAY_MILLIS = 24L * 60 * 60 * 1000
@@ -32,6 +33,7 @@ class PriceHistoryStore(private val context: Context) {
 
     private val dir: File = File(context.filesDir, HISTORY_DIR).apply { mkdirs() }
     private val file: File get() = File(dir, HISTORY_FILE)
+    private val opwFile: File get() = File(dir, OPW_HISTORY_FILE)
     private val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
     private val mapType = Types.newParameterizedType(
         Map::class.java,
@@ -40,16 +42,71 @@ class PriceHistoryStore(private val context: Context) {
     )
     private val adapter = moshi.adapter<Map<String, List<PriceHistoryPoint>>>(mapType)
 
-    @Synchronized
-    fun loadAll(): Map<String, List<PriceHistoryPoint>> {
-        if (!file.exists()) return emptyMap()
+    private fun loadFile(target: File): Map<String, List<PriceHistoryPoint>> {
+        if (!target.exists()) return emptyMap()
         return try {
-            val parsed = adapter.fromJson(file.readText(Charsets.UTF_8)).orEmpty()
+            val parsed = adapter.fromJson(target.readText(Charsets.UTF_8)).orEmpty()
             parsed.mapValues { (_, points) -> points.sortedBy { it.atMillis } }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to load price history", e)
+            Log.e(TAG, "Failed to load price history ${target.name}", e)
             emptyMap()
         }
+    }
+
+    /** 本地查價快照（唔包消委會回填）。 */
+    @Synchronized
+    fun loadLocal(): Map<String, List<PriceHistoryPoint>> = loadFile(file)
+
+    @Synchronized
+    fun localPointCount(watchId: String): Int = loadFile(file)[watchId]?.size ?: 0
+
+    /**
+     * 合併本地快照 + 消委會 OPW 回填（v54.25）。
+     * 同一日有本地點就用本地（真實查價、優惠均價），回填只補冇本地點嘅日子。
+     */
+    @Synchronized
+    fun loadAll(): Map<String, List<PriceHistoryPoint>> {
+        val local = loadFile(file)
+        val opw = loadFile(opwFile)
+        if (opw.isEmpty()) return local
+        val cutoff = System.currentTimeMillis() - MAX_DAYS * DAY_MILLIS
+        val merged = mutableMapOf<String, List<PriceHistoryPoint>>()
+        (local.keys + opw.keys).forEach { watchId ->
+            val byDay = mutableMapOf<String, PriceHistoryPoint>()
+            opw[watchId].orEmpty().forEach { byDay[dayKey(it.atMillis)] = it }
+            local[watchId].orEmpty().forEach { byDay[dayKey(it.atMillis)] = it }
+            merged[watchId] = byDay.values
+                .filter { it.atMillis >= cutoff }
+                .sortedBy { it.atMillis }
+                .takeLast(MAX_POINTS_PER_WATCH)
+        }
+        return merged
+    }
+
+    /** 儲存／更新消委會回填點（獨立檔案，唔郁本地 history.json）。 */
+    @Synchronized
+    fun saveOpwPoints(pointsByWatch: Map<String, List<PriceHistoryPoint>>) {
+        try {
+            val all = loadFile(opwFile).toMutableMap()
+            val cutoff = System.currentTimeMillis() - MAX_DAYS * DAY_MILLIS
+            pointsByWatch.forEach { (watchId, points) ->
+                if (points.isEmpty()) {
+                    all.remove(watchId)
+                } else {
+                    all[watchId] = points.filter { it.atMillis >= cutoff }
+                        .sortedBy { it.atMillis }
+                        .takeLast(MAX_POINTS_PER_WATCH)
+                }
+            }
+            opwFile.writeText(adapter.toJson(all), Charsets.UTF_8)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to save OPW price history", e)
+        }
+    }
+
+    private fun dayKey(millis: Long): String {
+        val c = Calendar.getInstance().apply { timeInMillis = millis }
+        return "${c.get(Calendar.YEAR)}-${c.get(Calendar.DAY_OF_YEAR)}"
     }
 
     /**
@@ -67,7 +124,7 @@ class PriceHistoryStore(private val context: Context) {
         if (watchId.isBlank()) return false
         if (wellcomePrice == null && parknshopPrice == null && lowestPrice == null) return false
         return try {
-            val all = loadAll().toMutableMap()
+            val all = loadFile(file).toMutableMap()
             val cutoff = atMillis - MAX_DAYS * DAY_MILLIS
             val kept = all[watchId].orEmpty()
                 .filter { it.atMillis >= cutoff }
@@ -109,9 +166,13 @@ class PriceHistoryStore(private val context: Context) {
     fun removeWatch(watchId: String) {
         if (watchId.isBlank()) return
         try {
-            val all = loadAll().toMutableMap()
+            val all = loadFile(file).toMutableMap()
             if (all.remove(watchId) != null) {
                 saveAll(all)
+            }
+            val opw = loadFile(opwFile).toMutableMap()
+            if (opw.remove(watchId) != null) {
+                opwFile.writeText(adapter.toJson(opw), Charsets.UTF_8)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to remove price history for $watchId", e)

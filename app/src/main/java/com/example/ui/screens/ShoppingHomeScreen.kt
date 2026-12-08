@@ -130,6 +130,7 @@ import com.example.ui.dialogs.DeleteListsDialog
 import com.example.ui.dialogs.ExpiryListDialog
 import com.example.ui.dialogs.LowStockBanner
 import com.example.ui.dialogs.LowStockDialog
+import com.example.ui.dialogs.AppearanceDialog
 import com.example.ui.dialogs.TodaySpecialsDialog
 import com.example.ui.dialogs.TodaySpecialsEntryButton
 import com.example.ui.dialogs.ExpiryListEntry
@@ -184,6 +185,7 @@ import com.example.ui.theme.WarmSandSubtext
 import com.example.ui.theme.WarmShadowColor
 import com.example.ui.theme.categoryColorScheme
 import com.example.ui.theme.techoCardStyle
+import com.example.ui.theme.EmptyIconBg
 import com.example.ui.viewmodel.ImageScanUiState
 import com.example.ui.viewmodel.ShoppingViewModel
 import com.example.ui.viewmodel.UiState
@@ -246,6 +248,7 @@ fun ShoppingHomeScreen(
     val lastPriceCheckMillis by viewModel.lastPriceCheckMillis.collectAsState()
     // v54.20：價錢走勢（本地歷史）＋存貨到期日（本地 only）
     val priceHistories by viewModel.priceHistories.collectAsState()
+    val opwBackfillState by viewModel.opwBackfillState.collectAsState()
     val storageUiState by viewModel.storageItemsState.collectAsState()
     val storageExpiries by viewModel.storageExpiries.collectAsState()
     val lowStockSettings by viewModel.lowStockSettings.collectAsState()
@@ -281,6 +284,8 @@ fun ShoppingHomeScreen(
     var showTodaySpecialsDialog by remember { mutableStateOf(false) }
     // v54.22：存貨低水位清單對話框（低水位橫幅撳入）
     var showLowStockDialog by remember { mutableStateOf(false) }
+    // v54.26：外觀設定（暗黑模式 + 自訂主色）
+    var showAppearanceDialog by remember { mutableStateOf(false) }
     var pendingStorageEditItemId by remember { mutableStateOf<String?>(null) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showSearchDialog by remember { mutableStateOf(false) }
@@ -1675,6 +1680,26 @@ fun ShoppingHomeScreen(
                                         },
                                         modifier = Modifier.testTag("menu_switch_language")
                                     )
+                                    // v54.26 外觀設定（暗黑模式 + 自訂主色）
+                                    DropdownMenuItem(
+                                        text = { Text(Strings.appearanceTitle(currentLanguage)) },
+                                        onClick = {
+                                            showMenu = false
+                                            showAppearanceDialog = true
+                                        },
+                                        leadingIcon = {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .clip(CircleShape)
+                                                    .background(CoralCTA),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(LucideIcons.Sparkles, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("menu_appearance")
+                                    )
                                     HorizontalDivider(color = DarkWarmBorder, modifier = Modifier.padding(vertical = 2.dp))
                                     DropdownMenuItem(
                                         text = { Text(Strings.manageCategoriesTitle(currentLanguage)) },
@@ -1827,7 +1852,7 @@ fun ShoppingHomeScreen(
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.White
+                            containerColor = LightPinkTopBar
                         )
                     )
                     HorizontalDivider(thickness = 1.dp, color = DarkWarmBorder.copy(alpha = 0.85f))
@@ -1888,7 +1913,7 @@ fun ShoppingHomeScreen(
                             modifier = Modifier
                                 .width(leftPaneWidth)
                                 .fillMaxHeight(),
-                            color = Color.White.copy(alpha = 0.94f)
+                            color = DarkCardSurface.copy(alpha = 0.94f)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -2374,7 +2399,7 @@ fun ShoppingHomeScreen(
                                         val hasNoLists = allLists.isEmpty() && !isFilteredEmpty
                                         Surface(
                                             shape = RoundedCornerShape(18.dp),
-                                            color = Color.White.copy(alpha = 0.92f),
+                                            color = DarkCardSurface.copy(alpha = 0.92f),
                                             border = BorderStroke(1.dp, DarkWarmBorder),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
@@ -2389,7 +2414,7 @@ fun ShoppingHomeScreen(
                                                     modifier = Modifier
                                                         .size(48.dp)
                                                         .clip(RoundedCornerShape(14.dp))
-                                                        .background(if (isFilteredEmpty) Color(0xFFE5E7EB) else BurntTerracotta),
+                                                        .background(if (isFilteredEmpty) EmptyIconBg else BurntTerracotta),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Icon(
@@ -2909,7 +2934,7 @@ fun ShoppingHomeScreen(
                                     modifier = Modifier
                                         .size(72.dp)
                                         .clip(RoundedCornerShape(22.dp))
-                                        .background(if (isFilteredEmpty) Color(0xFFE5E7EB) else BurntTerracotta),
+                                        .background(if (isFilteredEmpty) EmptyIconBg else BurntTerracotta),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -3734,6 +3759,10 @@ fun ShoppingHomeScreen(
             points = priceHistories[liveWatch.id].orEmpty(),
             isAlreadyTracked = priceWatches.any { it.id == liveWatch.id },
             lang = currentLanguage,
+            backfillState = opwBackfillState,
+            onTrendOpened = { viewModel.onPriceTrendOpened(context, liveWatch) },
+            onAcceptBackfill = { viewModel.acceptOpwBackfill(context) },
+            onDeclineBackfill = { viewModel.declineOpwBackfill(context) },
             onAddWatch = {
                 viewModel.addManualPriceWatch(
                     context,
@@ -3803,6 +3832,14 @@ fun ShoppingHomeScreen(
                 }
             },
             onDismiss = { showLowStockDialog = false }
+        )
+    }
+
+    // v54.26 Dialog: 外觀設定（暗黑模式 + 自訂主色）
+    if (showAppearanceDialog) {
+        AppearanceDialog(
+            lang = currentLanguage,
+            onDismiss = { showAppearanceDialog = false }
         )
     }
 
@@ -4815,8 +4852,8 @@ fun ShoppingHomeScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = Color.White,
-                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = DarkCardElevated,
+                        focusedContainerColor = DarkCardElevated,
                         unfocusedBorderColor = InputLightGrayBorder,
                         focusedBorderColor = AmberSolid
                     ),

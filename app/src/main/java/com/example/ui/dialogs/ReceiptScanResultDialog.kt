@@ -56,6 +56,8 @@ import com.example.ui.theme.EmeraldSolid
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
 import com.example.ui.theme.LucideIcons
+import com.example.ui.theme.AmberWash
+import com.example.ui.theme.AmberWashText
 import com.example.util.AppLanguage
 import com.example.util.Strings
 
@@ -399,7 +401,7 @@ private fun ReceiptLineEditorRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(if (line.needsReview) Color(0xFFFFF4E0) else Color.Transparent)
+            .background(if (line.needsReview) AmberWash else Color.Transparent)
             .padding(4.dp)
     ) {
         Row(
@@ -455,7 +457,7 @@ private fun ReceiptLineEditorRow(
             Text(
                 text = Strings.receiptNeedsReview(lang),
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFFB25E00),
+                color = AmberWashText,
                 modifier = Modifier.padding(start = 44.dp)
             )
         }

@@ -295,6 +295,27 @@ class LocalShoppingStorage(private val context: Context) {
         prefs.edit().putString("language_code", lang.code).apply()
     }
 
+    // v54.26 外觀設定（模式 + 主色，本地 only）
+    fun loadThemeModeName(): String {
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        return prefs.getString("theme_mode", "SYSTEM") ?: "SYSTEM"
+    }
+
+    fun saveThemeModeName(name: String) {
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        prefs.edit().putString("theme_mode", name).apply()
+    }
+
+    fun loadAccentColorArgb(): Int {
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        return prefs.getInt("theme_accent_argb", 0xFFFF6B4A.toInt())
+    }
+
+    fun saveAccentColorArgb(argb: Int) {
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        prefs.edit().putInt("theme_accent_argb", argb).apply()
+    }
+
     private val priceWatchType = com.squareup.moshi.Types.newParameterizedType(
         List::class.java,
         com.example.data.model.PriceWatchStorageEntry::class.java

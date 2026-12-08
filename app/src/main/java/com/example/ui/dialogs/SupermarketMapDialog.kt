@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,10 +90,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.model.SupermarketChain
 import com.example.data.model.SupermarketStore
+import com.example.data.model.chainTitleOf
 import com.example.data.model.distanceMetersBetween
 import com.example.data.model.formatDistanceLabel
 import com.example.data.repository.SupermarketStoreRepository
 import com.example.ui.components.StandardNavDialog
+import com.example.ui.components.StoreTagBadge
 import com.example.ui.theme.AmberSolid
 import com.example.ui.theme.BurntTerracotta
 import com.example.ui.theme.CloseCancelButtonBg
@@ -124,9 +127,51 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import java.io.File
 
-private enum class MapChainFilter {
-    ALL, PARKNSHOP, WELLCOME
+// v54.27: seven map chains, in filter/legend order.
+private val MAP_CHAINS = listOf(
+    SupermarketChain.PARKNSHOP,
+    SupermarketChain.WELLCOME,
+    SupermarketChain.BESTMART360,
+    SupermarketChain.STORE759,
+    SupermarketChain.JHC,
+    SupermarketChain.DS_GROCERIES,
+    SupermarketChain.KAIBO
+)
+
+/** Store-tag colours per chain （百佳 blue / 惠康 red as before). */
+private fun chainColor(chain: SupermarketChain): Color = when (chain) {
+    SupermarketChain.PARKNSHOP -> StampIndigo
+    SupermarketChain.WELLCOME -> StampRose
+    SupermarketChain.BESTMART360 -> Color(0xFF00A651)
+    SupermarketChain.STORE759 -> Color(0xFF005BAC)
+    SupermarketChain.JHC -> Color(0xFF1F8FEB)
+    SupermarketChain.DS_GROCERIES -> Color(0xFF8B5CF6)
+    SupermarketChain.KAIBO -> Color(0xFFE84C8E)
 }
+
+/** Single-glyph pin label per chain. */
+private fun chainPinText(chain: SupermarketChain, lang: AppLanguage): String =
+    if (lang == AppLanguage.EN) {
+        when (chain) {
+            SupermarketChain.PARKNSHOP -> "P"
+            SupermarketChain.WELLCOME -> "W"
+            SupermarketChain.BESTMART360 -> "B"
+            SupermarketChain.STORE759 -> "7"
+            SupermarketChain.JHC -> "J"
+            SupermarketChain.DS_GROCERIES -> "D"
+            SupermarketChain.KAIBO -> "K"
+        }
+    } else {
+        when (chain) {
+            SupermarketChain.PARKNSHOP -> "百"
+            SupermarketChain.WELLCOME -> "惠"
+            SupermarketChain.BESTMART360 -> "優"
+            SupermarketChain.STORE759 -> "7"
+            SupermarketChain.JHC -> "真"
+            SupermarketChain.DS_GROCERIES -> "大"
+            SupermarketChain.KAIBO -> "佳"
+        }
+    }
 
 @Composable
 fun SupermarketMapDialog(
@@ -146,7 +191,7 @@ fun SupermarketMapDialog(
     var isLoadingStores by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
 
-    var selectedChainFilter by remember { mutableStateOf(MapChainFilter.ALL) }
+    var selectedChainFilter by remember { mutableStateOf<SupermarketChain?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var geoFallbackCenter by remember { mutableStateOf<DeviceLocation?>(null) }
     var isGeocodingQuery by remember { mutableStateOf(false) }
@@ -161,30 +206,19 @@ fun SupermarketMapDialog(
 
     val pinDrawables = remember(context, lang) {
         MapPinDrawables(
-            parknshop = createStoreMarkerDrawable(
-                context = context,
-                fillColor = StampIndigo.toArgb(),
-                badgeText = if (lang == AppLanguage.EN) "P" else "百",
-                selected = false
-            ),
-            parknshopSelected = createStoreMarkerDrawable(
-                context = context,
-                fillColor = StampIndigo.toArgb(),
-                badgeText = if (lang == AppLanguage.EN) "P" else "百",
-                selected = true
-            ),
-            wellcome = createStoreMarkerDrawable(
-                context = context,
-                fillColor = StampRose.toArgb(),
-                badgeText = if (lang == AppLanguage.EN) "W" else "惠",
-                selected = false
-            ),
-            wellcomeSelected = createStoreMarkerDrawable(
-                context = context,
-                fillColor = StampRose.toArgb(),
-                badgeText = if (lang == AppLanguage.EN) "W" else "惠",
-                selected = true
-            ),
+            byChain = MAP_CHAINS.associateWith { chain ->
+                createStoreMarkerDrawable(
+                    context = context,
+                    fillColor = chainColor(chain).toArgb(),
+                    badgeText = chainPinText(chain, lang),
+                    selected = false
+                ) to createStoreMarkerDrawable(
+                    context = context,
+                    fillColor = chainColor(chain).toArgb(),
+                    badgeText = chainPinText(chain, lang),
+                    selected = true
+                )
+            },
             userLocation = createUserLocationDrawable(context)
         )
     }
@@ -270,14 +304,11 @@ fun SupermarketMapDialog(
         }
     }
 
-    val pnsCount = remember(stores) { stores.count { it.chain == SupermarketChain.PARKNSHOP } }
-    val wellcomeCount = remember(stores) { stores.count { it.chain == SupermarketChain.WELLCOME } }
-
-    val chainFilterEnum = when (selectedChainFilter) {
-        MapChainFilter.ALL -> null
-        MapChainFilter.PARKNSHOP -> SupermarketChain.PARKNSHOP
-        MapChainFilter.WELLCOME -> SupermarketChain.WELLCOME
+    val chainCounts = remember(stores) {
+        MAP_CHAINS.associateWith { chain -> stores.count { it.chain == chain } }
     }
+
+    val chainFilterEnum = selectedChainFilter
 
     val baseSearchResult = remember(stores, chainFilterEnum, searchQuery) {
         SupermarketStoreRepository.filterStores(stores, chainFilterEnum, searchQuery)
@@ -339,9 +370,8 @@ fun SupermarketMapDialog(
     // Auto-select the closest store once when user location & stores are both ready
     LaunchedEffect(nearestRecommendation) {
         if (selectedStore == null && nearestRecommendation != null && searchQuery.isBlank()) {
-            val pns = nearestRecommendation.nearestParknshop
-            val wel = nearestRecommendation.nearestWellcome
-            val closest = listOfNotNull(pns, wel).minByOrNull { it.second }?.first
+            val closest = nearestRecommendation.nearestByChain
+                .minByOrNull { it.second }?.first
             if (closest != null) {
                 selectedStore = closest
             }
@@ -403,37 +433,30 @@ fun SupermarketMapDialog(
 
     val chainFilterRow: @Composable (Modifier) -> Unit = { rowModifier ->
         Row(
-            modifier = rowModifier,
+            modifier = rowModifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             StoreFilterChip(
                 label = Strings.storeMapAllFilter(stores.size, lang),
-                selected = selectedChainFilter == MapChainFilter.ALL,
+                selected = selectedChainFilter == null,
                 accentColor = EmeraldSolid,
-                onClick = { selectedChainFilter = MapChainFilter.ALL },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("store_filter_all")
+                onClick = { selectedChainFilter = null },
+                modifier = Modifier.testTag("store_filter_all")
             )
-            StoreFilterChip(
-                label = Strings.storeMapPnsFilter(pnsCount, lang),
-                selected = selectedChainFilter == MapChainFilter.PARKNSHOP,
-                accentColor = StampIndigo,
-                onClick = { selectedChainFilter = MapChainFilter.PARKNSHOP },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("store_filter_pns")
-            )
-            StoreFilterChip(
-                label = Strings.storeMapWellcomeFilter(wellcomeCount, lang),
-                selected = selectedChainFilter == MapChainFilter.WELLCOME,
-                accentColor = StampRose,
-                onClick = { selectedChainFilter = MapChainFilter.WELLCOME },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("store_filter_wellcome")
-            )
+            MAP_CHAINS.forEach { chain ->
+                StoreFilterChip(
+                    label = Strings.storeMapChainFilter(
+                        chainTitleOf(chain, lang),
+                        chainCounts[chain] ?: 0,
+                        lang
+                    ),
+                    selected = selectedChainFilter == chain,
+                    accentColor = chainColor(chain),
+                    onClick = { selectedChainFilter = chain },
+                    modifier = Modifier.testTag("store_filter_${chain.name.lowercase()}")
+                )
+            }
         }
     }
 
@@ -620,11 +643,8 @@ fun SupermarketMapDialog(
                             position = GeoPoint(store.latitude, store.longitude)
                             title = store.displayName(lang)
                             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                            icon = when (store.chain) {
-                                SupermarketChain.PARKNSHOP ->
-                                    if (isSelected) pinDrawables.parknshopSelected else pinDrawables.parknshop
-                                SupermarketChain.WELLCOME ->
-                                    if (isSelected) pinDrawables.wellcomeSelected else pinDrawables.wellcome
+                            icon = pinDrawables.byChain[store.chain]?.let { (normal, selectedPin) ->
+                                if (isSelected) selectedPin else normal
                             }
                             setInfoWindow(null)
                             setOnMarkerClickListener { _, _ ->
@@ -658,7 +678,7 @@ fun SupermarketMapDialog(
 
             Surface(
                 shape = RoundedCornerShape(50),
-                color = Color.White.copy(alpha = 0.92f),
+                color = DarkCardSurface.copy(alpha = 0.92f),
                 border = BorderStroke(1.dp, DarkWarmBorder),
                 shadowElevation = 4.dp,
                 modifier = Modifier
@@ -666,12 +686,16 @@ fun SupermarketMapDialog(
                     .padding(8.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .widthIn(max = 320.dp)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    LegendDot(color = StampIndigo, label = if (lang == AppLanguage.EN) "PARKnSHOP" else "百佳")
-                    LegendDot(color = StampRose, label = if (lang == AppLanguage.EN) "Wellcome" else "惠康")
+                    MAP_CHAINS.forEach { chain ->
+                        LegendDot(color = chainColor(chain), label = chainTitleOf(chain, lang))
+                    }
                     if (userLocation != null) {
                         LegendDot(color = EmeraldSolid, label = if (lang == AppLanguage.EN) "Me" else "我")
                     }
@@ -680,7 +704,7 @@ fun SupermarketMapDialog(
 
             Surface(
                 shape = RoundedCornerShape(50),
-                color = Color.White.copy(alpha = 0.96f),
+                color = DarkCardSurface.copy(alpha = 0.96f),
                 border = BorderStroke(1.dp, OceanBlueSolid.copy(alpha = 0.5f)),
                 shadowElevation = 6.dp,
                 modifier = Modifier
@@ -736,7 +760,7 @@ fun SupermarketMapDialog(
             if (isLoadingStores && stores.isEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = Color.White.copy(alpha = 0.94f),
+                    color = DarkCardSurface.copy(alpha = 0.94f),
                     shadowElevation = 6.dp,
                     modifier = Modifier.align(Alignment.Center)
                 ) {
@@ -760,7 +784,7 @@ fun SupermarketMapDialog(
             } else if (loadError != null && stores.isEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = Color.White.copy(alpha = 0.96f),
+                    color = DarkCardSurface.copy(alpha = 0.96f),
                     border = BorderStroke(1.dp, CrimsonSolid.copy(alpha = 0.4f)),
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -800,14 +824,16 @@ fun SupermarketMapDialog(
                     color = WarmSandSubtext
                 )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    nearestRecommendation.nearestParknshop?.let { (store, dist) ->
+                    nearestRecommendation.nearestByChain.forEach { (store, dist) ->
                         NearestStoreSuggestionCard(
                             store = store,
                             distanceMeters = dist,
-                            accentColor = StampIndigo,
+                            accentColor = chainColor(store.chain),
                             isSelected = selectedStore?.id == store.id,
                             lang = lang,
                             onClick = {
@@ -820,29 +846,8 @@ fun SupermarketMapDialog(
                                 }
                             },
                             modifier = Modifier
-                                .weight(1f)
-                                .testTag("nearest_parknshop_card")
-                        )
-                    }
-                    nearestRecommendation.nearestWellcome?.let { (store, dist) ->
-                        NearestStoreSuggestionCard(
-                            store = store,
-                            distanceMeters = dist,
-                            accentColor = StampRose,
-                            isSelected = selectedStore?.id == store.id,
-                            lang = lang,
-                            onClick = {
-                                keyboardController?.hide()
-                                focusManager.clearFocus()
-                                selectedStore = store
-                                mapRef?.controller?.let { ctrl ->
-                                    ctrl.setZoom(16.0)
-                                    ctrl.animateTo(GeoPoint(store.latitude, store.longitude))
-                                }
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("nearest_wellcome_card")
+                                .width(152.dp)
+                                .testTag("nearest_${store.chain.name.lowercase()}_card")
                         )
                     }
                 }
@@ -908,7 +913,7 @@ fun SupermarketMapDialog(
 
             val activeStore = selectedStore
             if (activeStore != null) {
-                val chainColor = if (activeStore.chain == SupermarketChain.PARKNSHOP) StampIndigo else StampRose
+                val chainColor = chainColor(activeStore.chain)
                 val distanceToStore = userLocation?.let { loc ->
                     distanceMetersBetween(loc.latitude, loc.longitude, activeStore.latitude, activeStore.longitude)
                 }
@@ -931,25 +936,17 @@ fun SupermarketMapDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = chainColor
-                            ) {
-                                Text(
-                                    text = activeStore.chainTitle(lang),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            }
+                            StoreTagBadge(
+                                text = activeStore.chainTitle(lang),
+                                backgroundColor = chainColor,
+                                fontSize = 11.sp,
+                                height = 26.dp
+                            )
                             val areaBadge = activeStore.areaLabel()
                             if (areaBadge.isNotBlank()) {
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = Color.White,
+                                    color = DarkCardElevated,
                                     border = BorderStroke(1.dp, DarkWarmBorder)
                                 ) {
                                     Text(
@@ -1232,11 +1229,7 @@ fun SupermarketMapDialog(
                             )
                             Text(
                                 text = if (stores.isNotEmpty()) {
-                                    if (lang == AppLanguage.EN) {
-                                        "PARKnSHOP $pnsCount · Wellcome $wellcomeCount"
-                                    } else {
-                                        "全港百佳 $pnsCount 間 · 惠康 $wellcomeCount 間"
-                                    }
+                                    Strings.storeMapCountsSummary(stores.size, lang)
                                 } else {
                                     Strings.storeMapLoading(lang)
                                 },
@@ -1500,7 +1493,7 @@ private fun NearbyBranchRow(
 ) {
     // v54.17, matches the iOS map nearby list: chain colour dot, branch name,
     // address, distance on the right; selected row highlighted in ocean blue.
-    val chainColor = if (store.chain == SupermarketChain.PARKNSHOP) StampIndigo else StampRose
+    val chainColor = chainColor(store.chain)
     val rowAddress = if (store.hasDetailedAddress) store.address else store.areaLabel()
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -1516,11 +1509,11 @@ private fun NearbyBranchRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(chainColor)
+            StoreTagBadge(
+                text = store.chainTitle(lang),
+                backgroundColor = chainColor,
+                fontSize = 11.sp,
+                height = 26.dp
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -1561,10 +1554,8 @@ private fun NearbyBranchRow(
 }
 
 private data class MapPinDrawables(
-    val parknshop: Drawable,
-    val parknshopSelected: Drawable,
-    val wellcome: Drawable,
-    val wellcomeSelected: Drawable,
+    // chain -> (normal pin, selected pin)
+    val byChain: Map<SupermarketChain, Pair<Drawable, Drawable>>,
     val userLocation: Drawable
 )
 

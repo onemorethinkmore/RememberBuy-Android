@@ -258,8 +258,8 @@ fun AddEditItemDialog(
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedContainerColor = Color.White,
-                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = DarkCardElevated,
+                            focusedContainerColor = DarkCardElevated,
                             unfocusedBorderColor = if (dialogVoiceController.isListening) CrimsonSolid else InputLightGrayBorder,
                             focusedBorderColor = if (dialogVoiceController.isListening) CrimsonSolid else Color(0xFF9AA3B0)
                         ),
@@ -772,8 +772,8 @@ fun AddEditItemDialog(
                                         singleLine = true,
                                         shape = RoundedCornerShape(14.dp),
                                         colors = OutlinedTextFieldDefaults.colors(
-                                            unfocusedContainerColor = Color.White,
-                                            focusedContainerColor = Color.White,
+                                            unfocusedContainerColor = DarkCardElevated,
+                                            focusedContainerColor = DarkCardElevated,
                                             unfocusedBorderColor = InputLightGrayBorder
                                         ),
                                         modifier = Modifier
@@ -975,8 +975,8 @@ fun AddEditItemDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = Color.White,
-                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = DarkCardElevated,
+                        focusedContainerColor = DarkCardElevated,
                         unfocusedBorderColor = InputLightGrayBorder,
                         focusedBorderColor = Color(0xFF9AA3B0)
                     ),
@@ -994,8 +994,8 @@ fun AddEditItemDialog(
                     maxLines = 3,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = Color.White,
-                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = DarkCardElevated,
+                        focusedContainerColor = DarkCardElevated,
                         unfocusedBorderColor = InputLightGrayBorder,
                         focusedBorderColor = Color(0xFF9AA3B0)
                     ),
@@ -1440,7 +1440,7 @@ fun DarkCalendarDatePickerDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White)
+                    .background(DarkCardSurface)
             ) {
                 // Pink Top Bar with White Text
                 Box(
@@ -1473,31 +1473,31 @@ fun DarkCalendarDatePickerDialog(
                 }
 
                 // White Background + Black Text Calendar Body
-                CompositionLocalProvider(LocalContentColor provides Color.Black) {
+                CompositionLocalProvider(LocalContentColor provides WarmIvoryText) {
                     DatePicker(
                         state = datePickerState,
                         title = null,
                         headline = null,
                         showModeToggle = false,
                         colors = DatePickerDefaults.colors(
-                            containerColor = Color.White,
-                            titleContentColor = Color.Black,
-                            headlineContentColor = Color.Black,
-                            weekdayContentColor = Color.Black,
-                            subheadContentColor = Color.Black,
-                            navigationContentColor = Color.Black,
-                            yearContentColor = Color.Black,
-                            disabledYearContentColor = Color.Black.copy(alpha = 0.35f),
+                            containerColor = DarkCardSurface,
+                            titleContentColor = WarmIvoryText,
+                            headlineContentColor = WarmIvoryText,
+                            weekdayContentColor = WarmIvoryText,
+                            subheadContentColor = WarmIvoryText,
+                            navigationContentColor = WarmIvoryText,
+                            yearContentColor = WarmIvoryText,
+                            disabledYearContentColor = WarmIvoryText.copy(alpha = 0.35f),
                             currentYearContentColor = pinkHeaderColor,
                             selectedYearContentColor = Color.White,
                             selectedYearContainerColor = pinkHeaderColor,
-                            dayContentColor = Color.Black,
-                            disabledDayContentColor = Color.Black.copy(alpha = 0.3f),
+                            dayContentColor = WarmIvoryText,
+                            disabledDayContentColor = WarmIvoryText.copy(alpha = 0.3f),
                             selectedDayContentColor = Color.White,
                             selectedDayContainerColor = pinkHeaderColor,
                             todayContentColor = pinkHeaderColor,
                             todayDateBorderColor = pinkHeaderColor,
-                            dividerColor = Color(0xFFE5E7EB)
+                            dividerColor = DarkWarmBorder
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1507,7 +1507,7 @@ fun DarkCalendarDatePickerDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.White)
+                        .background(DarkCardSurface)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
                 ) {

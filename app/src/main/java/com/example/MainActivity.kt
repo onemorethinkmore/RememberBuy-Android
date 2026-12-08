@@ -28,7 +28,10 @@ import com.example.data.repository.LocalShoppingStorage
 import com.example.data.repository.ShoppingRepository
 import com.example.notifications.PriceAlertNotifier
 import com.example.ui.screens.ShoppingHomeScreen
+import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.MyApplicationTheme
+import com.example.ui.theme.ThemeSettings
+import androidx.compose.ui.graphics.Color
 import com.example.ui.viewmodel.ShoppingViewModel
 import com.example.util.configureAppCheck
 import com.google.firebase.Firebase
@@ -45,6 +48,14 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(PriceAlertNotifier.EXTRA_OPEN_PRICE_MONITOR, false) == true) {
             openPriceMonitorRequest = true
         }
+        // v54.26：載入外觀設定（模式 + 主色）
+        runCatching {
+            val store = LocalShoppingStorage(applicationContext)
+            ThemeSettings.mode = runCatching {
+                AppThemeMode.valueOf(store.loadThemeModeName())
+            }.getOrDefault(AppThemeMode.SYSTEM)
+            ThemeSettings.accent = Color(store.loadAccentColorArgb())
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
                 android.graphics.Color.TRANSPARENT,
@@ -56,7 +67,7 @@ class MainActivity : ComponentActivity() {
             )
         )
         setContent {
-            MyApplicationTheme(darkTheme = false, dynamicColor = false) {
+            MyApplicationTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background

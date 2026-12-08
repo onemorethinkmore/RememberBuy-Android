@@ -1,27 +1,35 @@
 package com.example.ui.theme
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 
-// Bright Vivid White-Background Palette (100% Solid Vibrant Buttons, Zero Dark Charcoal)
-val DarkEspressoBg = Color(0xFFFFFFFF)        // 純白主底色（相片上下漸變融合色）
-val DarkCardSurface = Color(0xFFFFFFFF)       // 卡片與彈窗純白底面
-val DarkCardElevated = Color(0xFFF6F5F2)      // 次層卡片／輸入框微暖白底
+// v54.26 暗黑模式 + 自訂主色：
+// 語意色 token 改為 delegated mutableState，MyApplicationTheme 按模式/主色
+// 呼叫 applyAppColors() 更新；所有讀取 token 嘅 composable 會自動 recompose，
+// 唔使改幾百處引用。品牌/分類/店舖色保持固定，唔跟主題變。
+var DarkEspressoBg by mutableStateOf(Color(0xFFFFFFFF))        // 主底色
+var DarkCardSurface by mutableStateOf(Color(0xFFFFFFFF))       // 卡片與彈窗底面
+var DarkCardElevated by mutableStateOf(Color(0xFFF6F5F2))      // 次層卡片／輸入框底
 val DarkButtonNeutral = Color(0xFF1BCBF2)     // 鮮明電光天藍實色按鈕 (#1bcbf2)
 val OnDarkButtonNeutral = Color(0xFF1E242B)   // 電光天藍按鈕高對比深墨字
-val CloseCancelButtonBg = Color(0xFF4B5563)   // 深灰色底（全 App「關閉」與「取消」按鈕）
-val OnCloseCancelButton = Color.White         // 純白字（「關閉」與「取消」按鈕）
-val DarkWarmBorder = Color(0xFFE5E0D8)        // 細緻卡片邊線
+val CloseCancelButtonBg = Color(0xFF4B5563)   // 深灰色底（全 App「關閉」按鈕）
+val OnCloseCancelButton = Color.White         // 純白字（「關閉」按鈕）
+var DarkWarmBorder by mutableStateOf(Color(0xFFE5E0D8))        // 卡片邊線
 
-val WarmIvoryText = Color(0xFF1E242B)         // 主標題／正文清晰深靛墨字（白底高對比）
-val WarmSandSubtext = Color(0xFF5D6672)       // 次要說明清晰灰字
-val WarmMutedHint = Color(0xFF8B94A1)         // 淡提示字
+var WarmIvoryText by mutableStateOf(Color(0xFF1E242B))         // 主標題／正文
+var WarmSandSubtext by mutableStateOf(Color(0xFF5D6672))       // 次要說明字
+var WarmMutedHint by mutableStateOf(Color(0xFF8B94A1))         // 淡提示字
 
-val CoralCTA = Color(0xFFFF6B4A)              // 主行動按鈕實色（鮮明珊瑚橘）
-val OnCoralCTA = Color.White                  // 主按鈕純白高對比文字
+var IsDarkTheme by mutableStateOf(false)
+var CoralCTA by mutableStateOf(Color(0xFFFF6B4A))              // 主色（自訂顏色，預設珊瑚橘）
+val OnCoralCTA = Color.White                  // 主按鈕純白文字
 val VividRedCTA = Color(0xFFEF2B2B)           // 鮮紅色主行動按鈕（「新增項目」）
-val LightPinkTopBar = Color(0xFFFFDFE9)       // 頂Bar淺粉紅色
-val InputLightGrayBorder = Color(0xFFB8C0CC)  // 輸入框淺灰色框線
-val BurntTerracotta = Color(0xFFE55B34)       // 鮮明暖橘紅實色
+var LightPinkTopBar by mutableStateOf(Color(0xFFFFDFE9))       // 頂 Bar（主色淡色版）
+var InputLightGrayBorder by mutableStateOf(Color(0xFFB8C0CC))  // 輸入框框線
+val BurntTerracotta = Color(0xFFE55B34)       // 鮮明暖橘紅實色（今日特價等固定色）
 
 val EmeraldSolid = Color(0xFF18B26B)          // 鮮明翡翠綠實色
 val OceanBlueSolid = Color(0xFF1F8FEB)        // 鮮明晴空藍實色
@@ -29,40 +37,111 @@ val CrimsonSolid = Color(0xFFEF4A43)          // 鮮明亮紅實色
 val PlumSolid = Color(0xFF8B5CF6)             // 鮮明紫羅蘭實色
 val AmberSolid = Color(0xFFF08A17)            // 鮮明琥珀橘實色
 
-// Compatibility aliases mapped cleanly to white background theme tokens
-val MilkPaper = DarkEspressoBg
-val StationeryCard = DarkCardSurface
-val AlmondBeige = DarkCardElevated
-val AlmondBeigeLight = DarkCardElevated
-val AlmondBeigeDeep = Color(0xFFECEAE4)
+// v54.26：淺色底紋 token（暗黑模式換深色版，避免白卡黑字/黑底黑字）
+var AmberWash by mutableStateOf(Color(0xFFFFF3E0))        // 琥珀提示底（關注/待覆核）
+var AmberWashText by mutableStateOf(Color(0xFFB45A00))    // 琥珀提示字
+var RedWash by mutableStateOf(Color(0xFFFFEBEE))          // 優惠牌淡紅底
+var TrendWash by mutableStateOf(Color(0xFFF0EDE6))        // 走勢圖/到期行底
+var ChartGridColor by mutableStateOf(Color(0xFFE8E4DC))   // 走勢圖格線
+var EmptyIconBg by mutableStateOf(Color(0xFFE5E7EB))      // 空狀態圖示底
+var LowStockWash by mutableStateOf(Color(0xFFE3F2FD))     // 低水位淡藍底
+var WatchedRowBg by mutableStateOf(Color(0xFFFFFBF0))     // 關注中特價行底
 
-val WarmApricot = CoralCTA
+/** 外觀設定可揀嘅主色（第一個係預設珊瑚橘）。 */
+val AccentColorChoices: List<Color> = listOf(
+    Color(0xFFFF6B4A), // 珊瑚橘
+    Color(0xFFE31837), // 紅
+    Color(0xFFE84C8E), // 粉紅
+    Color(0xFF8B5CF6), // 紫
+    Color(0xFF005EB8), // 藍
+    Color(0xFF12B26B), // 綠
+    Color(0xFFF08A17), // 橙
+    Color(0xFF12B5BC)  // 青
+)
+
+/** 按暗黑/淺色 + 主色更新所有語意 token（由 MyApplicationTheme 呼叫）。 */
+fun applyAppColors(dark: Boolean, accent: Color) {
+    IsDarkTheme = dark
+    CoralCTA = accent
+    if (dark) {
+        DarkEspressoBg = Color(0xFF12141A)
+        DarkCardSurface = Color(0xFF1E222C)
+        DarkCardElevated = Color(0xFF262A34)
+        DarkWarmBorder = Color(0xFF343A46)
+        WarmIvoryText = Color(0xFFF5F5F5)
+        WarmSandSubtext = Color(0xFFA5AAB4)
+        WarmMutedHint = Color(0xFF7C828E)
+        LightPinkTopBar = lerp(Color(0xFF12141A), accent, 0.28f)
+        InputLightGrayBorder = Color(0xFF454C5A)
+        AlmondBeigeDeep = Color(0xFF2C313D)
+        WarmShadowColor = Color(0xFF000000)
+        TechoDotColor = Color(0xFF343A46)
+        AmberWash = Color(0xFF3A2E1A)
+        AmberWashText = Color(0xFFFFB74D)
+        RedWash = Color(0xFF3A2226)
+        TrendWash = Color(0xFF262A34)
+        ChartGridColor = Color(0xFF343A46)
+        EmptyIconBg = Color(0xFF2C313D)
+        LowStockWash = Color(0xFF1C2E42)
+        WatchedRowBg = Color(0xFF2E2A1E)
+    } else {
+        DarkEspressoBg = Color(0xFFFFFFFF)
+        DarkCardSurface = Color(0xFFFFFFFF)
+        DarkCardElevated = Color(0xFFF6F5F2)
+        DarkWarmBorder = Color(0xFFE5E0D8)
+        WarmIvoryText = Color(0xFF1E242B)
+        WarmSandSubtext = Color(0xFF5D6672)
+        WarmMutedHint = Color(0xFF8B94A1)
+        LightPinkTopBar = lerp(Color.White, accent, 0.16f)
+        InputLightGrayBorder = Color(0xFFB8C0CC)
+        AlmondBeigeDeep = Color(0xFFECEAE4)
+        WarmShadowColor = Color(0xFF28323F)
+        TechoDotColor = Color(0xFFD5DCE4)
+        AmberWash = Color(0xFFFFF3E0)
+        AmberWashText = Color(0xFFB45A00)
+        RedWash = Color(0xFFFFEBEE)
+        TrendWash = Color(0xFFF0EDE6)
+        ChartGridColor = Color(0xFFE8E4DC)
+        EmptyIconBg = Color(0xFFE5E7EB)
+        LowStockWash = Color(0xFFE3F2FD)
+        WatchedRowBg = Color(0xFFFFFBF0)
+    }
+}
+
+// Compatibility aliases（getter，永遠跟 token 現值）
+val MilkPaper: Color get() = DarkEspressoBg
+val StationeryCard: Color get() = DarkCardSurface
+val AlmondBeige: Color get() = DarkCardElevated
+val AlmondBeigeLight: Color get() = DarkCardElevated
+var AlmondBeigeDeep by mutableStateOf(Color(0xFFECEAE4))
+
+val WarmApricot: Color get() = CoralCTA
 val OnWarmApricot = OnCoralCTA
 val SoftApricotWash = BurntTerracotta
-val DeepApricotInk = WarmIvoryText
+val DeepApricotInk: Color get() = WarmIvoryText
 
 val MatchaSage = EmeraldSolid
 val OnMatchaSage = Color.White
 val SoftSageWash = Color(0xFF18B26B)
-val DeepSageInk = WarmIvoryText
+val DeepSageInk: Color get() = WarmIvoryText
 
 val OchreWheat = AmberSolid
 val OnOchreWheat = Color.White
 val SoftWheatWash = Color(0xFFF08A17)
-val DeepWheatInk = WarmIvoryText
+val DeepWheatInk: Color get() = WarmIvoryText
 
-val EspressoInk = WarmIvoryText
-val GraphiteBeige = WarmSandSubtext
-val WashiRuleLine = DarkWarmBorder
+val EspressoInk: Color get() = WarmIvoryText
+val GraphiteBeige: Color get() = WarmSandSubtext
+val WashiRuleLine: Color get() = DarkWarmBorder
 
 val SoftBrickError = CrimsonSolid
 val OnSoftBrickError = Color.White
 val SoftBrickWash = Color(0xFFEF4A43)
-val DeepBrickInk = WarmIvoryText
+val DeepBrickInk: Color get() = WarmIvoryText
 
 // Semantic & Shadow Tokens
-val WarmShadowColor = Color(0xFF28323F)
-val TechoDotColor = Color(0xFFD5DCE4)
+var WarmShadowColor by mutableStateOf(Color(0xFF28323F))
+var TechoDotColor by mutableStateOf(Color(0xFFD5DCE4))
 val StampRose = Color(0xFFEB4D46)             // 惠康鮮明實色紅
 val StampIndigo = Color(0xFF1F8FEB)           // 百佳鮮明實色藍
 val StampMatcha = Color(0xFF16A35E)           // 已購買/省錢鮮明綠
@@ -156,12 +235,13 @@ val CatOtherColors = CategoryColorPalette(
     ink = Color.White
 )
 
-val CatAllColors = CategoryColorPalette(
-    accent = CoralCTA,
-    solidDeep = BurntTerracotta,
-    border = Color(0xFFFF937A),
-    ink = Color.White
-)
+val CatAllColors: CategoryColorPalette
+    get() = CategoryColorPalette(
+        accent = CoralCTA,
+        solidDeep = BurntTerracotta,
+        border = Color(0xFFFF937A),
+        ink = Color.White
+    )
 
 private val customCategoryPalettes = listOf(
     CatDrinksColors,

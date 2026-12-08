@@ -653,8 +653,8 @@ fun CollaborationDialog(
                                         singleLine = true,
                                         shape = RoundedCornerShape(14.dp),
                                         colors = OutlinedTextFieldDefaults.colors(
-                                            unfocusedContainerColor = Color.White,
-                                            focusedContainerColor = Color.White,
+                                            unfocusedContainerColor = DarkCardElevated,
+                                            focusedContainerColor = DarkCardElevated,
                                             unfocusedBorderColor = InputLightGrayBorder,
                                             focusedBorderColor = OceanBlueSolid
                                         ),
@@ -738,8 +738,8 @@ fun CollaborationDialog(
                                         singleLine = true,
                                         shape = RoundedCornerShape(14.dp),
                                         colors = OutlinedTextFieldDefaults.colors(
-                                            unfocusedContainerColor = Color.White,
-                                            focusedContainerColor = Color.White,
+                                            unfocusedContainerColor = DarkCardElevated,
+                                            focusedContainerColor = DarkCardElevated,
                                             unfocusedBorderColor = InputLightGrayBorder,
                                             focusedBorderColor = EmeraldSolid
                                         ),

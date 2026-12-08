@@ -37,7 +37,9 @@ import java.util.concurrent.TimeUnit
 
 data class NearestStoresRecommendation(
     val nearestParknshop: Pair<SupermarketStore, Double>?,
-    val nearestWellcome: Pair<SupermarketStore, Double>?
+    val nearestWellcome: Pair<SupermarketStore, Double>?,
+    // v54.27: nearest branch per map chain, distance-sorted
+    val nearestByChain: List<Pair<SupermarketStore, Double>> = emptyList()
 )
 
 data class HkAreaAnchor(
@@ -171,7 +173,7 @@ private data class NominatimSearchItemDto(
 class SupermarketStoreRepository(private val context: Context) {
 
     companion object {
-        private const val CACHE_FILE_NAME = "hk_supermarket_stores_v3.json"
+        private const val CACHE_FILE_NAME = "hk_supermarket_stores_v4.json"
         private const val CACHE_TTL_MS = 7L * 24 * 60 * 60 * 1000L
 
         private const val PNS_STORES_API_URL =
@@ -183,16 +185,33 @@ class SupermarketStoreRepository(private val context: Context) {
         private const val MARKETPLACE_INIT_URL = "https://www.marketplacehk.com/api/terns/init"
         private const val MARKETPLACE_STORES_URL = "https://www.marketplacehk.com/api/index/storeLocator/location"
 
+        // v54.27 official locators (verified 2026-12-09):
+        // 真好城 JHC JSON API (268 HK branches, all with coordinates);
+        // 優品360 Best Mart 360 locator JSON POST (from locator page JS);
+        // 大生 DS Groceries locator HTML (cards + data-markers coordinates).
+        // 759阿信屋 official locator is address-only HTML with no
+        // coordinates, and 佳宝 official site geo-blocks HK IPs, so those
+        // two rely on OSM pins.
+        private const val JHC_STORES_API_URL = "https://www.jhceshop.com/homeApi/Others/GetShopList"
+        private const val BESTMART_STORES_API_URL =
+            "https://www.bestmart360.com/index.php?route=information/sale_address/getList"
+        private const val DS_LOCATION_URL = "https://www.dsgroceries.com/location/"
+
         private val OVERPASS_ENDPOINTS = listOf(
             "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
             "https://overpass-api.de/api/interpreter",
             "https://overpass.kumi.systems/api/interpreter"
         )
+        // v54.27: five extra map chains. Their OSM shop tags vary
+        // (真好城 is not tagged supermarket/convenience), so the extra
+        // clauses accept any shop=* and classifyChain() filters precisely.
         private const val OVERPASS_HK_QUERY = """
             [out:json][timeout:25];
             (
               nwr["shop"~"supermarket|convenience|department_store|greengrocer"]["name"~"Wellcome|惠康|Market Place|PARKnSHOP|百佳|TASTE|FUSION|International|food le parc|3hreesixty",i](22.15,113.82,22.58,114.45);
               nwr["shop"~"supermarket|convenience|department_store|greengrocer"]["brand"~"Wellcome|惠康|Market Place|PARKnSHOP|百佳|TASTE|FUSION|International|food le parc|3hreesixty",i](22.15,113.82,22.58,114.45);
+              nwr["shop"]["name"~"優品360|Best Mart 360|759|阿信屋|真好城|大生生活超市|DS Groceries|佳宝食品|佳寶食品|Kai Bo",i](22.15,113.82,22.58,114.45);
+              nwr["shop"]["brand"~"優品360|Best Mart 360|759|阿信屋|真好城|大生生活超市|DS Groceries|佳宝食品|佳寶食品|Kai Bo",i](22.15,113.82,22.58,114.45);
             );
             out center tags;
         """
@@ -233,6 +252,10 @@ class SupermarketStoreRepository(private val context: Context) {
         private val pnsAdapter by lazy { moshi.adapter(PnsStoresResponseDto::class.java) }
         private val wellcomeInitAdapter by lazy { moshi.adapter(WellcomeInitResponseDto::class.java) }
         private val wellcomeStoresAdapter by lazy { moshi.adapter(WellcomeStoreLocationResponseDto::class.java) }
+        private val genericMapAdapter by lazy {
+            val type = Types.newParameterizedType(Map::class.java, String::class.java, Any::class.java)
+            moshi.adapter<Map<String, Any?>>(type)
+        }
         private val nominatimAdapter by lazy { moshi.adapter(NominatimReverseDto::class.java) }
         private val nominatimSearchAdapter by lazy {
             val type = Types.newParameterizedType(List::class.java, NominatimSearchItemDto::class.java)
@@ -465,7 +488,22 @@ class SupermarketStoreRepository(private val context: Context) {
 
         internal fun classifyChain(rawText: String): SupermarketChain? {
             val lower = rawText.lowercase(Locale.US)
+            // False positives seen in OSM: 佳寶美容治療中心 (beauty centre,
+            // not the Kai Bo supermarket) must never classify as a store.
+            if (lower.contains("美容") || lower.contains("beauty")) return null
             return when {
+                // v54.27 map chains first: their names are unambiguous and
+                // must win over generic substrings below.
+                lower.contains("優品360") || lower.contains("優品 360") ||
+                    lower.contains("best mart 360") -> SupermarketChain.BESTMART360
+                lower.contains("759") || lower.contains("阿信屋") -> SupermarketChain.STORE759
+                lower.contains("真好城") || lower.contains("jhc") -> SupermarketChain.JHC
+                // Bare 大生 is not enough (e.g. 大生肉食公司 is a different
+                // business); require the supermarket chain's full name.
+                lower.contains("大生生活超市") || lower.contains("大生超市") ||
+                    lower.contains("ds groceries") -> SupermarketChain.DS_GROCERIES
+                lower.contains("佳宝食品") || lower.contains("佳寶食品") ||
+                    lower.contains("kai bo") -> SupermarketChain.KAIBO
                 lower.contains("百佳") ||
                     lower.contains("parknshop") ||
                     lower.contains("park n shop") ||
@@ -509,22 +547,14 @@ class SupermarketStoreRepository(private val context: Context) {
                     .trim()
 
                 val chain = classifyChain("$name $nameZh $nameEn $brand") ?: return@forEachIndexed
-                val brandLabel = when {
-                    brand.isNotBlank() -> brand
-                    chain == SupermarketChain.PARKNSHOP -> "百佳 PARKnSHOP"
-                    else -> "惠康 Wellcome"
-                }
+                val brandLabel = brand.ifBlank { defaultBrandLabel(chain) }
 
                 val displayZh = buildBranchTitle(
-                    baseName = nameZh.ifBlank {
-                        if (chain == SupermarketChain.PARKNSHOP) "百佳超級市場" else "惠康超級市場"
-                    },
+                    baseName = nameZh.ifBlank { defaultNameZh(chain) },
                     branch = branch
                 )
                 val displayEn = buildBranchTitle(
-                    baseName = nameEn.ifBlank {
-                        if (chain == SupermarketChain.PARKNSHOP) "PARKnSHOP" else "Wellcome"
-                    },
+                    baseName = nameEn.ifBlank { defaultNameEn(chain) },
                     branch = tags["branch:en"].orEmpty().trim().ifBlank { branch }
                 )
 
@@ -673,6 +703,155 @@ class SupermarketStoreRepository(private val context: Context) {
             return parsed
         }
 
+
+        private fun anyDouble(value: Any?): Double? = when (value) {
+            is Number -> value.toDouble()
+            is String -> value.trim().toDoubleOrNull()
+            else -> null
+        }
+
+        private fun anyString(value: Any?): String = when (value) {
+            null -> ""
+            is String -> value.trim()
+            else -> value.toString().trim()
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        private fun anyMapList(value: Any?): List<Map<String, Any?>> =
+            (value as? List<*>)?.filterIsInstance<Map<String, Any?>>() ?: emptyList()
+
+        /** 真好城 JHC official API: Data.shopLists, coordinatex=lat, coordinatey=lng. */
+        internal fun parseJhcApiJson(jsonText: String): List<SupermarketStore> {
+            if (jsonText.isBlank()) return emptyList()
+            val root = runCatching { genericMapAdapter.fromJson(jsonText) }.getOrNull() ?: return emptyList()
+            val data = root["Data"] as? Map<*, *> ?: return emptyList()
+            val parsed = mutableListOf<SupermarketStore>()
+            for (item in anyMapList(data["shopLists"])) {
+                // Field still uses the pre-rename name 日本城 for JHC shops;
+                // sibling formats （日記士多/生活提案/多來買） are not 真好城.
+                if (anyString(item["shoptype"]) != "日本城") continue
+                val lat = anyDouble(item["coordinatex"]) ?: continue
+                val lon = anyDouble(item["coordinatey"]) ?: continue
+                if (lat !in 22.10..22.62 || lon !in 113.78..114.50) continue // drops Macau
+                val branchZh = anyString(item["shopname"])
+                if (branchZh.isBlank()) continue
+                val branchEn = anyString(item["shopname_e"])
+                val address = anyString(item["shopaddress"])
+                val district = anyString(item["district"]).ifBlank { inferHkDistrict(lat, lon) }
+                parsed += SupermarketStore(
+                    id = "jhc_${anyString(item["shop"]).ifBlank { branchZh }}",
+                    chain = SupermarketChain.JHC,
+                    brandLabel = defaultBrandLabel(SupermarketChain.JHC),
+                    nameZh = buildBranchTitle("真好城", branchZh),
+                    nameEn = buildBranchTitle("JHC", branchEn),
+                    district = district,
+                    subDistrict = inferHkSubDistrict(lat, lon, address, branchZh),
+                    address = address,
+                    latitude = lat,
+                    longitude = lon,
+                    openingHours = anyString(item["opening_hours1"]),
+                    phone = anyString(item["shoptel"]),
+                    source = "jhc_api"
+                )
+            }
+            return parsed
+        }
+
+        /** 優品360 Best Mart 360 locator JSON: sale_address_lists with lat/lng. */
+        internal fun parseBestMartApiJson(jsonText: String): List<SupermarketStore> {
+            if (jsonText.isBlank()) return emptyList()
+            val root = runCatching { genericMapAdapter.fromJson(jsonText) }.getOrNull() ?: return emptyList()
+            val parsed = mutableListOf<SupermarketStore>()
+            for ((index, item) in anyMapList(root["sale_address_lists"]).withIndex()) {
+                val lat = anyDouble(item["lat"]) ?: continue
+                val lon = anyDouble(item["lng"]) ?: continue
+                if (lat !in 22.10..22.62 || lon !in 113.78..114.50) continue // drops Macau
+                val title = anyString(item["title"])
+                if (title.isBlank()) continue
+                val address = anyString(item["content"])
+                parsed += SupermarketStore(
+                    id = "bm360_${index}_$title",
+                    chain = SupermarketChain.BESTMART360,
+                    brandLabel = defaultBrandLabel(SupermarketChain.BESTMART360),
+                    nameZh = buildBranchTitle("優品360", title),
+                    nameEn = buildBranchTitle("Best Mart 360", title),
+                    district = inferHkDistrict(lat, lon),
+                    subDistrict = inferHkSubDistrict(lat, lon, address, title),
+                    address = address,
+                    latitude = lat,
+                    longitude = lon,
+                    openingHours = anyString(item["business_hours"]),
+                    phone = anyString(item["telephone"]),
+                    source = "bestmart_api"
+                )
+            }
+            return parsed
+        }
+
+        /**
+         * 大生 DS Groceries locator HTML: listing cards keyed by
+         * data-post-id (name/address/hours/phone headings) joined with the
+         * data-markers JSON attribute (id -> lat/lng). Returns empty when
+         * the page shape changes beyond recognition, so OSM takes over.
+         */
+        internal fun parseDsGroceriesHtml(html: String): List<SupermarketStore> {
+            if (html.isBlank()) return emptyList()
+            val markersJson = Regex("""data-markers="([^"]+)"""")
+                .find(html)?.groupValues?.get(1)
+                ?.replace("&quot;", "\"")?.replace("&amp;", "&")
+                ?: return emptyList()
+            val markerType = Types.newParameterizedType(List::class.java, Map::class.java)
+            val markers = runCatching {
+                moshi.adapter<List<Map<String, Any?>>>(markerType).fromJson(markersJson)
+            }.getOrNull() ?: return emptyList()
+            val coordsById = markers.mapNotNull { marker ->
+                val id = anyDouble(marker["id"])?.toLong() ?: return@mapNotNull null
+                val latLang = marker["latLang"] as? Map<*, *> ?: return@mapNotNull null
+                val lat = anyDouble(latLang["lat"]) ?: return@mapNotNull null
+                val lon = anyDouble(latLang["lng"]) ?: return@mapNotNull null
+                id to (lat to lon)
+            }.toMap()
+            if (coordsById.size < 40) return emptyList()
+
+            val cardStarts = Regex("""data-post-id="(\d+)"""").findAll(html).toList()
+            val headingRegex = Regex("""elementor-heading-title[^>]*>([^<]+)</h2>""")
+            val parsed = mutableListOf<SupermarketStore>()
+            for ((i, match) in cardStarts.withIndex()) {
+                val postId = match.groupValues[1].toLongOrNull() ?: continue
+                val (lat, lon) = coordsById[postId] ?: continue
+                if (lat !in 22.10..22.62 || lon !in 113.78..114.50) continue
+                val end = cardStarts.getOrNull(i + 1)?.range?.first ?: html.length
+                val chunk = html.substring(match.range.first, minOf(end, match.range.first + 12000))
+                val headings = headingRegex.findAll(chunk)
+                    .map { it.groupValues[1].trim() }
+                    .filter { it.isNotBlank() }
+                    .toList()
+                val name = headings.getOrNull(0) ?: continue
+                val address = headings.getOrNull(1).orEmpty()
+                val plainText = chunk.replace(Regex("<[^>]+>"), " ")
+                val hours = Regex("""\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}""")
+                    .find(plainText)?.value?.replace(" ", "").orEmpty()
+                val phone = Regex("""\d{4}\s?\d{4}""")
+                    .find(plainText)?.value?.trim().orEmpty()
+                parsed += SupermarketStore(
+                    id = "ds_$postId",
+                    chain = SupermarketChain.DS_GROCERIES,
+                    brandLabel = defaultBrandLabel(SupermarketChain.DS_GROCERIES),
+                    nameZh = buildBranchTitle("大生生活超市", name),
+                    nameEn = buildBranchTitle("DS Groceries", name),
+                    district = inferHkDistrict(lat, lon),
+                    subDistrict = inferHkSubDistrict(lat, lon, address, name),
+                    address = address,
+                    latitude = lat,
+                    longitude = lon,
+                    openingHours = hours,
+                    phone = phone,
+                    source = "ds_official"
+                )
+            }
+            return if (parsed.size >= 40) parsed else emptyList()
+        }
+
         private fun buildBranchTitle(baseName: String, branch: String): String {
             if (branch.isBlank()) return baseName
             return if (baseName.contains(branch, ignoreCase = true)) {
@@ -721,16 +900,45 @@ class SupermarketStoreRepository(private val context: Context) {
             return parts.joinToString(" ").trim()
         }
 
+        internal fun defaultBrandLabel(chain: SupermarketChain): String = when (chain) {
+            SupermarketChain.PARKNSHOP -> "百佳 PARKnSHOP"
+            SupermarketChain.WELLCOME -> "惠康 Wellcome"
+            SupermarketChain.BESTMART360 -> "優品360 Best Mart 360"
+            SupermarketChain.STORE759 -> "759阿信屋 759 Store"
+            SupermarketChain.JHC -> "真好城 JHC"
+            SupermarketChain.DS_GROCERIES -> "大生生活超市 DS Groceries"
+            SupermarketChain.KAIBO -> "佳宝食品超級市場 Kai Bo"
+        }
+
+        internal fun defaultNameZh(chain: SupermarketChain): String = when (chain) {
+            SupermarketChain.PARKNSHOP -> "百佳超級市場"
+            SupermarketChain.WELLCOME -> "惠康超級市場"
+            SupermarketChain.BESTMART360 -> "優品360"
+            SupermarketChain.STORE759 -> "759阿信屋"
+            SupermarketChain.JHC -> "真好城"
+            SupermarketChain.DS_GROCERIES -> "大生生活超市"
+            SupermarketChain.KAIBO -> "佳宝食品超級市場"
+        }
+
+        internal fun defaultNameEn(chain: SupermarketChain): String = when (chain) {
+            SupermarketChain.PARKNSHOP -> "PARKnSHOP"
+            SupermarketChain.WELLCOME -> "Wellcome"
+            SupermarketChain.BESTMART360 -> "Best Mart 360"
+            SupermarketChain.STORE759 -> "759 Store"
+            SupermarketChain.JHC -> "JHC"
+            SupermarketChain.DS_GROCERIES -> "DS Groceries"
+            SupermarketChain.KAIBO -> "Kai Bo Food Supermarket"
+        }
+
         private fun isGenericStoreName(name: String): Boolean {
-            val clean = name.lowercase(Locale.US)
-                .replace("超級市場", "")
-                .replace("百佳", "")
-                .replace("惠康", "")
-                .replace("parknshop", "")
-                .replace("wellcome", "")
-                .replace("market place", "")
-                .trim()
-            return clean.isBlank()
+            var clean = name.lowercase(Locale.US)
+            listOf(
+                "超級市場", "百佳", "惠康", "parknshop", "wellcome", "market place",
+                "優品360", "best mart 360", "759阿信屋", "759 store", "759",
+                "真好城", "jhc", "大生生活超市", "ds groceries",
+                "佳宝食品", "佳寶食品", "kai bo food supermarket", "kai bo"
+            ).forEach { clean = clean.replace(it, "") }
+            return clean.trim().isBlank()
         }
 
         private fun sameBranchLikely(a: SupermarketStore, b: SupermarketStore): Boolean {
@@ -795,7 +1003,7 @@ class SupermarketStoreRepository(private val context: Context) {
 
         private fun richnessScore(store: SupermarketStore): Int {
             var score = 0
-            if (store.source in setOf("wellcome_api", "marketplace_api", "pns")) score += 6
+            if (store.source in setOf("wellcome_api", "marketplace_api", "pns", "jhc_api", "bestmart_api", "ds_official")) score += 6
             if (store.hasDetailedAddress) score += 5
             if (store.phone.isNotBlank()) score += 3
             if (store.openingHours.isNotBlank()) score += 2
@@ -820,9 +1028,17 @@ class SupermarketStoreRepository(private val context: Context) {
                 .map { it to distanceMetersBetween(userLat, userLon, it.latitude, it.longitude) }
                 .minByOrNull { it.second }
 
+            val nearestByChain = SupermarketChain.values().mapNotNull { chain ->
+                stores.asSequence()
+                    .filter { it.chain == chain }
+                    .map { it to distanceMetersBetween(userLat, userLon, it.latitude, it.longitude) }
+                    .minByOrNull { it.second }
+            }.sortedBy { it.second }
+
             return NearestStoresRecommendation(
                 nearestParknshop = nearestPns,
-                nearestWellcome = nearestWellcome
+                nearestWellcome = nearestWellcome,
+                nearestByChain = nearestByChain
             )
         }
     }
@@ -852,7 +1068,7 @@ class SupermarketStoreRepository(private val context: Context) {
                     return@withLock Result.success(stale)
                 }
 
-                Result.failure(Exception("無法取得全港百佳及惠康分店資料，請檢查網絡連線"))
+                Result.failure(Exception("無法取得全港超市分店資料，請檢查網絡連線"))
             }
         }
 
@@ -946,6 +1162,9 @@ class SupermarketStoreRepository(private val context: Context) {
     private suspend fun fetchAllStoresFromNetwork(): List<SupermarketStore> = coroutineScope {
         val wellcomeDeferred = async { fetchFromWellcomeGroupApi(isMarketPlace = false) }
         val marketplaceDeferred = async { fetchFromWellcomeGroupApi(isMarketPlace = true) }
+        val jhcDeferred = async { fetchFromJhcApi() }
+        val bestMartDeferred = async { fetchFromBestMartApi() }
+        val dsDeferred = async { fetchFromDsGroceries() }
         val overpassDeferred = async { fetchFromOverpass() }
         val pnsDeferred = async {
             val apiStores = fetchFromPnsApi()
@@ -955,10 +1174,18 @@ class SupermarketStoreRepository(private val context: Context) {
         val wellcomeStores = wellcomeDeferred.await()
         val mpStores = marketplaceDeferred.await()
         val pnsStores = pnsDeferred.await()
+        val jhcStores = jhcDeferred.await()
+        val bestMartStores = bestMartDeferred.await()
+        val dsStores = dsDeferred.await()
         val overpassStores = overpassDeferred.await()
 
-        // Official APIs come first so their full addresses & phone numbers take precedence
-        deduplicateStores(wellcomeStores + mpStores + pnsStores + overpassStores)
+        // Official sources come first so their full addresses & phone
+        // numbers take precedence; OSM supplements every chain and is the
+        // only pin source for 759阿信屋 / 佳宝 (see locator notes above).
+        deduplicateStores(
+            wellcomeStores + mpStores + pnsStores +
+                jhcStores + bestMartStores + dsStores + overpassStores
+        )
     }
 
     private fun fetchFromWellcomeGroupApi(isMarketPlace: Boolean): List<SupermarketStore> {
@@ -1011,6 +1238,64 @@ class SupermarketStoreRepository(private val context: Context) {
                 if (!resp.isSuccessful) return@use emptyList()
                 val body = resp.body?.string().orEmpty()
                 parseWellcomeApiJson(body, isMarketPlace = isMarketPlace)
+            }
+        }.getOrDefault(emptyList())
+    }
+
+
+    private fun fetchFromJhcApi(): List<SupermarketStore> {
+        return runCatching {
+            val req = Request.Builder()
+                .url(JHC_STORES_API_URL)
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .header("Accept", "application/json, text/plain, */*")
+                .header("Referer", "https://www.jhceshop.com/hk_tc/stores")
+                .get()
+                .build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use emptyList()
+                parseJhcApiJson(resp.body?.string().orEmpty())
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun fetchFromBestMartApi(): List<SupermarketStore> {
+        return runCatching {
+            val body = FormBody.Builder()
+                .add("region_id", "all")
+                .add("sale_address_category", "all")
+                .add("frozen", "")
+                .add("brand", "Best Mart 360")
+                .add("search_sale_address", "")
+                .build()
+            val req = Request.Builder()
+                .url(BESTMART_STORES_API_URL)
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .header("Accept", "application/json, text/javascript, */*; q=0.01")
+                .header("X-Requested-With", "XMLHttpRequest")
+                .header("Origin", "https://www.bestmart360.com")
+                .header("Referer", "https://www.bestmart360.com/storenetwork")
+                .post(body)
+                .build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use emptyList()
+                parseBestMartApiJson(resp.body?.string().orEmpty())
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun fetchFromDsGroceries(): List<SupermarketStore> {
+        return runCatching {
+            val req = Request.Builder()
+                .url(DS_LOCATION_URL)
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .header("Accept", "text/html,application/xhtml+xml")
+                .header("Accept-Language", "zh-HK,zh-Hant;q=0.9,en;q=0.8")
+                .get()
+                .build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use emptyList()
+                parseDsGroceriesHtml(resp.body?.string().orEmpty())
             }
         }.getOrDefault(emptyList())
     }

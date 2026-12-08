@@ -57,6 +57,11 @@ import com.example.ui.theme.EmeraldSolid
 import com.example.ui.theme.LucideIcons
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
+import com.example.ui.theme.AmberWash
+import com.example.ui.theme.AmberWashText
+import com.example.ui.theme.WatchedRowBg
+import com.example.ui.theme.RedWash
+import com.example.ui.theme.DarkCardElevated
 import com.example.util.AppLanguage
 import com.example.util.Strings
 import java.text.SimpleDateFormat
@@ -263,7 +268,7 @@ fun TodaySpecialsDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFFFFF3E0))
+                        .background(AmberWash)
                         .border(1.dp, Color(0xFFFFB74D), RoundedCornerShape(12.dp))
                         .padding(horizontal = 12.dp, vertical = 9.dp)
                 ) {
@@ -271,7 +276,7 @@ fun TodaySpecialsDialog(
                         text = Strings.watchSpecialsBanner(matchedKeys.size, lang),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFB45A00)
+                        color = AmberWashText
                     )
                 }
             }
@@ -406,7 +411,7 @@ private fun CategoryFilterPill(label: String, selected: Boolean, onClick: () -> 
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) Color(0xFFFFF3E0) else Color(0xFFF6F5F2))
+            .background(if (selected) AmberWash else DarkCardElevated)
             .border(1.dp, DarkWarmBorder, RoundedCornerShape(50))
             .clickable { onClick() }
             .padding(horizontal = 14.dp, vertical = 7.dp)
@@ -433,7 +438,7 @@ private fun TodaySpecialRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(if (watched) Color(0xFFFFFBF0) else DarkCardSurface)
+            .background(if (watched) WatchedRowBg else DarkCardSurface)
             .border(
                 if (watched) 2.dp else 1.dp,
                 if (watched) Color(0xFFFFB74D) else DarkWarmBorder,
@@ -504,7 +509,7 @@ private fun TodaySpecialRow(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFFFFEBEE))
+                    .background(RedWash)
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(

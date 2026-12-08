@@ -54,6 +54,8 @@ import com.example.data.repository.RecognizedProductResult
 import com.example.data.repository.ShoppingRepository
 import com.example.data.repository.LowStockSettings
 import com.example.data.repository.LowStockStore
+import com.example.data.repository.OpwBackfillUiState
+import com.example.data.repository.OpwHistoryBackfill
 import com.example.data.repository.StorageExpiryStore
 import com.example.data.repository.SupermarketPriceRepository
 import com.example.data.repository.SupermarketStoreRepository
@@ -2717,6 +2719,77 @@ class ShoppingViewModel(
         if (changed) {
             _lowStockSettings.value = settings.copy(autoAddedItemIds = autoAdded)
             persistLowStockSettings(context)
+        }
+    }
+
+    // v54.25：消委會歷史價回填狀態
+    private val _opwBackfillState = MutableStateFlow(OpwBackfillUiState.IDLE)
+    val opwBackfillState = _opwBackfillState.asStateFlow()
+    private var opwBackfillRunning = false
+
+    /**
+     * 開價錢走勢圖時檢查使唔使回填：OPW 商品＋本地點數少過 14 先做。
+     * 未同意過就先問（約 10MB 下載，唔靜靜雞下載）；拒絕過就顯示
+     * 一個細掣畀用戶之後自己撳，唔次次彈。同意咗就背景下載。
+     */
+    fun onPriceTrendOpened(context: Context, watch: PriceWatchItem) {
+        val appCtx = context.applicationContext ?: context
+        viewModelScope.launch(Dispatchers.IO) {
+            val backfill = OpwHistoryBackfill(appCtx)
+            val localCount = PriceHistoryStore(appCtx).localPointCount(watch.id)
+            if (!backfill.isEligible(watch, localCount)) {
+                if (_opwBackfillState.value != OpwBackfillUiState.LOADING) {
+                    _opwBackfillState.value = OpwBackfillUiState.IDLE
+                }
+                return@launch
+            }
+            val state = backfill.loadState()
+            when {
+                state.consentGranted -> startOpwBackfill(appCtx)
+                state.consentDeclined -> _opwBackfillState.value = OpwBackfillUiState.DECLINED
+                else -> _opwBackfillState.value = OpwBackfillUiState.NEEDS_CONSENT
+            }
+        }
+    }
+
+    /** 用戶同意下載回填（首次同意或之後撳載入掣）。 */
+    fun acceptOpwBackfill(context: Context) {
+        val appCtx = context.applicationContext ?: context
+        viewModelScope.launch(Dispatchers.IO) {
+            OpwHistoryBackfill(appCtx).grantConsent()
+            startOpwBackfill(appCtx)
+        }
+    }
+
+    /** 用戶暫時唔下載：記低，之後唔再彈，只留一個細掣。 */
+    fun declineOpwBackfill(context: Context) {
+        val appCtx = context.applicationContext ?: context
+        viewModelScope.launch(Dispatchers.IO) {
+            OpwHistoryBackfill(appCtx).declineConsent()
+            _opwBackfillState.value = OpwBackfillUiState.DECLINED
+        }
+    }
+
+    private fun startOpwBackfill(appCtx: Context) {
+        synchronized(this) {
+            if (opwBackfillRunning) return
+            opwBackfillRunning = true
+        }
+        _opwBackfillState.value = OpwBackfillUiState.LOADING
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val ok = runCatching {
+                    OpwHistoryBackfill(appCtx).run(priceWatches.value)
+                }.getOrElse { e ->
+                    Log.w("ShoppingVM", "OPW backfill failed", e)
+                    false
+                }
+                _priceHistories.value = PriceHistoryStore(appCtx).loadAll()
+                _opwBackfillState.value =
+                    if (ok) OpwBackfillUiState.DONE else OpwBackfillUiState.UNAVAILABLE
+            } finally {
+                synchronized(this@ShoppingViewModel) { opwBackfillRunning = false }
+            }
         }
     }
 

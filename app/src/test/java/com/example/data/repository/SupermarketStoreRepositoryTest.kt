@@ -94,6 +94,87 @@ class SupermarketStoreRepositoryTest {
     }
 
     @Test
+    fun parseOverpassStoresJson_parsesFiveMapChainsAndExcludesFalsePositives() {
+        // v54.27: 優品360 / 759阿信屋 / 真好城 / 大生 / 佳宝 from OSM;
+        // 佳寶美容治療中心 and 大生肉食公司 must not classify as stores.
+        fun el(id: Long, name: String, shop: String = "supermarket") =
+            """{"type":"node","id":$id,"lat":22.32,"lon":114.17,"tags":{"shop":"$shop","name":"$name"}}"""
+        val json = """{"elements":[
+            ${el(1, "優品360 Best Mart 360", "convenience")},
+            ${el(2, "759阿信屋 759 Store", "convenience")},
+            ${el(3, "JHC 真好城", "houseware")},
+            ${el(4, "大生生活超市 DS Groceries")},
+            ${el(5, "佳宝食品超級市場 Kai Bo Food Supermarket")},
+            ${el(6, "佳寶美容治療中心 K B Beauty Centre", "beauty")},
+            ${el(7, "大生肉食公司", "butcher")}
+        ]}"""
+        val stores = SupermarketStoreRepository.parseOverpassStoresJson(json)
+        assertEquals(5, stores.size)
+        assertEquals(
+            listOf(
+                SupermarketChain.BESTMART360,
+                SupermarketChain.STORE759,
+                SupermarketChain.JHC,
+                SupermarketChain.DS_GROCERIES,
+                SupermarketChain.KAIBO
+            ),
+            stores.map { it.chain }
+        )
+        assertTrue(stores.all { it.brandLabel.isNotBlank() && it.nameZh.isNotBlank() })
+    }
+
+    @Test
+    fun parseJhcApiJson_filtersTypeAndMacau() {
+        val json = """{"Data":{"shopLists":[
+            {"shop":"A2","shopname":"健威坊","shopname_e":"Fit Fort","shopaddress":"北角英皇道560號",
+             "opening_hours1":"09:00 - 22:00","shoptel":"21170686","district":"北角區",
+             "coordinatex":"22.29136","coordinatey":"114.2034","shoptype":"日本城"},
+            {"shop":"M1","shopname":"澳門店","shopaddress":"澳門","coordinatex":"22.19",
+             "coordinatey":"113.54","shoptype":"日本城"},
+            {"shop":"S1","shopname":"日記士多店","shopaddress":"香港","coordinatex":"22.32",
+             "coordinatey":"114.17","shoptype":"日記士多"}
+        ]}}"""
+        val stores = SupermarketStoreRepository.parseJhcApiJson(json)
+        assertEquals(1, stores.size)
+        assertEquals(SupermarketChain.JHC, stores[0].chain)
+        assertEquals("真好城 (健威坊)", stores[0].nameZh)
+        assertEquals(22.29136, stores[0].latitude, 0.00001)
+        assertEquals("jhc_api", stores[0].source)
+    }
+
+    @Test
+    fun parseBestMartApiJson_parsesStringCoordsAndDropsMacau() {
+        val json = """{"sale_address_lists":[
+            {"title":"旺角店","content":"旺角道1號","telephone":"12345678",
+             "business_hours":"08:00-23:00","lat":"22.3193","lng":"114.1694"},
+            {"title":"澳門店","content":"澳門","lat":22.19,"lng":113.54}
+        ]}"""
+        val stores = SupermarketStoreRepository.parseBestMartApiJson(json)
+        assertEquals(1, stores.size)
+        assertEquals(SupermarketChain.BESTMART360, stores[0].chain)
+        assertEquals("優品360 (旺角店)", stores[0].nameZh)
+    }
+
+    @Test
+    fun parseDsGroceriesHtml_joinsCardsWithMarkers() {
+        val markers = (1..45).joinToString(",") { i ->
+            """{&quot;id&quot;:$i,&quot;latLang&quot;:{&quot;lat&quot;:&quot;22.32&quot;,&quot;lng&quot;:&quot;114.17&quot;}}"""
+        }
+        val cards = (1..45).joinToString("") { i ->
+            """<div data-post-id="$i"><h2 class="elementor-heading-title">分店$i</h2>""" +
+                """<h2 class="elementor-heading-title">旺角道${i}號</h2><p>09:00 - 21:30 3619 7401</p></div>"""
+        }
+        val html = """<div data-markers="[$markers]"></div>$cards"""
+        val stores = SupermarketStoreRepository.parseDsGroceriesHtml(html)
+        assertEquals(45, stores.size)
+        assertEquals(SupermarketChain.DS_GROCERIES, stores[0].chain)
+        assertEquals("旺角道1號", stores[0].address)
+        assertEquals("3619 7401", stores[0].phone)
+        // Shape change guard: too few markers -> empty, OSM fallback.
+        assertTrue(SupermarketStoreRepository.parseDsGroceriesHtml("<html></html>").isEmpty())
+    }
+
+    @Test
     fun parseWellcomeApiJson_extractsFullAddressPhoneAndSubDistrict() {
         val json = """
             {

@@ -85,6 +85,7 @@ import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
 import com.example.ui.theme.categoryColorScheme
 import com.example.ui.theme.techoCardStyle
+import com.example.ui.theme.EmptyIconBg
 import com.example.ui.viewmodel.CATEGORIES
 import com.example.ui.viewmodel.ShoppingViewModel
 import com.example.ui.viewmodel.UiState
@@ -422,7 +423,7 @@ fun StorageInventoryDialog(
                                     modifier = Modifier
                                         .size(64.dp)
                                         .clip(RoundedCornerShape(20.dp))
-                                        .background(if (isFilteredEmpty) Color(0xFFE5E7EB) else CatFrozenColors.accent),
+                                        .background(if (isFilteredEmpty) EmptyIconBg else CatFrozenColors.accent),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -636,8 +637,8 @@ fun StorageInventoryDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = Color.White,
-                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = DarkCardElevated,
+                        focusedContainerColor = DarkCardElevated,
                         unfocusedBorderColor = InputLightGrayBorder,
                         focusedBorderColor = AmberSolid
                     ),
@@ -757,7 +758,7 @@ private fun StorageCategoryCard(
             .techoCardStyle(
                 cornerRadius = 20.dp,
                 elevation = 5.dp,
-                containerColor = Color.White,
+                containerColor = DarkCardSurface,
                 borderColor = DarkWarmBorder
             )
     ) {

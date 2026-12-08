@@ -9,7 +9,13 @@ import kotlin.math.sqrt
 
 enum class SupermarketChain {
     PARKNSHOP,
-    WELLCOME
+    WELLCOME,
+    // v54.27: map-only chains (price comparison stays PARKNSHOP/WELLCOME)
+    BESTMART360,
+    STORE759,
+    JHC,
+    DS_GROCERIES,
+    KAIBO
 }
 
 data class SupermarketStore(
@@ -35,10 +41,7 @@ data class SupermarketStore(
         }
     }
 
-    fun chainTitle(lang: AppLanguage): String = when (chain) {
-        SupermarketChain.PARKNSHOP -> if (lang == AppLanguage.EN) "PARKnSHOP" else "百佳"
-        SupermarketChain.WELLCOME -> if (lang == AppLanguage.EN) "Wellcome" else "惠康"
-    }
+    fun chainTitle(lang: AppLanguage): String = chainTitleOf(chain, lang)
 
     fun areaLabel(): String {
         val d = district.trim()
@@ -86,4 +89,15 @@ fun formatDistanceLabel(meters: Double, lang: AppLanguage): String {
         val km = String.format(java.util.Locale.US, "%.1f", meters / 1000.0)
         if (lang == AppLanguage.EN) "${km}km away" else "距離 ${km} 公里"
     }
+}
+
+/** Display title for a chain (v54.27: seven map chains). */
+fun chainTitleOf(chain: SupermarketChain, lang: AppLanguage): String = when (chain) {
+    SupermarketChain.PARKNSHOP -> if (lang == AppLanguage.EN) "PARKnSHOP" else "百佳"
+    SupermarketChain.WELLCOME -> if (lang == AppLanguage.EN) "Wellcome" else "惠康"
+    SupermarketChain.BESTMART360 -> if (lang == AppLanguage.EN) "Best Mart 360" else "優品360"
+    SupermarketChain.STORE759 -> if (lang == AppLanguage.EN) "759 Store" else "759阿信屋"
+    SupermarketChain.JHC -> if (lang == AppLanguage.EN) "JHC" else "真好城"
+    SupermarketChain.DS_GROCERIES -> if (lang == AppLanguage.EN) "DS Groceries" else "大生"
+    SupermarketChain.KAIBO -> if (lang == AppLanguage.EN) "Kai Bo" else "佳宝"
 }

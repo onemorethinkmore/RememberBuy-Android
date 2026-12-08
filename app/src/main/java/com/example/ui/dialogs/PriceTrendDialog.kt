@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +49,7 @@ import coil.ImageLoader
 import coil.compose.SubcomposeAsyncImage
 import com.example.data.model.PriceHistoryPoint
 import com.example.data.model.PriceWatchItem
+import com.example.data.repository.OpwBackfillUiState
 import com.example.ui.components.StandardNavDialog
 import com.example.ui.theme.AmberSolid
 import com.example.ui.theme.CoralCTA
@@ -58,6 +61,10 @@ import com.example.ui.theme.StationeryCard
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
 import com.example.ui.theme.LucideIcons
+import com.example.ui.theme.TrendWash
+import com.example.ui.theme.ChartGridColor
+import com.example.ui.theme.DarkCardElevated
+import com.example.ui.theme.WarmMutedHint
 import com.example.util.AppLanguage
 import com.example.util.Strings
 import okhttp3.OkHttpClient
@@ -77,6 +84,10 @@ fun PriceTrendDialog(
     points: List<PriceHistoryPoint>,
     isAlreadyTracked: Boolean,
     lang: AppLanguage,
+    backfillState: OpwBackfillUiState = OpwBackfillUiState.IDLE,
+    onTrendOpened: () -> Unit = {},
+    onAcceptBackfill: () -> Unit = {},
+    onDeclineBackfill: () -> Unit = {},
     onAddWatch: () -> Unit,
     onViewDetails: () -> Unit,
     onDismiss: () -> Unit
@@ -100,6 +111,8 @@ fun PriceTrendDialog(
     }
 
     val sortedPoints = remember(points) { points.sortedBy { it.atMillis } }
+    // v54.25：開圖時檢查使唔使消委會歷史價回填（未同意會先問）
+    LaunchedEffect(watch.id) { onTrendOpened() }
     val bestPrice = watch.lastLowestPrice
         ?: listOfNotNull(watch.lastWellcomePrice, watch.lastParknshopPrice).minOrNull()
 
@@ -160,7 +173,7 @@ fun PriceTrendDialog(
                             Box(
                                 modifier = Modifier
                                     .size(56.dp)
-                                    .background(Color(0xFFF0EDE6)),
+                                    .background(TrendWash),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -175,7 +188,7 @@ fun PriceTrendDialog(
                             Box(
                                 modifier = Modifier
                                     .size(56.dp)
-                                    .background(Color(0xFFF0EDE6)),
+                                    .background(TrendWash),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -192,7 +205,7 @@ fun PriceTrendDialog(
                         modifier = Modifier
                             .size(56.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFF0EDE6)),
+                            .background(TrendWash),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -226,7 +239,7 @@ fun PriceTrendDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White, RoundedCornerShape(14.dp))
+                    .background(DarkCardElevated, RoundedCornerShape(14.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -266,13 +279,88 @@ fun PriceTrendDialog(
                         )
                     }
                 }
+                // v54.25 消委會歷史價回填：同意／載入中／之後再載入
+                when (backfillState) {
+                    OpwBackfillUiState.NEEDS_CONSENT -> {
+                        Text(
+                            text = Strings.opwBackfillConsentText(lang),
+                            fontSize = 12.sp,
+                            color = WarmSandSubtext
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(onClick = onDeclineBackfill) {
+                                Text(
+                                    text = Strings.opwBackfillDeclineBtn(lang),
+                                    fontSize = 13.sp,
+                                    color = WarmSandSubtext
+                                )
+                            }
+                            Button(
+                                onClick = onAcceptBackfill,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CoralCTA,
+                                    contentColor = OnCoralCTA
+                                ),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(
+                                    text = Strings.opwBackfillDownloadBtn(lang),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                    OpwBackfillUiState.LOADING -> {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                color = CoralCTA,
+                                strokeWidth = 2.dp
+                            )
+                            Text(
+                                text = Strings.opwBackfillLoading(lang),
+                                fontSize = 12.sp,
+                                color = WarmSandSubtext
+                            )
+                        }
+                    }
+                    OpwBackfillUiState.DECLINED -> {
+                        TextButton(onClick = onAcceptBackfill) {
+                            Text(
+                                text = Strings.opwBackfillLoadBtn(lang),
+                                fontSize = 12.sp,
+                                color = CoralCTA
+                            )
+                        }
+                    }
+                    OpwBackfillUiState.UNAVAILABLE -> {
+                        Text(
+                            text = Strings.opwBackfillUnavailable(lang),
+                            fontSize = 12.sp,
+                            color = WarmSandSubtext
+                        )
+                    }
+                    else -> Unit
+                }
+                Text(
+                    text = Strings.opwBackfillSourceNote(lang),
+                    fontSize = 10.sp,
+                    color = WarmSandSubtext
+                )
             }
 
             // 目前價格
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White, RoundedCornerShape(14.dp))
+                    .background(DarkCardElevated, RoundedCornerShape(14.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -418,8 +506,8 @@ private fun PriceTrendChart(
 ) {
     val textMeasurer = rememberTextMeasurer()
     val monthFormat = remember { SimpleDateFormat("M月", Locale.getDefault()) }
-    val axisColor = Color(0xFF9AA0A6)
-    val gridColor = Color(0xFFE8E4DC)
+    val axisColor = WarmMutedHint
+    val gridColor = ChartGridColor
 
     Canvas(modifier = modifier) {
         val labelHeight = 22.dp.toPx()
@@ -428,7 +516,7 @@ private fun PriceTrendChart(
         if (points.isEmpty() || chartWidth <= 0f || chartHeight <= 0f) {
             // 冇數據：畫一個淺色底框 + 提示
             drawRoundRect(
-                color = Color(0xFFF6F3EC),
+                color = DarkCardElevated,
                 topLeft = Offset(0f, 0f),
                 size = androidx.compose.ui.geometry.Size(chartWidth, chartHeight),
                 cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())

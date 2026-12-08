@@ -104,6 +104,7 @@ import com.example.ui.theme.WarmSandSubtext
 import com.example.ui.theme.WashiRuleLine
 import com.example.ui.theme.categoryColorScheme
 import com.example.ui.theme.techoCardStyle
+import com.example.ui.theme.DarkCardSurface
 import com.example.util.AppLanguage
 import com.example.util.Strings
 import kotlinx.coroutines.launch
@@ -968,7 +969,7 @@ private fun ProductImagePreviewDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(240.dp)
-                    .techoCardStyle(cornerRadius = 16.dp, elevation = 6.dp, containerColor = Color.White),
+                    .techoCardStyle(cornerRadius = 16.dp, elevation = 6.dp, containerColor = DarkCardSurface),
                 contentAlignment = Alignment.Center
             ) {
                 val previewReferer = remember(imageInfo.imageUrl, imageInfo.sourceCode) {

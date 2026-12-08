@@ -37,7 +37,7 @@ fun SupermarketAisleBackdrop(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.White)
+            .background(DarkEspressoBg)
     ) {
         Box(
             modifier = Modifier
@@ -52,16 +52,24 @@ fun SupermarketAisleBackdrop(
                 modifier = Modifier.fillMaxSize()
             )
 
+            // v54.26：暗黑模式壓暗相片，漸變融去主底色（淺色維持白漸變）
+            if (IsDarkTheme) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.55f))
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         brush = Brush.verticalGradient(
-                            0.0f to Color.White.copy(alpha = 0.78f),
-                            0.24f to Color.White.copy(alpha = 0.14f),
-                            0.52f to Color.White.copy(alpha = 0.22f),
-                            0.78f to Color.White.copy(alpha = 0.84f),
-                            1.0f to Color.White
+                            0.0f to DarkEspressoBg.copy(alpha = 0.78f),
+                            0.24f to DarkEspressoBg.copy(alpha = 0.14f),
+                            0.52f to DarkEspressoBg.copy(alpha = 0.22f),
+                            0.78f to DarkEspressoBg.copy(alpha = 0.84f),
+                            1.0f to DarkEspressoBg
                         )
                     )
             )
@@ -75,7 +83,7 @@ fun SupermarketAisleBackdrop(
  * Draws a subtle paper dot-grid texture when used directly.
  */
 fun Modifier.techoDotGridBackground(
-    paperColor: Color = Color.White,
+    paperColor: Color = DarkCardSurface,
     dotColor: Color = TechoDotColor,
     gridStep: Dp = 20.dp
 ): Modifier = this

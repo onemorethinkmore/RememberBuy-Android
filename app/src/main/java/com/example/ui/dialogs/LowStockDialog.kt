@@ -51,12 +51,12 @@ import com.example.ui.theme.OceanBlueSolid
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
 import com.example.ui.theme.techoCardStyle
+import com.example.ui.theme.LowStockWash
 import com.example.util.AppLanguage
 import com.example.util.Strings
 
 // 低水位橫幅／行嘅淺藍（跟批准 demo）
 private val LowStockBlue = Color(0xFF1F8FEB)
-private val LowStockWash = Color(0xFFE3F2FD)
 
 /**
  * v54.22 主頁低水位橫幅：淺藍色幼橫幅，喺價格追蹤卡（同到期橫幅）

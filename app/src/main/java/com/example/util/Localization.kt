@@ -511,6 +511,29 @@ object Strings {
     fun viewTrendDetailsBtn(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "View details" else "查看詳情"
 
+    // OPW history backfill (v54.25) — 消委會歷史價回填
+    fun opwBackfillSourceNote(lang: AppLanguage) =
+        if (lang == AppLanguage.EN)
+            "Historical prices: Consumer Council Online Price Watch (via DATA.GOV.HK); local records accumulate from your price checks."
+        else "歷史價錢來源：消費者委員會格價資訊通（經 DATA.GOV.HK）；本地記錄由查價當日起累積"
+    fun opwBackfillConsentText(lang: AppLanguage) =
+        if (lang == AppLanguage.EN)
+            "Download the past 90 days of Consumer Council prices (about 10 MB, one time) to fill in this chart?"
+        else "下載消委會過去 90 日價錢（約 10 MB，一次性）嚟補齊走勢圖？"
+    fun opwBackfillDownloadBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Download" else "下載回填"
+    fun opwBackfillDeclineBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Not now" else "唔使住"
+    fun opwBackfillLoading(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Loading Consumer Council price history…"
+        else "正在載入消委會歷史價錢…"
+    fun opwBackfillLoadBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Load Consumer Council history (about 10 MB)"
+        else "載入消委會歷史價錢（約 10 MB）"
+    fun opwBackfillUnavailable(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Couldn't load price history right now; will retry next time."
+        else "暫時載入唔到歷史價錢，下次開圖再試。"
+
     // Expiry list (v54.20) — 到期清單
     fun todaySpecialsTitle(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Today's Specials" else "今日特價"
@@ -645,13 +668,17 @@ object Strings {
     fun barcodeFillActionSub(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Auto-fill name & HK price" else "自動帶入名稱及格價"
 
-    // Store Map (Hong Kong PARKnSHOP & Wellcome)
+    // Store Map (Hong Kong supermarket chains; v54.27 seven chains)
     fun storeMapMenu(lang: AppLanguage) =
-        if (lang == AppLanguage.EN) "HK Store Map" else "百佳惠康分店地圖"
+        if (lang == AppLanguage.EN) "HK Store Map" else "超市分店地圖"
     fun storeMapTitle(lang: AppLanguage) =
-        if (lang == AppLanguage.EN) "HK PARKnSHOP & Wellcome Map" else "全港百佳・惠康分店地圖"
+        if (lang == AppLanguage.EN) "HK Supermarket Map" else "全港超市分店地圖"
     fun storeMapLoading(lang: AppLanguage) =
-        if (lang == AppLanguage.EN) "Loading HK PARKnSHOP & Wellcome branches..." else "正在載入全港百佳及惠康分店位置..."
+        if (lang == AppLanguage.EN) "Loading HK supermarket branches..." else "正在載入全港超市分店位置..."
+    fun storeMapChainFilter(chainTitle: String, count: Int, lang: AppLanguage) =
+        "$chainTitle ($count)"
+    fun storeMapCountsSummary(total: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "$total branches · 7 chains" else "全港共 $total 間分店 · 7 間連鎖"
     fun storeMapAllFilter(count: Int, lang: AppLanguage) =
         if (lang == AppLanguage.EN) "All ($count)" else "全部 ($count)"
     fun storeMapPnsFilter(count: Int, lang: AppLanguage) =
@@ -667,7 +694,7 @@ object Strings {
     fun locatingStatus(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Locating..." else "正在定位..."
     fun locationPermissionPrompt(lang: AppLanguage) =
-        if (lang == AppLanguage.EN) "Enable location to show your pin & nearest PARKnSHOP / Wellcome" else "開啟定位即可顯示你的位置及推薦最近百佳、惠康分店"
+        if (lang == AppLanguage.EN) "Enable location to show your pin & nearest branches" else "開啟定位即可顯示你的位置及推薦最近分店"
     fun enableLocationBtn(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Locate Now" else "立即定位"
     fun tapMarkerHint(lang: AppLanguage) =
@@ -694,4 +721,22 @@ object Strings {
         if (lang == AppLanguage.EN) "No matching stores. Try e.g. Sheung Shui, Tin Shui Wai, Mong Kok." else "找不到相關分店，可試試搜尋「上水」「天水圍」「旺角」等地區"
     fun retryLoadStoresBtn(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Retry" else "重新載入"
+    // v54.26 外觀設定（暗黑模式 + 自訂主色）
+    fun appearanceTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Appearance" else "外觀設定"
+    fun appearanceModeLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Mode" else "模式"
+    fun appearanceModeSystem(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "System" else "跟隨系統"
+    fun appearanceModeLight(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Light" else "淺色"
+    fun appearanceModeDark(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Dark" else "暗黑"
+    fun appearanceAccentLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Accent Colour" else "主色（自訂顏色）"
+    fun appearancePreviewLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Preview" else "預覽"
+    fun appearanceAccentNote(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "The accent colour applies to primary buttons and the top bar. Store and category colours stay unchanged."
+        else "主色會用喺主要按鈕同頂欄，百佳藍／惠康紅等牌色唔受影響。"
 }

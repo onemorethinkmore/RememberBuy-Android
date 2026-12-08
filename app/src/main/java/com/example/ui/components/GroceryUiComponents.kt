@@ -894,7 +894,7 @@ fun GroceryProgressHeroCard(
             .techoCardStyle(
                 cornerRadius = 16.dp,
                 elevation = 5.dp,
-                containerColor = Color.White.copy(alpha = 0.96f),
+                containerColor = DarkCardSurface.copy(alpha = 0.96f),
                 borderColor = if (isAllDone) CatProduceColors.accent else DarkWarmBorder
             )
     ) {
@@ -1505,7 +1505,7 @@ fun CategoryAisleCard(
             .techoCardStyle(
                 cornerRadius = 20.dp,
                 elevation = 7.dp,
-                containerColor = Color.White.copy(alpha = 0.96f),
+                containerColor = DarkCardSurface.copy(alpha = 0.96f),
                 borderColor = if (allAisleDone) CatProduceColors.border else catColors.border.copy(alpha = 0.75f),
                 borderWidth = 1.2.dp
             )

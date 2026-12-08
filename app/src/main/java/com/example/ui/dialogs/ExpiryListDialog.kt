@@ -37,6 +37,8 @@ import com.example.ui.theme.CrimsonSolid
 import com.example.ui.theme.LucideIcons
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
+import com.example.ui.theme.TrendWash
+import com.example.ui.theme.DarkCardElevated
 import com.example.util.AppLanguage
 import com.example.util.Strings
 import java.text.SimpleDateFormat
@@ -162,7 +164,7 @@ private fun ExpirySection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White, RoundedCornerShape(12.dp))
+                    .background(DarkCardElevated, RoundedCornerShape(12.dp))
                     .clickable {
                         entry.shoppingItem?.let { onEditShoppingItem(it) }
                         entry.storageItem?.let { onEditStorageItem(it) }
@@ -208,7 +210,7 @@ private fun ExpirySection(
                     fontSize = 11.sp,
                     color = WarmSandSubtext,
                     modifier = Modifier
-                        .background(Color(0xFFF0EDE6), RoundedCornerShape(8.dp))
+                        .background(TrendWash, RoundedCornerShape(8.dp))
                         .padding(horizontal = 7.dp, vertical = 3.dp)
                 )
                 Text(

@@ -234,8 +234,8 @@ fun AddEditStorageItemDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = Color.White,
-                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = DarkCardElevated,
+                        focusedContainerColor = DarkCardElevated,
                         unfocusedBorderColor = if (voiceController.isListening) CrimsonSolid else InputLightGrayBorder,
                         focusedBorderColor = if (voiceController.isListening) CrimsonSolid else CatFrozenColors.accent
                     ),
@@ -386,8 +386,8 @@ fun AddEditStorageItemDialog(
                                         singleLine = true,
                                         shape = RoundedCornerShape(14.dp),
                                         colors = OutlinedTextFieldDefaults.colors(
-                                            unfocusedContainerColor = Color.White,
-                                            focusedContainerColor = Color.White,
+                                            unfocusedContainerColor = DarkCardElevated,
+                                            focusedContainerColor = DarkCardElevated,
                                             unfocusedBorderColor = InputLightGrayBorder
                                         ),
                                         modifier = Modifier.fillMaxWidth()
@@ -510,8 +510,8 @@ fun AddEditStorageItemDialog(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             shape = RoundedCornerShape(14.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = Color.White,
-                                focusedContainerColor = Color.White,
+                                unfocusedContainerColor = DarkCardElevated,
+                                focusedContainerColor = DarkCardElevated,
                                 unfocusedBorderColor = InputLightGrayBorder,
                                 focusedBorderColor = CatFrozenColors.accent
                             ),
@@ -597,8 +597,8 @@ fun AddEditStorageItemDialog(
                     maxLines = 2,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = Color.White,
-                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = DarkCardElevated,
+                        focusedContainerColor = DarkCardElevated,
                         unfocusedBorderColor = InputLightGrayBorder,
                         focusedBorderColor = CatFrozenColors.accent
                     ),

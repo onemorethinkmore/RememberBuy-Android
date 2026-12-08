@@ -105,7 +105,7 @@ fun SignInScreen(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(20.dp),
-                            color = Color.White.copy(alpha = 0.94f),
+                            color = DarkCardSurface.copy(alpha = 0.94f),
                             modifier = Modifier.border(1.dp, DarkWarmBorder, RoundedCornerShape(20.dp))
                         ) {
                             Row(
@@ -203,7 +203,7 @@ fun SignInScreen(
                     // Top floating badge over hero photo (mirroring reference screenshot)
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = Color.White.copy(alpha = 0.94f),
+                        color = DarkCardSurface.copy(alpha = 0.94f),
                         modifier = Modifier.border(1.dp, DarkWarmBorder, RoundedCornerShape(20.dp))
                     ) {
                         Row(
@@ -381,7 +381,7 @@ private fun FeatureCard(
             .techoCardStyle(
                 cornerRadius = 18.dp,
                 elevation = 6.dp,
-                containerColor = Color.White.copy(alpha = 0.96f),
+                containerColor = DarkCardSurface.copy(alpha = 0.96f),
                 borderColor = DarkWarmBorder
             )
     ) {
