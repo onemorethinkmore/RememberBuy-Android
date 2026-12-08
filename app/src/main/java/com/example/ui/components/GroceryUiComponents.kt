@@ -1358,20 +1358,30 @@ fun InlineQuickAddBar(
             Spacer(modifier = Modifier.width(6.dp))
 
             if (!isVoiceListening) {
-                // Bright Solid Quick-Add Button
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (text.isNotBlank()) CatProduceColors.accent else CoralCTA,
+                // v54.28: circular quick-add button, same size as the
+                // barcode-scan circle (48dp touch target, 38dp circle)
+                Box(
                     modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
                         .clickable(enabled = text.isNotBlank()) { submit() }
-                        .testTag("inline_quick_add_submit")
+                        .testTag("inline_quick_add_submit"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = Strings.quickAddShort(lang),
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(if (text.isNotBlank()) CatProduceColors.accent else CoralCTA),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = Strings.quickAddShort(lang),
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
