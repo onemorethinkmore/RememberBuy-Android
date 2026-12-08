@@ -1933,24 +1933,26 @@ fun ShoppingHomeScreen(
                                                 )
                                             }
                                         }
-                                        Surface(
-                                            shape = RoundedCornerShape(50),
-                                            color = OceanBlueSolid,
-                                            modifier = Modifier
-                                                .clickable { showCollaborationDialog = true }
-                                                .testTag("chip_collaborate_land")
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically
+                                        if (currentList != null) {
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = PlumSolid,
+                                                modifier = Modifier
+                                                    .clickable { showEditListDialog = true }
+                                                    .testTag("chip_edit_list_land")
                                             ) {
-                                                Icon(LucideIcons.Users, contentDescription = Strings.collaborateShort(currentLanguage), modifier = Modifier.size(12.dp), tint = Color.White)
-                                                Spacer(modifier = Modifier.width(3.dp))
-                                                Text(
-                                                    text = if (currentLanguage == AppLanguage.EN) "Share" else "協作",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                                                    color = Color.White
-                                                )
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Icon(LucideIcons.Pencil, contentDescription = Strings.editListShort(currentLanguage), modifier = Modifier.size(12.dp), tint = Color.White)
+                                                    Spacer(modifier = Modifier.width(3.dp))
+                                                    Text(
+                                                        text = if (currentLanguage == AppLanguage.EN) "Edit" else "編輯",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                                                        color = Color.White
+                                                    )
+                                                }
                                             }
                                         }
                                         if (currentList != null) {
@@ -1973,6 +1975,26 @@ fun ShoppingHomeScreen(
                                                         color = Color.White
                                                     )
                                                 }
+                                            }
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = OceanBlueSolid,
+                                            modifier = Modifier
+                                                .clickable { showCollaborationDialog = true }
+                                                .testTag("chip_collaborate_land")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(LucideIcons.Users, contentDescription = Strings.collaborateShort(currentLanguage), modifier = Modifier.size(12.dp), tint = Color.White)
+                                                Spacer(modifier = Modifier.width(3.dp))
+                                                Text(
+                                                    text = if (currentLanguage == AppLanguage.EN) "Share" else "協作",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                                                    color = Color.White
+                                                )
                                             }
                                         }
                                     }
@@ -2790,24 +2812,26 @@ fun ShoppingHomeScreen(
                                     }
                                 }
 
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = OceanBlueSolid,
-                                    modifier = Modifier
-                                        .clickable { showCollaborationDialog = true }
-                                        .testTag("chip_collaborate")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                if (currentList != null) {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = PlumSolid,
+                                        modifier = Modifier
+                                            .clickable { showEditListDialog = true }
+                                            .testTag("chip_edit_list")
                                     ) {
-                                        Icon(LucideIcons.Users, contentDescription = Strings.collaborateShort(currentLanguage), modifier = Modifier.size(14.dp), tint = Color.White)
-                                        Spacer(modifier = Modifier.width(5.dp))
-                                        Text(
-                                            text = Strings.collaborateShort(currentLanguage),
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                            color = Color.White
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(LucideIcons.Pencil, contentDescription = Strings.editListShort(currentLanguage), modifier = Modifier.size(14.dp), tint = Color.White)
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = Strings.editListShort(currentLanguage),
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                                color = Color.White
+                                            )
+                                        }
                                     }
                                 }
 
@@ -2831,6 +2855,27 @@ fun ShoppingHomeScreen(
                                                 color = Color.White
                                             )
                                         }
+                                    }
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = OceanBlueSolid,
+                                    modifier = Modifier
+                                        .clickable { showCollaborationDialog = true }
+                                        .testTag("chip_collaborate")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(LucideIcons.Users, contentDescription = Strings.collaborateShort(currentLanguage), modifier = Modifier.size(14.dp), tint = Color.White)
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = Strings.collaborateShort(currentLanguage),
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = Color.White
+                                        )
                                     }
                                 }
                             }

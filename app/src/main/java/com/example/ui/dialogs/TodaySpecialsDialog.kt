@@ -60,9 +60,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// 百佳／惠康牌色（同 StoreTag 預設色一致）
-private val ParknShopRed = Color(0xFFE31837)
-private val WellcomeOrange = Color(0xFFFF7A00)
+// 百佳／惠康牌色（v54.23 Wong 指定：百佳藍底、惠康紅底）
+private val ParknShopBlue = Color(0xFF005EB8)
+private val WellcomeRed = Color(0xFFE31837)
 private val SpecialsButtonOrangeRed = Color(0xFFFF5722)
 
 /**
@@ -230,11 +230,13 @@ fun TodaySpecialsDialog(
                 ChainFilterPill(
                     label = "百佳 $parknshopCount",
                     selected = chainFilter == "PARKNSHOP",
+                    chainColor = ParknShopBlue,
                     onClick = { chainFilter = "PARKNSHOP" }
                 )
                 ChainFilterPill(
                     label = "惠康 $wellcomeCount",
                     selected = chainFilter == "WELLCOME",
+                    chainColor = WellcomeRed,
                     onClick = { chainFilter = "WELLCOME" }
                 )
             }
@@ -327,12 +329,28 @@ fun TodaySpecialsDialog(
 }
 
 @Composable
-private fun ChainFilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun ChainFilterPill(
+    label: String,
+    selected: Boolean,
+    chainColor: Color? = null,
+    onClick: () -> Unit
+) {
+    // 百佳／惠康 pill 永遠用各自牌色（未選時淡啲，選中全色突出）；全部 pill 維持原樣
+    val bg = when {
+        chainColor != null -> if (selected) chainColor else chainColor.copy(alpha = 0.55f)
+        selected -> CoralCTA
+        else -> DarkCardSurface
+    }
+    val borderColor = when {
+        chainColor != null -> bg
+        selected -> CoralCTA
+        else -> DarkWarmBorder
+    }
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) CoralCTA else DarkCardSurface)
-            .border(1.dp, if (selected) CoralCTA else DarkWarmBorder, RoundedCornerShape(50))
+            .background(bg)
+            .border(1.dp, borderColor, RoundedCornerShape(50))
             .clickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 9.dp)
     ) {
@@ -340,7 +358,8 @@ private fun ChainFilterPill(label: String, selected: Boolean, onClick: () -> Uni
             text = label,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            color = if (selected) Color.White else WarmIvoryText
+            color = if (chainColor != null || selected) Color.White else WarmIvoryText,
+            maxLines = 1
         )
     }
 }
@@ -370,7 +389,7 @@ private fun TodaySpecialRow(
     added: Boolean,
     onAdd: () -> Unit
 ) {
-    val chainColor = if (special.chainCode == "PARKNSHOP") ParknShopRed else WellcomeOrange
+    val chainColor = if (special.chainCode == "PARKNSHOP") ParknShopBlue else WellcomeRed
     Row(
         modifier = Modifier
             .fillMaxWidth()

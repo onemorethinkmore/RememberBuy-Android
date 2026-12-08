@@ -146,6 +146,7 @@ object Strings {
     fun expiryNotSet(lang: AppLanguage) = if (lang == AppLanguage.EN) "Not set (tap to set reminder)" else "尚未設定（點擊選擇到期提醒）"
     fun selectExpiryDateTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Select Expiry Date" else "選擇到期 / 提醒日期"
     fun deleteListShort(lang: AppLanguage) = if (lang == AppLanguage.EN) "Delete List" else "刪除清單"
+    fun editListShort(lang: AppLanguage) = if (lang == AppLanguage.EN) "Edit List" else "編輯清單"
     fun checkSupermarket(lang: AppLanguage) = if (lang == AppLanguage.EN) "Check supermarket prices" else "查詢超市價錢"
 
     // Cheapest nearby store (v54.16)
