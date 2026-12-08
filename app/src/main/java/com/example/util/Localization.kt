@@ -491,6 +491,50 @@ object Strings {
     fun manageAllWatchesBtn(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "All Tracked" else "管理全部追蹤"
 
+    // Price trend (v54.20) — 價錢走勢：本地累積嘅歷史，只畫已記錄嘅價錢
+    fun priceTrendTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Price Trend" else "價錢走勢"
+    fun priceTrendSubtitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Price trend · Past 3 months" else "價格走勢 · 過去3個月"
+    fun lowestPrice30d(priceText: String, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Lowest in 30 days: $priceText" else "過去30日最低 $priceText"
+    fun currentPricesTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Current Prices" else "目前價格"
+    fun alreadyTrackedBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Already Tracking" else "已加入追蹤"
+    fun priceTrendNoData(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No price history yet — it starts accumulating after price checks."
+        else "暫時未有走勢記錄，查價後會開始累積。"
+    fun priceTrendAccumulatingNote(count: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Building price history: $count data point(s) so far; each price check adds one."
+        else "走勢記錄累積中：暫時得 $count 個數據點，每次查價會自動記錄。"
+    fun viewTrendDetailsBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "View details" else "查看詳情"
+
+    // Expiry list (v54.20) — 到期清單
+    fun expiryListTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Expiry List" else "到期清單"
+    fun expiryExpiredSection(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Expired" else "已過期"
+    fun expirySoonSection(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Expiring soon" else "即將到期"
+    fun expirySourceList(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "List" else "清單"
+    fun expirySourceStorage(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Storage" else "存貨"
+    fun expiryDaysLeftLabel(days: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "${days}d left" else "剩 $days 天"
+    fun expiryOverdueLabel(days: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Expired ${days}d ago" else "已過期 $days 天"
+    fun expiryTodayLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Due today" else "今日到期"
+    fun expirySampleSoon(name: String, days: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "$name in ${days}d" else "$name ${days}日後"
+    fun expirySampleToday(name: String, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "$name due today" else "$name 今日到期"
+    fun expirySampleExpired(name: String, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "$name expired" else "$name 已過期"
+
     // Barcode Scanner
     fun barcodeScanMenu(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Scan Product Barcode" else "掃描商品條碼"

@@ -1,6 +1,7 @@
 package com.example.ui.dialogs
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,7 +52,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.ExpiryStatus
 import com.example.data.model.StorageItem
+import com.example.data.repository.daysUntilExpiryMillis
+import com.example.data.repository.expiryStatusForMillis
+import com.example.ui.theme.AmberSolid
 import com.example.ui.theme.CatFrozenColors
 import com.example.ui.theme.CatMeatColors
 import com.example.ui.theme.CloseCancelButtonBg
@@ -59,6 +65,7 @@ import com.example.ui.theme.CrimsonSolid
 import com.example.ui.theme.DarkButtonNeutral
 import com.example.ui.theme.DarkCardElevated
 import com.example.ui.theme.DarkWarmBorder
+import com.example.ui.theme.EmeraldSolid
 import com.example.ui.theme.InputLightGrayBorder
 import com.example.ui.theme.LucideIcons
 import com.example.ui.theme.OceanBlueSolid
@@ -75,6 +82,10 @@ import com.example.util.CategoryCatalog
 import com.example.util.Strings
 import com.example.util.VoiceGroceryParser
 import com.example.util.rememberVoiceSpeechController
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -85,13 +96,17 @@ fun AddEditStorageItemDialog(
     customCategoryIcons: Map<String, String> = CategoryCatalog.customIconRegistry,
     onAddCustomCategory: ((String, String) -> Result<String>)? = null,
     lang: AppLanguage = AppLanguage.ZH,
+    // v54.20：存放物品到期日（本地 only）；編輯時帶入現有到期日
+    initialExpiryDateMillis: Long? = null,
     onDismiss: () -> Unit,
     onConfirm: (
         name: String,
         category: String,
         quantity: Int,
         unit: String,
-        notes: String
+        notes: String,
+        // v54.20：回傳到期日毫秒（null = 冇設定／已清除）
+        expiryDateMillis: Long?
     ) -> Unit
 ) {
     val context = LocalContext.current
@@ -107,6 +122,10 @@ fun AddEditStorageItemDialog(
     var notes by remember { mutableStateOf(initialItem?.notes ?: "") }
     var nameError by remember { mutableStateOf(false) }
     var showInlineCustomCatDialog by remember { mutableStateOf(false) }
+    // v54.20：到期日狀態（本地 only）
+    var expiryDateMillis by remember { mutableStateOf<Long?>(initialExpiryDateMillis) }
+    var showExpiryDatePickerDialog by remember { mutableStateOf(false) }
+    val expiryDateFormat = remember { SimpleDateFormat("yyyy/MM/dd", Locale.getDefault()) }
 
     val isEditing = initialItem != null
     val parsedQuantity = (quantityText.toIntOrNull() ?: 0).coerceIn(0, 99999)
@@ -586,6 +605,149 @@ fun AddEditStorageItemDialog(
                         .fillMaxWidth()
                         .testTag("storage_item_notes_input")
                 )
+
+                // v54.20：到期日（選填，本地 only，唔經 Firestore）
+                val expiryStatus = expiryDateMillis?.let { expiryStatusForMillis(it) } ?: ExpiryStatus.NONE
+                val expiryAccentColor = when (expiryStatus) {
+                    ExpiryStatus.EXPIRED -> CrimsonSolid
+                    ExpiryStatus.EXPIRING_SOON -> AmberSolid
+                    ExpiryStatus.NORMAL -> EmeraldSolid
+                    ExpiryStatus.NONE -> OceanBlueSolid
+                }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White,
+                    border = BorderStroke(
+                        width = if (expiryStatus == ExpiryStatus.EXPIRED || expiryStatus == ExpiryStatus.EXPIRING_SOON) 1.5.dp else 1.dp,
+                        color = if (expiryStatus == ExpiryStatus.EXPIRED || expiryStatus == ExpiryStatus.EXPIRING_SOON) expiryAccentColor else InputLightGrayBorder
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("storage_dialog_expiry_date_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showExpiryDatePickerDialog = true }
+                                .testTag("storage_dialog_expiry_date_row"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = LucideIcons.Clock,
+                                    contentDescription = Strings.expiryDateLabel(lang),
+                                    tint = expiryAccentColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = Strings.expiryDateLabel(lang),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    val statusSuffix = when (expiryStatus) {
+                                        ExpiryStatus.EXPIRED -> if (lang == AppLanguage.EN) " (Expired)" else "（已過期）"
+                                        ExpiryStatus.EXPIRING_SOON -> {
+                                            val d = expiryDateMillis?.let { daysUntilExpiryMillis(it) } ?: 0
+                                            if (d == 0) {
+                                                if (lang == AppLanguage.EN) " (Due today)" else "（今天到期）"
+                                            } else {
+                                                if (lang == AppLanguage.EN) " (Due in ${d}d)" else "（剩 ${d} 天到期）"
+                                            }
+                                        }
+                                        ExpiryStatus.NORMAL -> {
+                                            val d = expiryDateMillis?.let { daysUntilExpiryMillis(it) } ?: 0
+                                            if (lang == AppLanguage.EN) " (${d}d left)" else "（還有 $d 天）"
+                                        }
+                                        ExpiryStatus.NONE -> ""
+                                    }
+                                    Text(
+                                        text = expiryDateMillis?.let { "${expiryDateFormat.format(Date(it))}$statusSuffix" }
+                                            ?: Strings.expiryNotSet(lang),
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (expiryDateMillis != null) FontWeight.SemiBold else FontWeight.Normal
+                                        ),
+                                        color = if (expiryStatus == ExpiryStatus.EXPIRED || expiryStatus == ExpiryStatus.EXPIRING_SOON) {
+                                            expiryAccentColor
+                                        } else if (expiryDateMillis != null) {
+                                            WarmIvoryText
+                                        } else {
+                                            WarmSandSubtext
+                                        }
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = expiryAccentColor
+                            ) {
+                                Text(
+                                    text = if (expiryDateMillis != null) "變更" else "設定",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        // Quick preset chips (+3d, +7d, +14d, Clear)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf(3, 7, 14).forEach { daysOffset ->
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = DarkButtonNeutral,
+                                    modifier = Modifier
+                                        .clickable {
+                                            val cal = Calendar.getInstance().apply {
+                                                add(Calendar.DAY_OF_YEAR, daysOffset)
+                                            }
+                                            expiryDateMillis = cal.timeInMillis
+                                        }
+                                        .testTag("storage_chip_expiry_plus_$daysOffset")
+                                ) {
+                                    Text(
+                                        text = if (lang == AppLanguage.EN) "+${daysOffset}d" else "+${daysOffset}天",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                                        color = OnDarkButtonNeutral,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                            if (expiryDateMillis != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = CrimsonSolid.copy(alpha = 0.14f),
+                                    border = BorderStroke(1.dp, CrimsonSolid),
+                                    modifier = Modifier
+                                        .clickable { expiryDateMillis = null }
+                                        .testTag("storage_chip_expiry_clear")
+                                ) {
+                                    Text(
+                                        text = if (lang == AppLanguage.EN) "Clear" else "清除提醒",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                                        color = CrimsonSolid,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -600,7 +762,8 @@ fun AddEditStorageItemDialog(
                         category,
                         parsedQuantity,
                         unit,
-                        notes.trim()
+                        notes.trim(),
+                        expiryDateMillis
                     )
                 },
                 colors = ButtonDefaults.buttonColors(
@@ -633,4 +796,18 @@ fun AddEditStorageItemDialog(
             }
         }
     )
+
+    // v54.20：共用 AddEditItemDialog 嘅深色日期選擇器
+    if (showExpiryDatePickerDialog) {
+        DarkCalendarDatePickerDialog(
+            initialDate = expiryDateMillis?.let { Date(it) } ?: Date(),
+            titleText = Strings.selectExpiryDateTitle(lang),
+            lang = lang,
+            onDismiss = { showExpiryDatePickerDialog = false },
+            onConfirm = { picked ->
+                expiryDateMillis = picked.time
+                showExpiryDatePickerDialog = false
+            }
+        )
+    }
 }

@@ -80,6 +80,7 @@ import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.example.data.model.ExpiryStatus
 import com.example.data.model.CheapestNearbyLine
+import com.example.data.model.PriceTrendSummary
 import com.example.data.model.PriceWatchItem
 import com.example.data.model.ShoppingItem
 import com.example.data.model.chainTitle
@@ -126,7 +127,9 @@ fun ExpiryReminderBanner(
     expiringSoonCount: Int,
     sampleNames: List<String>,
     lang: AppLanguage,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // v54.20：撳橫幅開到期清單；冇傳 onClick 時維持舊樣（唔可以撳）
+    onClick: (() -> Unit)? = null
 ) {
     if (expiredCount <= 0 && expiringSoonCount <= 0) return
 
@@ -160,6 +163,7 @@ fun ExpiryReminderBanner(
                 borderColor = accentColor,
                 borderWidth = 1.3.dp
             )
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
             .testTag("expiry_reminder_banner")
     ) {
         Row(
@@ -191,13 +195,22 @@ fun ExpiryReminderBanner(
                 )
                 if (sampleNames.isNotEmpty()) {
                     Text(
-                        text = sampleNames.joinToString("、"),
+                        // v54.20：用「 · 」分隔樣本（配合 demo：牛奶 2日後 · 雞蛋 3日後）
+                        text = sampleNames.joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                         color = WarmIvoryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+            if (onClick != null) {
+                Text(
+                    text = "›",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor
+                )
             }
         }
     }
@@ -211,7 +224,9 @@ fun PriceMonitorBanner(
     onOpenMonitor: () -> Unit,
     onRefreshNow: () -> Unit,
     onSelectWatch: (PriceWatchItem) -> Unit = { onOpenMonitor() },
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // v54.20：每件追蹤商品嘅走勢摘要（watchId → 過去 30 日最低＋sparkline 點）
+    trendSummaries: Map<String, PriceTrendSummary> = emptyMap()
 ) {
     val dealWatches = remember(watches) { watches.filter { it.hasDealAlert } }
     val carouselItems = remember(watches) {
@@ -660,6 +675,33 @@ fun PriceMonitorBanner(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+
+                            // v54.20 價錢走勢：有足夠本地歷史先顯示迷你走勢線＋過去 30 日最低
+                            val trend = trendSummaries[item.id]
+                            if (trend != null && trend.lowest30d != null && trend.sparkPoints.size >= 2) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    PriceSparkline(
+                                        points = trend.sparkPoints,
+                                        color = CrimsonSolid,
+                                        modifier = Modifier
+                                            .width(110.dp)
+                                            .height(18.dp)
+                                    )
+                                    Text(
+                                        text = Strings.lowestPrice30d(formatBannerPrice(trend.lowest30d), lang),
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = CrimsonSolid,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
 
                         Icon(
@@ -777,6 +819,40 @@ private fun formatBannerPrice(price: Double): String {
         price.toInt().toString()
     } else {
         String.format(Locale.US, "%.2f", price).trimEnd('0').trimEnd('.')
+    }
+}
+
+/** v54.20 價錢走勢：價格追蹤卡上面嘅迷你走勢線（紅色折線＋尾點）。 */
+@Composable
+fun PriceSparkline(
+    points: List<Double>,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    if (points.size < 2) return
+    Canvas(modifier = modifier) {
+        val min = points.minOrNull() ?: return@Canvas
+        val max = points.maxOrNull() ?: return@Canvas
+        val range = (max - min).takeIf { it > 0.0 } ?: 1.0
+        val topPad = 3.dp.toPx()
+        val bottomPad = 3.dp.toPx()
+        val stepX = size.width / (points.size - 1)
+        val pts = points.mapIndexed { index, value ->
+            Offset(
+                x = index * stepX,
+                y = size.height - bottomPad - (((value - min) / range).toFloat() * (size.height - topPad - bottomPad))
+            )
+        }
+        for (i in 0 until pts.size - 1) {
+            drawLine(
+                color = color,
+                start = pts[i],
+                end = pts[i + 1],
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+        drawCircle(color = color, radius = 3.dp.toPx(), center = pts.last())
     }
 }
 

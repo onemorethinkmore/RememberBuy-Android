@@ -1410,7 +1410,10 @@ fun AddEditItemDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DarkCalendarDatePickerDialog(
+/**
+ * v54.20：唔再 private，等 AddEditStorageItemDialog 都可以共用呢個深色日期選擇器。
+ */
+fun DarkCalendarDatePickerDialog(
     initialDate: Date,
     titleText: String,
     lang: AppLanguage,

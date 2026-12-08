@@ -22,6 +22,7 @@ import com.example.backup.model.ShoppingBackupPayload
 import com.example.backup.model.ShoppingItemBackup
 import com.example.backup.model.ShoppingListBackup
 import com.example.backup.model.StorageItemBackup
+import com.example.data.model.PriceHistoryPoint
 import com.example.data.model.PriceWatchItem
 import com.example.data.model.ProductPriceResult
 import com.example.data.model.SharedListMember
@@ -44,12 +45,14 @@ import com.example.data.model.cheapestLineFor
 import com.example.data.model.effectiveChainPrice
 import com.example.data.model.normalizeCheapestName
 import com.example.data.repository.LocalShoppingStorage
+import com.example.data.repository.PriceHistoryStore
 import com.example.data.repository.PriceMonitorEngine
 import com.example.data.repository.ProductVisionRecognizer
 import com.example.data.repository.ReceiptRecognizer
 import com.example.data.repository.ReceiptStore
 import com.example.data.repository.RecognizedProductResult
 import com.example.data.repository.ShoppingRepository
+import com.example.data.repository.StorageExpiryStore
 import com.example.data.repository.SupermarketPriceRepository
 import com.example.data.repository.SupermarketStoreRepository
 import com.example.notifications.PriceAlertNotifier
@@ -2115,7 +2118,10 @@ class ShoppingViewModel(
         category: String,
         quantity: Int,
         unit: String,
-        notes: String
+        notes: String,
+        // v54.20：存放物品到期日（本地 only，唔經 Firestore；context 用嚟存本地 JSON）
+        expiryDateMillis: Long? = null,
+        context: Context? = null
     ) {
         val now = Timestamp.now()
         val cleanName = name.trim().ifBlank { "未命名物品" }.take(100)
@@ -2133,10 +2139,18 @@ class ShoppingViewModel(
         if (isGuestMode) {
             _localStorageItems.value = _localStorageItems.value + item
             persistLocalStorageChanges()
+            if (expiryDateMillis != null && context != null) {
+                saveStorageExpiry(context, item.id, expiryDateMillis)
+            }
             return
         }
         viewModelScope.launch {
             val result = repository.createStorageItem(currentUserId, item)
+            result.onSuccess { newId ->
+                if (expiryDateMillis != null && context != null) {
+                    saveStorageExpiry(context, newId, expiryDateMillis)
+                }
+            }
             result.onFailure { e ->
                 _errorMessage.value = "新增存放物品失敗: ${e.localizedMessage}"
             }
@@ -2173,7 +2187,11 @@ class ShoppingViewModel(
         }
     }
 
-    fun deleteStorageItem(itemId: String) {
+    fun deleteStorageItem(itemId: String, context: Context? = null) {
+        // v54.20：刪除存放物品時，一併清走佢嘅本地到期日
+        if (context != null) {
+            saveStorageExpiry(context, itemId, null)
+        }
         if (isGuestMode) {
             _localStorageItems.value = _localStorageItems.value.filterNot { it.id == itemId }
             persistLocalStorageChanges()
@@ -2607,6 +2625,69 @@ class ShoppingViewModel(
         }
     }
 
+    // ==================== v54.20 價錢走勢＋存貨到期日（本地儲存） ====================
+    // 價錢歷史同存貨到期日只存喺手機（filesDir 嘅 JSON），唔寫 Firestore，
+    // 所以唔使改 schema / rules。價錢歷史係誠實累積：只記錄實際查到嘅價錢，
+    // 唔會捏造或者補填。
+
+    private val _priceHistories = MutableStateFlow<Map<String, List<PriceHistoryPoint>>>(emptyMap())
+    val priceHistories = _priceHistories.asStateFlow()
+
+    private val _storageExpiries = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val storageExpiries = _storageExpiries.asStateFlow()
+
+    /** App 啟動／主頁載入時，讀返本地價錢歷史＋存貨到期日。 */
+    fun warmUpLocalTrendData(context: Context) {
+        val appCtx = context.applicationContext ?: context
+        viewModelScope.launch(Dispatchers.IO) {
+            _priceHistories.value = runCatching { PriceHistoryStore(appCtx).loadAll() }.getOrElse { emptyMap() }
+            _storageExpiries.value = runCatching { StorageExpiryStore(appCtx).loadAll() }.getOrElse { emptyMap() }
+        }
+    }
+
+    /** 查價成功後，為每個有價錢嘅追蹤商品記錄一個快照（每日一個點）。 */
+    private fun recordPriceHistorySnapshots(context: Context, watches: List<PriceWatchItem>) {
+        if (watches.isEmpty()) return
+        val appCtx = context.applicationContext ?: context
+        viewModelScope.launch(Dispatchers.IO) {
+            val store = PriceHistoryStore(appCtx)
+            var changed = false
+            watches.forEach { watch ->
+                if (watch.id.isBlank()) return@forEach
+                val recorded = store.recordSnapshot(
+                    watchId = watch.id,
+                    wellcomePrice = watch.lastWellcomePrice,
+                    parknshopPrice = watch.lastParknshopPrice,
+                    lowestPrice = watch.lastLowestPrice,
+                    atMillis = watch.lastCheckedAtMillis.takeIf { it > 0 } ?: System.currentTimeMillis()
+                )
+                if (recorded) changed = true
+            }
+            if (changed) {
+                _priceHistories.value = store.loadAll()
+            }
+        }
+    }
+
+    /** 儲存／清除一件存放物品嘅到期日（本地 only）。 */
+    fun saveStorageExpiry(context: Context, itemId: String, expiryDateMillis: Long?) {
+        if (itemId.isBlank()) return
+        _storageExpiries.value = if (expiryDateMillis == null) {
+            _storageExpiries.value - itemId
+        } else {
+            _storageExpiries.value + (itemId to expiryDateMillis)
+        }
+        val appCtx = context.applicationContext ?: context
+        viewModelScope.launch(Dispatchers.IO) {
+            val store = StorageExpiryStore(appCtx)
+            if (expiryDateMillis == null) {
+                store.clearExpiry(itemId)
+            } else {
+                store.saveExpiry(itemId, expiryDateMillis)
+            }
+        }
+    }
+
     // ==================== Price Monitor (PARKnSHOP & Wellcome Deal Tracker) ====================
 
     private fun saveWatchSnapshot(context: Context, list: List<PriceWatchItem>) {
@@ -2748,6 +2829,9 @@ class ShoppingViewModel(
                     created
                 }
 
+                // v54.20：新加入追蹤時，即時記錄一個快照（有價錢先記）
+                recordPriceHistorySnapshots(context, listOf(finalItem))
+
                 val now = System.currentTimeMillis()
                 _lastPriceCheckMillis.value = now
                 localStore?.saveLastPriceCheckMillis(now)
@@ -2837,6 +2921,8 @@ class ShoppingViewModel(
                     context,
                     existingList.map { if (it.id == watchId) updated else it }
                 )
+                // v54.20：更新追蹤後，記錄一個快照（有價錢先記）
+                recordPriceHistorySnapshots(context, listOf(updated))
 
                 val now = System.currentTimeMillis()
                 _lastPriceCheckMillis.value = now
@@ -2888,6 +2974,12 @@ class ShoppingViewModel(
                 repository.deletePriceWatch(currentUserId, watchId)
             }
             saveWatchSnapshot(context, currentList.filterNot { it.id == watchId })
+            // v54.20：移除追蹤時，一併清走佢嘅本地價錢歷史
+            viewModelScope.launch(Dispatchers.IO) {
+                val store = PriceHistoryStore(context.applicationContext)
+                store.removeWatch(watchId)
+                _priceHistories.value = store.loadAll()
+            }
         }
     }
 
@@ -2923,6 +3015,8 @@ class ShoppingViewModel(
             try {
                 val batch = PriceMonitorEngine.checkAllWatches(context.applicationContext, snapshot)
                 saveWatchSnapshot(context, batch.updatedItems)
+                // v54.20：批量查價成功後，為每個有價錢嘅追蹤商品記錄快照
+                recordPriceHistorySnapshots(context, batch.updatedItems)
                 if (!isGuestMode) {
                     batch.updatedItems.forEach { updated ->
                         if (updated.id.isNotBlank()) {
@@ -2974,6 +3068,8 @@ class ShoppingViewModel(
                 val updatedItem = batch.updatedItems.firstOrNull() ?: target
                 val mergedList = priceWatches.value.map { if (it.id == watchId) updatedItem else it }
                 saveWatchSnapshot(context, mergedList)
+                // v54.20：單件查價成功後，記錄一個快照（有價錢先記）
+                recordPriceHistorySnapshots(context, listOf(updatedItem))
                 if (!isGuestMode && updatedItem.id.isNotBlank()) {
                     repository.updatePriceWatch(currentUserId, updatedItem)
                 }

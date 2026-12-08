@@ -105,9 +105,11 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.backup.GoogleDriveAuthManager
 import com.example.data.model.ExpiryStatus
+import com.example.data.model.PriceTrendSummary
 import com.example.data.model.PriceWatchItem
 import com.example.data.model.ShoppingItem
 import com.example.data.model.StoreTag
+import com.example.data.repository.daysUntilExpiryMillis
 import com.example.notifications.PriceAlertNotifier
 import com.example.ui.components.CategoryAisleCard
 import com.example.ui.components.ExpiryReminderBanner
@@ -123,8 +125,12 @@ import com.example.ui.dialogs.BarcodeScannerDialog
 import com.example.ui.dialogs.CollaborationDialog
 import com.example.ui.dialogs.CustomCategoryDialog
 import com.example.ui.dialogs.DeleteListsDialog
+import com.example.ui.dialogs.ExpiryListDialog
+import com.example.ui.dialogs.ExpiryListEntry
+import com.example.ui.dialogs.ExpirySource
 import com.example.ui.dialogs.ManagePresetsDialog
 import com.example.ui.dialogs.PriceMonitorDialog
+import com.example.ui.dialogs.PriceTrendDialog
 import com.example.ui.dialogs.ShareListDialog
 import com.example.ui.dialogs.StorageInventoryDialog
 import com.example.ui.dialogs.StoreBrowseDialog
@@ -232,6 +238,13 @@ fun ShoppingHomeScreen(
     val isCheckingPriceWatches by viewModel.isCheckingPriceWatches.collectAsState()
     val priceMonitorNotificationsEnabled by viewModel.priceMonitorNotificationsEnabled.collectAsState()
     val lastPriceCheckMillis by viewModel.lastPriceCheckMillis.collectAsState()
+    // v54.20：價錢走勢（本地歷史）＋存貨到期日（本地 only）
+    val priceHistories by viewModel.priceHistories.collectAsState()
+    val storageUiState by viewModel.storageItemsState.collectAsState()
+    val storageExpiries by viewModel.storageExpiries.collectAsState()
+    val priceTrendSummaries = remember(priceHistories) {
+        priceHistories.mapValues { (_, points) -> PriceTrendSummary.from(points) }
+    }
 
     // Dialog States
     var showAddListDialog by remember { mutableStateOf(false) }
@@ -254,6 +267,10 @@ fun ShoppingHomeScreen(
     var showStoreManagerDialog by remember { mutableStateOf(false) }
     var storeBrowseItems by remember { mutableStateOf<List<com.example.data.model.ShoppingItem>>(emptyList()) }
     var selectedWatchForDetail by remember { mutableStateOf<PriceWatchItem?>(null) }
+    // v54.20：價錢走勢對話框／到期清單對話框／由到期清單指定要編輯嘅存放物品
+    var selectedWatchForTrend by remember { mutableStateOf<PriceWatchItem?>(null) }
+    var showExpiryListDialog by remember { mutableStateOf(false) }
+    var pendingStorageEditItemId by remember { mutableStateOf<String?>(null) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showSearchDialog by remember { mutableStateOf(false) }
     var priceCheckItemName by remember { mutableStateOf<String?>(null) }
@@ -316,6 +333,11 @@ fun ShoppingHomeScreen(
 
     LaunchedEffect(priceWatches.size, priceMonitorNotificationsEnabled) {
         viewModel.syncPriceMonitorSchedule(context)
+    }
+
+    // v54.20：主頁載入時，讀返本地價錢歷史＋存貨到期日
+    LaunchedEffect(Unit) {
+        viewModel.warmUpLocalTrendData(context)
     }
 
     LaunchedEffect(priceWatches.isNotEmpty(), lastPriceCheckMillis) {
@@ -679,14 +701,64 @@ fun ShoppingHomeScreen(
     val unpurchasedExpiringItems = remember(allItemsForList) {
         allItemsForList.filter { !it.isPurchased && it.expiryStatus() != ExpiryStatus.NONE && it.expiryStatus() != ExpiryStatus.NORMAL }
     }
-    val expiredCount = remember(unpurchasedExpiringItems) {
-        unpurchasedExpiringItems.count { it.expiryStatus() == ExpiryStatus.EXPIRED }
+    // v54.20：存放物品到期日（本地 only）都計入主頁橫幅＋到期清單
+    val storageExpiringPairs = remember(storageUiState, storageExpiries) {
+        val items = (storageUiState as? UiState.Success)?.data.orEmpty()
+        items.mapNotNull { item ->
+            val exp = storageExpiries[item.id] ?: return@mapNotNull null
+            val days = daysUntilExpiryMillis(exp)
+            if (days <= 3) item.name to days else null
+        }
     }
-    val expiringSoonCount = remember(unpurchasedExpiringItems) {
-        unpurchasedExpiringItems.count { it.expiryStatus() == ExpiryStatus.EXPIRING_SOON }
+    val expiredCount = remember(unpurchasedExpiringItems, storageExpiringPairs) {
+        unpurchasedExpiringItems.count { it.expiryStatus() == ExpiryStatus.EXPIRED } +
+            storageExpiringPairs.count { it.second < 0 }
     }
-    val expiringSampleNames = remember(unpurchasedExpiringItems) {
-        unpurchasedExpiringItems.sortedBy { it.daysUntilExpiry() ?: Int.MAX_VALUE }.take(3).map { it.name }
+    val expiringSoonCount = remember(unpurchasedExpiringItems, storageExpiringPairs) {
+        unpurchasedExpiringItems.count { it.expiryStatus() == ExpiryStatus.EXPIRING_SOON } +
+            storageExpiringPairs.count { it.second in 0..3 }
+    }
+    val expiringSampleNames = remember(unpurchasedExpiringItems, storageExpiringPairs, currentLanguage) {
+        val shoppingSamples = unpurchasedExpiringItems.map { item ->
+            item.name to (item.daysUntilExpiry() ?: Int.MAX_VALUE)
+        }
+        (shoppingSamples + storageExpiringPairs)
+            .sortedBy { it.second }
+            .take(3)
+            .map { (name, days) ->
+                when {
+                    days < 0 -> Strings.expirySampleExpired(name, currentLanguage)
+                    days == 0 -> Strings.expirySampleToday(name, currentLanguage)
+                    else -> Strings.expirySampleSoon(name, days, currentLanguage)
+                }
+            }
+    }
+    // v54.20：到期清單用嘅合併項目（購物清單＋存貨，按到期日由近到遠）
+    val expiryListEntries = remember(unpurchasedExpiringItems, storageUiState, storageExpiries) {
+        val shopping = unpurchasedExpiringItems.mapNotNull { item ->
+            val days = item.daysUntilExpiry() ?: return@mapNotNull null
+            ExpiryListEntry(
+                name = item.name,
+                expiryMillis = item.expiryDate?.toDate()?.time ?: 0L,
+                daysLeft = days,
+                source = ExpirySource.LIST,
+                shoppingItem = item
+            )
+        }
+        val storageItems = (storageUiState as? UiState.Success)?.data.orEmpty()
+        val storage = storageItems.mapNotNull { item ->
+            val exp = storageExpiries[item.id] ?: return@mapNotNull null
+            val days = daysUntilExpiryMillis(exp)
+            if (days > 3) return@mapNotNull null
+            ExpiryListEntry(
+                name = item.name,
+                expiryMillis = exp,
+                daysLeft = days,
+                source = ExpirySource.STORAGE,
+                storageItem = item
+            )
+        }
+        (shopping + storage).sortedBy { it.daysLeft }
     }
 
     var voiceLocaleTag by rememberSaveable { mutableStateOf("zh-HK") }
@@ -2196,9 +2268,11 @@ fun ShoppingHomeScreen(
                                             }
                                         },
                                         onSelectWatch = { watch ->
-                                            selectedWatchForDetail = watch
+                                            // v54.20：撳追蹤商品開價錢走勢（舊嘅特價詳情喺走勢頁「查看詳情」入面）
+                                            selectedWatchForTrend = watch
                                             viewModel.markPriceAlertsRead(context)
-                                        }
+                                        },
+                                        trendSummaries = priceTrendSummaries
                                     )
                                 }
 
@@ -2208,7 +2282,8 @@ fun ShoppingHomeScreen(
                                             expiredCount = expiredCount,
                                             expiringSoonCount = expiringSoonCount,
                                             sampleNames = expiringSampleNames,
-                                            lang = currentLanguage
+                                            lang = currentLanguage,
+                                            onClick = { showExpiryListDialog = true }
                                         )
                                     }
                                 }
@@ -2320,19 +2395,6 @@ fun ShoppingHomeScreen(
                 ) {
                     // 1. （採購進度卡已移除）
 
-                    // 1b. Expiry Reminder Alert Banner
-                    if (expiredCount > 0 || expiringSoonCount > 0) {
-                        item(key = "expiry_reminder_banner_item") {
-                            ExpiryReminderBanner(
-                                expiredCount = expiredCount,
-                                expiringSoonCount = expiringSoonCount,
-                                sampleNames = expiringSampleNames,
-                                lang = currentLanguage,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                        }
-                    }
-
                     // 1. Inline Voice & Quick-Add Bar (moved above price banner)
                     item(key = "quick_add_bar") {
                         InlineQuickAddBar(
@@ -2386,11 +2448,27 @@ fun ShoppingHomeScreen(
                                 }
                             },
                             onSelectWatch = { watch ->
-                                selectedWatchForDetail = watch
+                                // v54.20：撳追蹤商品開價錢走勢（舊嘅特價詳情喺走勢頁「查看詳情」入面）
+                                selectedWatchForTrend = watch
                                 viewModel.markPriceAlertsRead(context)
                             },
-                            modifier = Modifier.padding(horizontal = 16.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            trendSummaries = priceTrendSummaries
                         )
+                    }
+
+                    // 2b. v54.20：就快到期橫幅（直接喺價格追蹤卡下面，demo v8 嘅次序）
+                    if (expiredCount > 0 || expiringSoonCount > 0) {
+                        item(key = "expiry_reminder_banner_item") {
+                            ExpiryReminderBanner(
+                                expiredCount = expiredCount,
+                                expiringSoonCount = expiringSoonCount,
+                                sampleNames = expiringSampleNames,
+                                lang = currentLanguage,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                onClick = { showExpiryListDialog = true }
+                            )
+                        }
                     }
 
                     // 4. Status Segmented Pills + Solid Colorful Category Pills
@@ -3532,6 +3610,47 @@ fun ShoppingHomeScreen(
                 showPriceMonitorDialog = false
                 viewModel.markPriceAlertsRead(context)
             }
+        )
+    }
+
+    // v54.20 Dialog: 價錢走勢（由價格追蹤卡撳入；「查看詳情」開返舊嘅特價詳情）
+    selectedWatchForTrend?.let { trendWatch ->
+        val liveWatch = priceWatches.firstOrNull { it.id == trendWatch.id } ?: trendWatch
+        PriceTrendDialog(
+            watch = liveWatch,
+            points = priceHistories[liveWatch.id].orEmpty(),
+            isAlreadyTracked = priceWatches.any { it.id == liveWatch.id },
+            lang = currentLanguage,
+            onAddWatch = {
+                viewModel.addManualPriceWatch(
+                    context,
+                    liveWatch.searchKeyword.ifBlank { liveWatch.productName }
+                ) { _, msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
+                selectedWatchForTrend = null
+            },
+            onViewDetails = {
+                selectedWatchForDetail = liveWatch
+                selectedWatchForTrend = null
+            },
+            onDismiss = { selectedWatchForTrend = null }
+        )
+    }
+
+    // v54.20 Dialog: 到期清單（由「就快到期」橫幅撳入；撳一行開返嗰件物品嘅編輯框）
+    if (showExpiryListDialog) {
+        ExpiryListDialog(
+            entries = expiryListEntries,
+            lang = currentLanguage,
+            onEditShoppingItem = { item ->
+                showExpiryListDialog = false
+                editingItem = item
+            },
+            onEditStorageItem = { item ->
+                showExpiryListDialog = false
+                pendingStorageEditItemId = item.id
+                showStorageInventoryDialog = true
+            },
+            onDismiss = { showExpiryListDialog = false }
         )
     }
 
@@ -4984,7 +5103,11 @@ fun ShoppingHomeScreen(
     if (showStorageInventoryDialog) {
         StorageInventoryDialog(
             viewModel = viewModel,
-            onDismiss = { showStorageInventoryDialog = false }
+            initialEditingItemId = pendingStorageEditItemId,
+            onDismiss = {
+                showStorageInventoryDialog = false
+                pendingStorageEditItemId = null
+            }
         )
     }
 

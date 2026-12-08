@@ -95,6 +95,8 @@ import com.example.util.Strings
 @Composable
 fun StorageInventoryDialog(
     viewModel: ShoppingViewModel,
+    // v54.20：由到期清單撳入時，直接開返嗰件存放物品嘅編輯框
+    initialEditingItemId: String? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -107,11 +109,21 @@ fun StorageInventoryDialog(
     val customCategories by viewModel.customCategories.collectAsState()
     val customCategoryIcons by viewModel.customCategoryIcons.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
+    // v54.20：存放物品到期日（本地 only）
+    val storageExpiries by viewModel.storageExpiries.collectAsState()
 
     var showAddDialog by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<StorageItem?>(null) }
     var showSearchDialog by remember { mutableStateOf(false) }
     var showCustomCategoryDialog by remember { mutableStateOf(false) }
+
+    // v54.20：由到期清單指定要編輯嘅存放物品時，資料一到就自動開編輯框
+    LaunchedEffect(initialEditingItemId, storageUiState) {
+        if (initialEditingItemId != null) {
+            val items = (storageUiState as? UiState.Success)?.data.orEmpty()
+            items.firstOrNull { it.id == initialEditingItemId }?.let { editingItem = it }
+        }
+    }
 
     errorMessage?.let { msg ->
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -449,6 +461,7 @@ fun StorageInventoryDialog(
                                         items = categoryItems,
                                         customCategoryIcons = customCategoryIcons,
                                         lang = currentLanguage,
+                                        expiries = storageExpiries,
                                         onAdjustQty = { item, delta -> viewModel.adjustStorageQuantity(item, delta) },
                                         onEdit = { item -> editingItem = item },
                                         onAddToShoppingList = { item ->
@@ -460,7 +473,7 @@ fun StorageInventoryDialog(
                                                 ).show()
                                             }
                                         },
-                                        onDelete = { item -> viewModel.deleteStorageItem(item.id) },
+                                        onDelete = { item -> viewModel.deleteStorageItem(item.id, context) },
                                         modifier = Modifier.animateItem()
                                     )
                                 }
@@ -520,8 +533,8 @@ fun StorageInventoryDialog(
             onAddCustomCategory = { name, iconKey -> viewModel.addCustomCategory(name, iconKey) },
             lang = currentLanguage,
             onDismiss = { showAddDialog = false },
-            onConfirm = { name, category, quantity, unit, notes ->
-                viewModel.addStorageItem(name, category, quantity, unit, notes)
+            onConfirm = { name, category, quantity, unit, notes, expiryDateMillis ->
+                viewModel.addStorageItem(name, category, quantity, unit, notes, expiryDateMillis, context)
                 showAddDialog = false
             }
         )
@@ -535,8 +548,9 @@ fun StorageInventoryDialog(
             customCategoryIcons = customCategoryIcons,
             onAddCustomCategory = { name, iconKey -> viewModel.addCustomCategory(name, iconKey) },
             lang = currentLanguage,
+            initialExpiryDateMillis = storageExpiries[item.id],
             onDismiss = { editingItem = null },
-            onConfirm = { name, category, quantity, unit, notes ->
+            onConfirm = { name, category, quantity, unit, notes, expiryDateMillis ->
                 viewModel.updateStorageItem(
                     item.copy(
                         name = name,
@@ -546,6 +560,8 @@ fun StorageInventoryDialog(
                         notes = notes
                     )
                 )
+                // v54.20：到期日唔經 updateStorageItem，獨立存本地
+                viewModel.saveStorageExpiry(context, item.id, expiryDateMillis)
                 editingItem = null
             }
         )
@@ -727,7 +743,9 @@ private fun StorageCategoryCard(
     onEdit: (StorageItem) -> Unit,
     onAddToShoppingList: (StorageItem) -> Unit,
     onDelete: (StorageItem) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // v54.20：存放物品到期日（itemId → 到期日毫秒，本地 only）
+    expiries: Map<String, Long> = emptyMap()
 ) {
     val catColors = categoryColorScheme(category)
     val categoryTotalQty = items.sumOf { it.quantity }
@@ -802,6 +820,7 @@ private fun StorageCategoryCard(
                     item = item,
                     accentColor = catColors.accent,
                     lang = lang,
+                    expiryMillis = expiries[item.id],
                     onAdjustQty = { delta -> onAdjustQty(item, delta) },
                     onEdit = { onEdit(item) },
                     onAddToShoppingList = { onAddToShoppingList(item) },
@@ -820,7 +839,9 @@ private fun StorageItemRow(
     onAdjustQty: (Int) -> Unit,
     onEdit: () -> Unit,
     onAddToShoppingList: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    // v54.20：呢件存放物品嘅到期日（本地 only，null = 未設定）
+    expiryMillis: Long? = null
 ) {
     val isOut = item.quantity == 0
     Column(
@@ -886,6 +907,31 @@ private fun StorageItemRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+
+                // v54.20：到期日標籤（過期紅／3 日內橙／其餘灰）
+                if (expiryMillis != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = LucideIcons.Clock,
+                            contentDescription = null,
+                            tint = storageExpiryColor(expiryMillis),
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = formatStorageExpiryLabel(expiryMillis, lang),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = storageExpiryColor(expiryMillis),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))

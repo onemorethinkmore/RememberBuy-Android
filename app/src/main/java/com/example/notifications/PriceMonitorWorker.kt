@@ -10,6 +10,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.data.repository.LocalShoppingStorage
+import com.example.data.repository.PriceHistoryStore
 import com.example.data.repository.PriceMonitorEngine
 import com.example.data.repository.ShoppingRepository
 import com.google.firebase.Firebase
@@ -43,6 +44,23 @@ class PriceMonitorWorker(
             val batch = PriceMonitorEngine.checkAllWatches(applicationContext, watches)
             localStore.savePriceWatches(currentUid, batch.updatedItems)
             localStore.saveLastPriceCheckMillis(System.currentTimeMillis())
+
+            // v54.20：背景 6 小時查價成功後，同樣記錄本地價錢歷史快照
+            runCatching {
+                val historyStore = PriceHistoryStore(applicationContext)
+                batch.updatedItems.forEach { updated ->
+                    if (updated.id.isNotBlank()) {
+                        historyStore.recordSnapshot(
+                            watchId = updated.id,
+                            wellcomePrice = updated.lastWellcomePrice,
+                            parknshopPrice = updated.lastParknshopPrice,
+                            lowestPrice = updated.lastLowestPrice,
+                            atMillis = updated.lastCheckedAtMillis.takeIf { it > 0 }
+                                ?: System.currentTimeMillis()
+                        )
+                    }
+                }
+            }.onFailure { e -> Log.w(TAG, "Failed to record price history", e) }
 
             if (currentUid != "guest_user") {
                 val repo = runCatching { ShoppingRepository(applicationContext) }.getOrNull()
