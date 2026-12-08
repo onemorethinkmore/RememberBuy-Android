@@ -290,7 +290,21 @@ fun ManagePresetsDialog(
                         "確定要恢復預設的 8 種常用商品快捷嗎？此操作將覆寫您目前的自訂快捷設定。"
                 )
             },
+            // v54.24：關閉放最右（AlertDialog 右邊係 confirmButton slot，故關閉掣放 confirm slot、確認動作放 dismiss slot）
             confirmButton = {
+                Button(
+                    onClick = { showResetConfirm = false },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CloseCancelButtonBg,
+                        contentColor = OnCloseCancelButton
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(Strings.close(lang), fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
                 Button(
                     onClick = {
                         onResetPresets()
@@ -303,19 +317,6 @@ fun ManagePresetsDialog(
                     )
                 ) {
                     Text(Strings.confirm(lang), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                Button(
-                    onClick = { showResetConfirm = false },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CloseCancelButtonBg,
-                        contentColor = OnCloseCancelButton
-                    ),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -661,7 +662,21 @@ private fun PresetEditDialog(
                 )
             }
         },
+        // v54.24：關閉放最右（AlertDialog 右邊係 confirmButton slot，故關閉掣放 confirm slot、確認動作放 dismiss slot）
         confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CloseCancelButtonBg,
+                    contentColor = OnCloseCancelButton
+                ),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(Strings.close(lang), fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
             Button(
                 onClick = {
                     if (name.isBlank()) {
@@ -686,19 +701,6 @@ private fun PresetEditDialog(
                 shape = RoundedCornerShape(50)
             ) {
                 Text(Strings.save(lang), fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CloseCancelButtonBg,
-                    contentColor = OnCloseCancelButton
-                ),
-                shape = RoundedCornerShape(50),
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
             }
         }
     )

@@ -118,6 +118,7 @@ import com.example.ui.components.InlineQuickAddBar
 import com.example.ui.components.PriceMonitorBanner
 import com.example.ui.components.StandardNavDialog
 import com.example.ui.components.StatusSegmentedPillBar
+import com.example.ui.components.StoreTagBadge
 import com.example.ui.dialogs.AddEditItemDialog
 import com.example.ui.dialogs.CheapestNearbyBottomSheet
 import com.example.ui.dialogs.AddEditListDialog
@@ -273,7 +274,7 @@ fun ShoppingHomeScreen(
     var showStoreManagerDialog by remember { mutableStateOf(false) }
     var storeBrowseItems by remember { mutableStateOf<List<com.example.data.model.ShoppingItem>>(emptyList()) }
     var selectedWatchForDetail by remember { mutableStateOf<PriceWatchItem?>(null) }
-    // v54.20：價錢走勢對話框／到期清單對話框／由到期清單指定要編輯嘅存放物品
+    // v54.20：價錢走勢對話框／到期清單對話框／由到期清單指定要編輯嘅存放商品
     var selectedWatchForTrend by remember { mutableStateOf<PriceWatchItem?>(null) }
     var showExpiryListDialog by remember { mutableStateOf(false) }
     // v54.21：今日特價對話框（語音新增 bar 旁邊個掣開）
@@ -711,7 +712,7 @@ fun ShoppingHomeScreen(
     val unpurchasedExpiringItems = remember(allItemsForList) {
         allItemsForList.filter { !it.isPurchased && it.expiryStatus() != ExpiryStatus.NONE && it.expiryStatus() != ExpiryStatus.NORMAL }
     }
-    // v54.20：存放物品到期日（本地 only）都計入主頁橫幅＋到期清單
+    // v54.20：存放商品到期日（本地 only）都計入主頁橫幅＋到期清單
     val storageExpiringPairs = remember(storageUiState, storageExpiries) {
         val items = (storageUiState as? UiState.Success)?.data.orEmpty()
         items.mapNotNull { item ->
@@ -987,7 +988,7 @@ fun ShoppingHomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = LucideIcons.Tag,
-                                        contentDescription = if (currentLanguage == AppLanguage.EN) "Items by Store" else "各店舖的物品",
+                                        contentDescription = if (currentLanguage == AppLanguage.EN) "Items by Store" else "各店舖的商品",
                                         tint = Color.White,
                                         modifier = Modifier.size(12.dp)
                                     )
@@ -3165,7 +3166,21 @@ fun ShoppingHomeScreen(
             shape = RoundedCornerShape(24.dp),
             title = { Text("清除已購買品項？", fontWeight = FontWeight.Bold, color = WarmIvoryText) },
             text = { Text("確定要從此清單中移除所有已勾選為「已購買」的商品嗎？此動作無法復原。", color = WarmSandSubtext) },
+            // v54.24：關閉放最右（AlertDialog 右邊係 confirmButton slot，故關閉掣放 confirm slot、確認動作放 dismiss slot）
             confirmButton = {
+                Button(
+                    onClick = { showClearPurchasedConfirm = false },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CloseCancelButtonBg,
+                        contentColor = OnCloseCancelButton
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(Strings.close(currentLanguage), fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
                 Button(
                     onClick = {
                         showClearPurchasedConfirm = false
@@ -3178,19 +3193,6 @@ fun ShoppingHomeScreen(
                         .testTag("confirm_clear_purchased_btn")
                 ) {
                     Text("確定清除", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                Button(
-                    onClick = { showClearPurchasedConfirm = false },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CloseCancelButtonBg,
-                        contentColor = OnCloseCancelButton
-                    ),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("取消", fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -3747,7 +3749,7 @@ fun ShoppingHomeScreen(
         )
     }
 
-    // v54.20 Dialog: 到期清單（由「就快到期」橫幅撳入；撳一行開返嗰件物品嘅編輯框）
+    // v54.20 Dialog: 到期清單（由「就快到期」橫幅撳入；撳一行開返嗰件商品嘅編輯框）
     if (showExpiryListDialog) {
         ExpiryListDialog(
             entries = expiryListEntries,
@@ -3808,6 +3810,7 @@ fun ShoppingHomeScreen(
     if (showTodaySpecialsDialog) {
         TodaySpecialsDialog(
             lang = currentLanguage,
+            watches = priceWatches,
             onAddToList = { special ->
                 if (allLists.isEmpty()) {
                     Toast.makeText(context, Strings.createListFirstPrompt(currentLanguage), Toast.LENGTH_LONG).show()
@@ -4756,7 +4759,7 @@ fun ShoppingHomeScreen(
                         )
                     }
                     Text(
-                        text = if (currentLanguage == AppLanguage.EN) "Search Items" else "搜尋物品項目",
+                        text = if (currentLanguage == AppLanguage.EN) "Search Items" else "搜尋商品項目",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = WarmIvoryText
                     )
@@ -5432,33 +5435,19 @@ private fun StoreFilterRow(
         storeTags.forEach { tag ->
             val isSelected = selectedStoreFilter == tag.name
             val tagColor = try {
-                Color(android.graphics.Color.parseColor(tag.colorHex))
+                Color(android.graphics.Color.parseColor(tag.displayColorHex()))
             } catch (_: Exception) {
                 PlumSolid
             }
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = tagColor,
-                modifier = Modifier
-                    .then(
-                        if (isSelected) Modifier.border(2.dp, Color.White, RoundedCornerShape(50)) else Modifier
-                    )
-                    .clickable { onSelectStore(if (isSelected) null else tag.name) }
-                    .testTag("store_filter_${tag.name}")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(LucideIcons.Tag, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = tag.name,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
-                        color = Color.White
-                    )
-                }
-            }
+            StoreTagBadge(
+                text = tag.name,
+                backgroundColor = tagColor,
+                fontSize = 13.sp,
+                height = 30.dp,
+                selected = isSelected,
+                onClick = { onSelectStore(if (isSelected) null else tag.name) },
+                modifier = Modifier.testTag("store_filter_${tag.name}")
+            )
         }
 
         Surface(

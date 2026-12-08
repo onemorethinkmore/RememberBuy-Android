@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.model.PriceWatchItem
+import com.example.util.Strings
 import com.example.util.AppLanguage
 
 object PriceAlertNotifier {
@@ -22,6 +23,7 @@ object PriceAlertNotifier {
     const val CHANNEL_ID = "price_watch_deals"
     const val EXTRA_OPEN_PRICE_MONITOR = "extra_open_price_monitor"
     private const val SUMMARY_NOTIFICATION_ID = 4201
+    private const val WATCH_SPECIALS_NOTIFICATION_ID = 4202
 
     fun hasNotificationPermission(context: Context): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -131,6 +133,59 @@ object PriceAlertNotifier {
             Log.w(TAG, "Notification security exception", se)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to post deal notification", e)
+        }
+    }
+
+    /**
+     * v54.24：關注貨品出現喺今日特價清單嘅通知。
+     * lines 每行一件，例如「維他奶豆奶 惠康 $18.90 買1件送1件」。
+     */
+    fun notifyWatchSpecials(
+        context: Context,
+        lines: List<String>,
+        lang: AppLanguage = AppLanguage.ZH
+    ) {
+        if (lines.isEmpty()) return
+        if (!hasNotificationPermission(context)) {
+            Log.d(TAG, "POST_NOTIFICATIONS permission not granted; skipping watch specials notification.")
+            return
+        }
+
+        ensureChannel(context, lang)
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_PRICE_MONITOR, true)
+        }
+        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val pendingIntent = PendingIntent.getActivity(context, 4202, intent, pendingFlags)
+
+        val title = Strings.watchSpecialsNotifyTitle(lang)
+        val body = lines.take(3).joinToString("；")
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_price_alert)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+
+        if (lines.size > 1) {
+            val inbox = NotificationCompat.InboxStyle().setBigContentTitle(title)
+            lines.take(5).forEach { inbox.addLine(it) }
+            builder.setStyle(inbox)
+        } else {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        }
+
+        try {
+            NotificationManagerCompat.from(context)
+                .notify(WATCH_SPECIALS_NOTIFICATION_ID, builder.build())
+        } catch (se: SecurityException) {
+            Log.w(TAG, "Notification security exception", se)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to post watch specials notification", e)
         }
     }
 }

@@ -269,18 +269,6 @@ fun ReceiptScanResultDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Button(
-                            onClick = onDismissRequest,
-                            colors = ButtonDefaults.buttonColors(containerColor = DarkCardElevated),
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = Strings.cancel(lang),
-                                color = WarmIvoryText,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Button(
                             onClick = { onAddToList(currentReceipt(checkedOnly = true)) },
                             colors = ButtonDefaults.buttonColors(containerColor = CoralCTA),
                             shape = RoundedCornerShape(50),
@@ -289,6 +277,18 @@ fun ReceiptScanResultDialog(
                             Text(
                                 text = Strings.receiptAddAllToList(lang),
                                 color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Button(
+                            onClick = onDismissRequest,
+                            colors = ButtonDefaults.buttonColors(containerColor = DarkCardElevated),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = Strings.close(lang),
+                                color = WarmIvoryText,
                                 fontWeight = FontWeight.Bold
                             )
                         }

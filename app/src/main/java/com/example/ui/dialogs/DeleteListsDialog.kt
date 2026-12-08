@@ -334,22 +334,6 @@ fun DeleteListsDialog(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Button(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CloseCancelButtonBg,
-                    contentColor = OnCloseCancelButton
-                ),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("cancel_delete_list_btn")
-            ) {
-                Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            Button(
                 onClick = {
                     if (selectedIds.isNotEmpty()) {
                         onConfirmDelete(selectedIds)
@@ -381,6 +365,22 @@ fun DeleteListsDialog(
                     },
                     fontWeight = FontWeight.Bold
                 )
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CloseCancelButtonBg,
+                    contentColor = OnCloseCancelButton
+                ),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("cancel_delete_list_btn")
+            ) {
+                Text(Strings.close(lang), fontWeight = FontWeight.SemiBold)
             }
         }
     }

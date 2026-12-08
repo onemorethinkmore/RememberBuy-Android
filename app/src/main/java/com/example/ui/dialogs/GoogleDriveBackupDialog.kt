@@ -250,7 +250,7 @@ fun GoogleDriveBackupDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text("資料量：", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("${lastBackupInfo.listCount} 個清單 / ${lastBackupInfo.itemCount} 個物品", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                                Text("${lastBackupInfo.listCount} 個清單 / ${lastBackupInfo.itemCount} 個商品", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
                             }
                         } else {
                             Text(
@@ -346,7 +346,20 @@ fun GoogleDriveBackupDialog(
             shape = RoundedCornerShape(24.dp),
             title = { Text("確認從 Google Drive 還原？", fontWeight = FontWeight.Bold) },
             text = { Text("還原將會下載 Google Drive 上的備份檔案，並復原所有記住買清單與購物項目。現有資料不會被清空，相同編號的項目將會被更新。") },
+            // v54.24：關閉放最右（AlertDialog 右邊係 confirmButton slot，故關閉掣放 confirm slot、確認動作放 dismiss slot）
             confirmButton = {
+                Button(
+                    onClick = { showRestoreConfirmDialog = false },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CloseCancelButtonBg,
+                        contentColor = OnCloseCancelButton
+                    )
+                ) {
+                    Text("關閉", fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
                 Button(
                     onClick = {
                         showRestoreConfirmDialog = false
@@ -359,18 +372,6 @@ fun GoogleDriveBackupDialog(
                     )
                 ) {
                     Text("確定還原", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                Button(
-                    onClick = { showRestoreConfirmDialog = false },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CloseCancelButtonBg,
-                        contentColor = OnCloseCancelButton
-                    )
-                ) {
-                    Text("取消", fontWeight = FontWeight.SemiBold)
                 }
             }
         )

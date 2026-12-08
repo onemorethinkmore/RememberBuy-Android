@@ -216,22 +216,6 @@ fun ShareListDialog(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CloseCancelButtonBg,
-                    contentColor = OnCloseCancelButton
-                ),
-                shape = RoundedCornerShape(50),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("close_share_dialog_btn")
-            ) {
-                Text("關閉", fontWeight = FontWeight.SemiBold)
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            Button(
                 onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     val clip = ClipData.newPlainText("記住買", shareText)
@@ -274,6 +258,22 @@ fun ShareListDialog(
                 Icon(LucideIcons.Share2, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(5.dp))
                 Text("分享", fontWeight = FontWeight.Bold)
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CloseCancelButtonBg,
+                    contentColor = OnCloseCancelButton
+                ),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("close_share_dialog_btn")
+            ) {
+                Text("關閉", fontWeight = FontWeight.SemiBold)
             }
         }
     }

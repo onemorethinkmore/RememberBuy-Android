@@ -11,13 +11,13 @@ import java.util.Calendar
 import kotlin.math.round
 
 /**
- * v54.20 存貨到期日：存放物品嘅到期日只存喺手機
+ * v54.20 存貨到期日：存放商品嘅到期日只存喺手機
  *（app filesDir/storage_expiry/expiries.json，storageItemId → 到期日毫秒）。
  *
  * 點解唔寫入 Firestore：storageItems 嘅 rules 用咗嚴格 allowlist，
  * create / update 唔接受 expiry 相關欄位（未經部署嘅 rules 會拒絕寫入），
- * 而家唔可以改 rules，所以到期日只存本地。存放物品本身（名、數量等）
- * 仍然照舊經 Firestore 同步；到期日唔會同步去其他裝置，刪除存放物品
+ * 而家唔可以改 rules，所以到期日只存本地。存放商品本身（名、數量等）
+ * 仍然照舊經 Firestore 同步；到期日唔會同步去其他裝置，刪除存放商品
  * 時會一併清走佢嘅本地到期日。
  */
 

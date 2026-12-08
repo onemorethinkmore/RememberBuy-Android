@@ -357,7 +357,7 @@ fun BarcodeScannerDialog(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            OutlinedButton(
+            Button(
                 onClick = {
                     keyboardController?.hide()
                     focusManager.clearFocus()
@@ -366,8 +366,10 @@ fun BarcodeScannerDialog(
                     )
                 },
                 shape = RoundedCornerShape(50),
-                border = BorderStroke(1.2.dp, StampIndigo),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = StampIndigo),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = StampIndigo,
+                    contentColor = Color.White
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)

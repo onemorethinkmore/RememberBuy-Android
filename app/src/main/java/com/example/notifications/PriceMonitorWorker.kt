@@ -13,6 +13,10 @@ import com.example.data.repository.LocalShoppingStorage
 import com.example.data.repository.PriceHistoryStore
 import com.example.data.repository.PriceMonitorEngine
 import com.example.data.repository.ShoppingRepository
+import com.example.data.repository.SupermarketPriceRepository
+import com.example.data.repository.WatchSpecialsMatcher
+import com.example.util.AppLanguage
+import java.util.Locale
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
@@ -80,6 +84,53 @@ class PriceMonitorWorker(
                     lang = localStore.loadLanguage()
                 )
             }
+
+            // v54.24：關注貨品有特價即通知 — 同一輪 6 小時檢查入面，
+            // 拎今日特價清單（共用 OPW 6 小時快取）同關注貨配對，
+            // 新配對先通知；本地簽名去重，同一優惠唔重複通知。
+            runCatching {
+                if (PriceAlertNotifier.hasNotificationPermission(applicationContext)) {
+                    val lang = localStore.loadLanguage()
+                    // 同一輪已用舊路徑通知咗嘅關注貨唔再重複通知
+                    val alreadyNotifiedWatchIds =
+                        batch.newlyTriggeredDeals.map { it.id }.filter { it.isNotBlank() }.toSet()
+                    val candidateWatches = batch.updatedItems.filter {
+                        it.notifyOnPromo && it.id !in alreadyNotifiedWatchIds
+                    }
+                    if (candidateWatches.isNotEmpty()) {
+                        val specials = SupermarketPriceRepository(applicationContext)
+                            .loadTodaySpecials()
+                        val matches = WatchSpecialsMatcher.matchAll(candidateWatches, specials)
+                        val notified = localStore.loadNotifiedWatchSpecialSignatures()
+                            .toMutableMap()
+                        val fresh = matches.filter { it.signature !in notified }
+                        if (fresh.isNotEmpty()) {
+                            val lines = fresh.map { match ->
+                                val special = match.special
+                                val chainName = if (lang == AppLanguage.EN) {
+                                    if (special.chainCode == "PARKNSHOP") "PARKnSHOP" else "Wellcome"
+                                } else {
+                                    special.chainNameZh
+                                }
+                                val priceText = special.price?.let {
+                                    " $" + String.format(Locale.US, "%.2f", it)
+                                } ?: ""
+                                "${special.displayName} $chainName$priceText ${special.offerText}"
+                                    .trim()
+                            }
+                            PriceAlertNotifier.notifyWatchSpecials(
+                                context = applicationContext,
+                                lines = lines,
+                                lang = lang
+                            )
+                            val now = System.currentTimeMillis()
+                            fresh.forEach { notified[it.signature] = now }
+                            localStore.saveNotifiedWatchSpecialSignatures(notified)
+                            Log.i(TAG, "Watch specials notified: ${fresh.size}")
+                        }
+                    }
+                }
+            }.onFailure { e -> Log.w(TAG, "Watch specials check failed", e) }
             Log.i(
                 TAG,
                 "Checked ${batch.checkedCount} watches (${batch.failedCount} failed), new deals=${batch.newlyTriggeredDeals.size}"

@@ -91,6 +91,7 @@ import com.example.ui.theme.WashiRuleLine
 import com.example.ui.theme.categoryColorScheme
 import com.example.ui.theme.techoCardStyle
 import com.example.ui.viewmodel.CATEGORIES
+import com.example.ui.components.StoreTagBadge
 import com.example.util.AppLanguage
 import com.example.util.CategoryCatalog
 import com.example.util.Strings
@@ -816,7 +817,21 @@ fun AddEditItemDialog(
                                     }
                                 }
                             },
+                            // v54.24：關閉放最右（AlertDialog 右邊係 confirmButton slot，故關閉掣放 confirm slot、確認動作放 dismiss slot）
                             confirmButton = {
+                                Button(
+                                    onClick = { showInlineCustomCatDialog = false },
+                                    shape = RoundedCornerShape(50),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = CloseCancelButtonBg,
+                                        contentColor = OnCloseCancelButton
+                                    ),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text(Strings.close(lang), fontWeight = FontWeight.SemiBold)
+                                }
+                            },
+                            dismissButton = {
                                 Button(
                                     onClick = {
                                         onAddCustomCategory(newCatDraft, newCatIconKey).onSuccess { created ->
@@ -832,19 +847,6 @@ fun AddEditItemDialog(
                                     modifier = Modifier.testTag("inline_custom_category_confirm")
                                 ) {
                                     Text(Strings.addCategoryBtn(lang), fontWeight = FontWeight.Bold)
-                                }
-                            },
-                            dismissButton = {
-                                Button(
-                                    onClick = { showInlineCustomCatDialog = false },
-                                    shape = RoundedCornerShape(50),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = CloseCancelButtonBg,
-                                        contentColor = OnCloseCancelButton
-                                    ),
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
-                                    Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         )
@@ -1042,31 +1044,16 @@ fun AddEditItemDialog(
                         }
                         items(storeTags) { tag ->
                             val isSelected = storeName == tag.name
-                            val tagColor = Color(android.graphics.Color.parseColor(tag.colorHex))
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = if (isSelected) tagColor else tagColor.copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, tagColor.copy(alpha = 0.6f)),
-                                modifier = Modifier.clickable { storeName = if (isSelected) "" else tag.name }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.Tag,
-                                        contentDescription = null,
-                                        tint = if (isSelected) Color.White else tagColor,
-                                        modifier = Modifier.size(11.dp)
-                                    )
-                                    Text(
-                                        text = tag.name,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isSelected) Color.White else tagColor
-                                    )
-                                }
-                            }
+                            val tagColor = Color(android.graphics.Color.parseColor(tag.displayColorHex()))
+                            StoreTagBadge(
+                                text = tag.name,
+                                backgroundColor = if (isSelected) tagColor else tagColor.copy(alpha = 0.14f),
+                                contentColor = if (isSelected) Color.White else tagColor,
+                                fontSize = 13.sp,
+                                height = 30.dp,
+                                borderColor = tagColor.copy(alpha = 0.6f),
+                                onClick = { storeName = if (isSelected) "" else tag.name }
+                            )
                         }
                     }
                 }
@@ -1321,7 +1308,23 @@ fun AddEditItemDialog(
                 }
             }
         },
+        // v54.24：關閉放最右（AlertDialog 右邊係 confirmButton slot，故關閉掣放 confirm slot、確認動作放 dismiss slot）
         confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CloseCancelButtonBg,
+                    contentColor = OnCloseCancelButton
+                ),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("dialog_cancel_item_btn")
+            ) {
+                Text(Strings.close(lang), fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
             Button(
                 onClick = {
                     val blankName = name.isBlank()
@@ -1362,21 +1365,6 @@ fun AddEditItemDialog(
                     else -> "加入清單"
                 }
                 Text(confirmLabel, fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CloseCancelButtonBg,
-                    contentColor = OnCloseCancelButton
-                ),
-                shape = RoundedCornerShape(50),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("dialog_cancel_item_btn")
-            ) {
-                Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -1524,19 +1512,6 @@ fun DarkCalendarDatePickerDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
                 ) {
                     Button(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = CloseCancelButtonBg,
-                            contentColor = OnCloseCancelButton
-                        ),
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("calendar_cancel_btn")
-                    ) {
-                        Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
-                    }
-                    Button(
                         onClick = {
                             val selectedMillis = datePickerState.selectedDateMillis
                             if (selectedMillis != null) {
@@ -1564,6 +1539,19 @@ fun DarkCalendarDatePickerDialog(
                         modifier = Modifier.testTag("calendar_confirm_btn")
                     ) {
                         Text(Strings.confirm(lang), fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = onDismiss,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CloseCancelButtonBg,
+                            contentColor = OnCloseCancelButton
+                        ),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("calendar_cancel_btn")
+                    ) {
+                        Text(Strings.close(lang), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

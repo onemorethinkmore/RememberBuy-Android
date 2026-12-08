@@ -43,9 +43,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.PriceWatchItem
 import com.example.data.model.TodaySpecial
+import com.example.data.repository.WatchSpecialsMatcher
 import com.example.data.repository.SupermarketPriceRepository
 import com.example.ui.components.StandardNavDialog
+import com.example.ui.components.StoreTagBadge
 import com.example.ui.theme.CoralCTA
 import com.example.ui.theme.CrimsonSolid
 import com.example.ui.theme.DarkCardSurface
@@ -103,6 +106,7 @@ fun TodaySpecialsEntryButton(lang: AppLanguage, onClick: () -> Unit) {
 @Composable
 fun TodaySpecialsDialog(
     lang: AppLanguage,
+    watches: List<PriceWatchItem> = emptyList(),
     onAddToList: (TodaySpecial) -> Boolean,
     onDismiss: () -> Unit
 ) {
@@ -144,6 +148,18 @@ fun TodaySpecialsDialog(
                 (q.isEmpty() || special.searchText.contains(q, ignoreCase = true) ||
                     special.displayName.contains(q, ignoreCase = true))
         }
+    }
+    // v54.24：關注貨配對（只限 notifyOnPromo），配對行置頂（其餘次序不變）
+    fun specialKey(special: TodaySpecial) =
+        "${special.chainCode}_${special.itemCode}_${special.offerText}"
+    val matchedKeys = remember(filtered, watches) {
+        WatchSpecialsMatcher.matchAll(watches, filtered)
+            .map { specialKey(it.special) }
+            .toSet()
+    }
+    val orderedFiltered = remember(filtered, matchedKeys) {
+        if (matchedKeys.isEmpty()) filtered
+        else filtered.sortedByDescending { specialKey(it) in matchedKeys }
     }
     val todayLabel = remember {
         SimpleDateFormat("M月d日", Locale.TAIWAN).format(Date())
@@ -241,6 +257,25 @@ fun TodaySpecialsDialog(
                 )
             }
 
+            // v54.24：關注貨特價提示（冇配對就唔顯示）
+            if (matchedKeys.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFFFF3E0))
+                        .border(1.dp, Color(0xFFFFB74D), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                ) {
+                    Text(
+                        text = Strings.watchSpecialsBanner(matchedKeys.size, lang),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFB45A00)
+                    )
+                }
+            }
+
             // 大分類篩選
             if (categories.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -301,12 +336,14 @@ fun TodaySpecialsDialog(
                         contentPadding = PaddingValues(bottom = 4.dp)
                     ) {
                         items(
-                            filtered,
+                            orderedFiltered,
                             key = { "${it.chainCode}_${it.itemCode}_${it.offerText}" }
                         ) { special ->
                             val key = "${special.chainCode}_${special.itemCode}_${special.offerText}"
                             TodaySpecialRow(
+                                lang = lang,
                                 special = special,
+                                watched = key in matchedKeys,
                                 added = key in addedKeys,
                                 onAdd = {
                                     if (onAddToList(special)) {
@@ -385,7 +422,9 @@ private fun CategoryFilterPill(label: String, selected: Boolean, onClick: () -> 
 
 @Composable
 private fun TodaySpecialRow(
+    lang: AppLanguage,
     special: TodaySpecial,
+    watched: Boolean,
     added: Boolean,
     onAdd: () -> Unit
 ) {
@@ -394,25 +433,22 @@ private fun TodaySpecialRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(DarkCardSurface)
-            .border(1.dp, DarkWarmBorder, RoundedCornerShape(14.dp))
+            .background(if (watched) Color(0xFFFFFBF0) else DarkCardSurface)
+            .border(
+                if (watched) 2.dp else 1.dp,
+                if (watched) Color(0xFFFFB74D) else DarkWarmBorder,
+                RoundedCornerShape(14.dp)
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 超市牌
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(chainColor)
-                .padding(horizontal = 8.dp, vertical = 5.dp)
-        ) {
-            Text(
-                text = special.chainNameZh,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-        }
+        // 超市牌（v54.24 價格牌形：左尖角、冇穿孔）
+        StoreTagBadge(
+            text = special.chainNameZh,
+            backgroundColor = chainColor,
+            fontSize = 14.sp,
+            height = 32.dp
+        )
         Spacer(modifier = Modifier.width(10.dp))
         // 貨名＋品牌分類
         Column(modifier = Modifier.weight(1f)) {
@@ -434,6 +470,23 @@ private fun TodaySpecialRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+            if (watched) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFFFF9800))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = Strings.watchSpecialsBadge(lang),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                }
             }
         }
         Spacer(modifier = Modifier.width(8.dp))

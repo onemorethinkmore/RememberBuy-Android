@@ -144,12 +144,12 @@ fun ExpiryReminderBanner(
         hasExpired -> if (lang == AppLanguage.EN) {
             "Expiry Alert: $expiredCount item(s) expired"
         } else {
-            "到期提醒：$expiredCount 項物品已過期"
+            "到期提醒：$expiredCount 項商品已過期"
         }
         else -> if (lang == AppLanguage.EN) {
             "Expiry Reminder: $expiringSoonCount item(s) expiring within 3 days"
         } else {
-            "即將到期提醒：$expiringSoonCount 項物品將於 3 天內到期"
+            "即將到期提醒：$expiringSoonCount 項商品將於 3 天內到期"
         }
     }
 
@@ -1780,31 +1780,16 @@ private fun GroceryAisleItemRow(
                     )
                 }
 
-                // 店舖標籤（底色跟店舖代表色，已購變灰）
+                // 店舖標籤（v54.24 價格牌形；底色跟店舖代表色，已購變灰）
                 if (item.storeName.isNotBlank()) {
-                    val storeColorHex = storeTags.firstOrNull { it.name == item.storeName }?.colorHex ?: "#868E96"
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (item.isPurchased) Color(0xFF868E96) else Color(android.graphics.Color.parseColor(storeColorHex))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = LucideIcons.Tag,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(10.dp)
-                            )
-                            Text(
-                                text = item.storeName,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                                color = Color.White
-                            )
-                        }
-                    }
+                    val storeColorHex = storeTags.firstOrNull { it.name == item.storeName }?.displayColorHex() ?: "#868E96"
+                    StoreTagBadge(
+                        text = item.storeName,
+                        backgroundColor = if (item.isPurchased) Color(0xFF868E96)
+                            else Color(android.graphics.Color.parseColor(storeColorHex)),
+                        fontSize = 11.sp,
+                        height = 24.dp
+                    )
                 }
 
                 if (item.price != null && item.price > 0) {

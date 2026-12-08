@@ -54,6 +54,7 @@ import com.example.ui.theme.OceanBlueSolid
 import com.example.ui.theme.OnCloseCancelButton
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
+import com.example.ui.components.StoreTagBadge
 import com.example.util.AppLanguage
 import com.example.util.Strings
 
@@ -100,7 +101,7 @@ fun StoreBrowseDialog(
                 )
             }
             Text(
-                text = if (lang == AppLanguage.EN) "Items by Store" else "各店舖的物品",
+                text = if (lang == AppLanguage.EN) "Items by Store" else "各店舖的商品",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = WarmIvoryText,
                 modifier = Modifier.weight(1f)
@@ -129,7 +130,7 @@ fun StoreBrowseDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 storeTags.forEach { tag ->
                     val count = allItems.count { it.storeName == tag.name }
-                    val color = Color(android.graphics.Color.parseColor(tag.colorHex))
+                    val color = Color(android.graphics.Color.parseColor(tag.displayColorHex()))
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (selectedStore == tag.name) color.copy(alpha = 0.14f) else DarkCardElevated,
@@ -141,25 +142,11 @@ fun StoreBrowseDialog(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(CircleShape)
-                                    .background(color),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = LucideIcons.Tag,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
+                            StoreTagBadge(
                                 text = tag.name,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                                color = WarmIvoryText
+                                backgroundColor = color,
+                                fontSize = 13.sp,
+                                height = 30.dp
                             )
                             Spacer(modifier = Modifier.weight(1f))
                             Surface(shape = RoundedCornerShape(50), color = color) {

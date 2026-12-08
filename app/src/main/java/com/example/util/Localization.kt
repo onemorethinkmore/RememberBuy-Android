@@ -232,17 +232,16 @@ object Strings {
 
     // Dialogs: Common
     fun confirm(lang: AppLanguage) = if (lang == AppLanguage.EN) "Confirm" else "確認"
-    fun cancel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Cancel" else "取消"
     fun save(lang: AppLanguage) = if (lang == AppLanguage.EN) "Save" else "儲存"
     fun delete(lang: AppLanguage) = if (lang == AppLanguage.EN) "Delete" else "刪除"
     fun reset(lang: AppLanguage) = if (lang == AppLanguage.EN) "Reset" else "重設"
     fun close(lang: AppLanguage) = if (lang == AppLanguage.EN) "Close" else "關閉"
 
     // Presets Management
-    fun managePresetsTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Custom Quick Presets" else "自訂常備快捷物品"
+    fun managePresetsTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Custom Quick Presets" else "自訂常備快捷商品"
     fun managePresetsSubtitle(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Tap any item to add quickly, or customize your common groceries below."
-        else "點擊上方快捷可直接加入購物單。您可在下方編輯、刪除或新增您常買的物品。"
+        else "點擊上方快捷可直接加入購物單。您可在下方編輯、刪除或新增您常買的商品。"
     fun addPresetBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add Preset" else "新增快捷品項"
     fun resetToDefault(lang: AppLanguage) = if (lang == AppLanguage.EN) "Reset to Defaults" else "恢復預設快捷"
     fun editPresetTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Edit Preset Item" else "編輯快捷品項"
@@ -274,21 +273,21 @@ object Strings {
     fun quickPickFromSupermarket(lang: AppLanguage) = if (lang == AppLanguage.EN) "Compare Supermarkets" else "惠康/百佳比價"
     fun selectTargetListsLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add to Lists * (Multi-select)" else "加入清單 *（可多選）"
     fun selectAtLeastOneListError(lang: AppLanguage) = if (lang == AppLanguage.EN) "Please select at least one list" else "請至少選擇一個清單"
-    fun createListFirstPrompt(lang: AppLanguage) = if (lang == AppLanguage.EN) "Please create at least one list before adding items" else "請先建立至少一個清單，才能新增物品項目"
+    fun createListFirstPrompt(lang: AppLanguage) = if (lang == AppLanguage.EN) "Please create at least one list before adding items" else "請先建立至少一個清單，才能新增商品項目"
     fun selectAllLists(lang: AppLanguage) = if (lang == AppLanguage.EN) "Select All" else "全選"
 
     // Storage Inventory
-    fun storageInventoryTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Item Storage" else "物品存放數量"
-    fun addStorageItemBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add Item" else "新增物品"
-    fun addStorageDialogTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add Stored Item" else "新增存放物品"
-    fun editStorageDialogTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Edit Stored Item" else "編輯存放物品"
-    fun storageItemNameLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Item Name *" else "物品名稱 *"
+    fun storageInventoryTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Item Storage" else "商品存放數量"
+    fun addStorageItemBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add Item" else "新增商品"
+    fun addStorageDialogTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add Stored Item" else "新增存放商品"
+    fun editStorageDialogTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Edit Stored Item" else "編輯存放商品"
+    fun storageItemNameLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Item Name *" else "商品名稱 *"
     fun storageItemNamePlaceholder(lang: AppLanguage) = if (lang == AppLanguage.EN) "e.g. Milk, Rice, Tissue..." else "例如：鮮奶、白米、衛生紙"
     fun storageCategoryLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Category" else "所屬種類"
     fun storageQuantityLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Quantity" else "存放數量"
     fun storageNotesPlaceholder(lang: AppLanguage) = if (lang == AppLanguage.EN) "e.g. Fridge top shelf, Pantry..." else "例如：雪櫃上格、儲物櫃"
-    fun storageEmptyTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "No stored items yet" else "尚未記錄任何存放物品"
-    fun storageEmptyHint(lang: AppLanguage) = if (lang == AppLanguage.EN) "Tap '+' below to record home stock quantities!" else "點擊右下角「新增物品」開始記錄家中存貨數量！"
+    fun storageEmptyTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "No stored items yet" else "尚未記錄任何存放商品"
+    fun storageEmptyHint(lang: AppLanguage) = if (lang == AppLanguage.EN) "Tap '+' below to record home stock quantities!" else "點擊右下角「新增商品」開始記錄家中存貨數量！"
     fun storageOutOfStock(lang: AppLanguage) = if (lang == AppLanguage.EN) "Out of stock" else "已用完"
     fun storageAddToCart(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add to Remember To Buy" else "加入記住買"
     fun storageAddedToCartToast(name: String, lang: AppLanguage) = if (lang == AppLanguage.EN) "Added \"$name\" to Remember To Buy" else "已將「$name」加入記住買"
@@ -531,6 +530,15 @@ object Strings {
     fun todaySpecialsSourceNote(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Source: Consumer Council OPW, updated daily"
         else "資料：消委會 OPW，每日更新"
+    // v54.24 關注貨品有特價即通知
+    fun watchSpecialsBanner(count: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "🔔 $count watched item(s) on special today, pinned to top"
+        else "🔔 你關注嘅 $count 件今日有特價，已置頂"
+    fun watchSpecialsBadge(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "🔔 Watching" else "🔔 關注中"
+    fun watchSpecialsNotifyTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Your watched items are on special today!"
+        else "你關注嘅貨品今日有特價！"
     fun lowStockTitle(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Low Stock Reminder" else "存貨低水位提醒"
     fun lowStockBannerHeadline(count: Int, lang: AppLanguage) =
@@ -553,7 +561,7 @@ object Strings {
         if (lang == AppLanguage.EN) "Added to list: $name" else "已加入清單：$name"
     fun lowStockEmpty(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "No storage items yet. Add some in Storage first."
-        else "暫時冇存貨物品，先去「存貨」加啲啦。"
+        else "暫時冇存貨商品，先去「存貨」加啲啦。"
     fun expiryListTitle(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Expiry List" else "到期清單"
     fun expiryExpiredSection(lang: AppLanguage) =

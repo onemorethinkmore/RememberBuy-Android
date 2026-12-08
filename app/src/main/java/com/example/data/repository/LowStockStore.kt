@@ -12,7 +12,7 @@ import java.io.File
  *
  * 同存貨到期日一樣唔寫 Firestore（storageItems rules 係嚴格 allowlist，
  * 唔接受新欄位），所以提醒水平、自動加入開關同「今次低水位已自動
- * 加入」記錄都只存本地，唔會同步去其他裝置。存放物品本身（名、
+ * 加入」記錄都只存本地，唔會同步去其他裝置。存放商品本身（名、
  * 數量等）仍然照舊經 Firestore 同步。
  */
 data class LowStockSettings(
@@ -20,7 +20,7 @@ data class LowStockSettings(
     val thresholds: Map<String, Int> = emptyMap(),
     /** 開咗之後，存貨跌到低水位會自動加入購物清單，唔使撳。 */
     val autoAddEnabled: Boolean = false,
-    /** 今次低水位已經自動加入咗清單嘅物品 id，避免重複加入；數量升返過水平會清除。 */
+    /** 今次低水位已經自動加入咗清單嘅商品 id，避免重複加入；數量升返過水平會清除。 */
     val autoAddedItemIds: Set<String> = emptySet()
 ) {
     fun thresholdFor(itemId: String): Int = thresholds[itemId] ?: DEFAULT_THRESHOLD

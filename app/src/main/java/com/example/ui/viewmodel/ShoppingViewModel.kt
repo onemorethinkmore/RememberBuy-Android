@@ -263,7 +263,7 @@ class ShoppingViewModel(
                 _imageScanState.value = ImageScanUiState.Success(recognized)
             }.onFailure { err ->
                 _imageScanState.value = ImageScanUiState.Error(
-                    err.localizedMessage ?: "無法辨識上載的物品圖片，請再試一次。"
+                    err.localizedMessage ?: "無法辨識上載的商品圖片，請再試一次。"
                 )
             }
         } catch (e: CancellationException) {
@@ -364,7 +364,7 @@ class ShoppingViewModel(
     ) {
         val listId = _selectedListId.value
         if (listId == null) {
-            _errorMessage.value = "請先建立至少一個清單，才能新增物品項目"
+            _errorMessage.value = "請先建立至少一個清單，才能新增商品項目"
             onFinished(0, 0)
             return
         }
@@ -677,7 +677,7 @@ class ShoppingViewModel(
     val storeTags = _storeTags.asStateFlow()
 
     fun storeColorHex(name: String): String =
-        _storeTags.value.firstOrNull { it.name == name }?.colorHex ?: "#868E96"
+        _storeTags.value.firstOrNull { it.name == name }?.displayColorHex() ?: "#868E96"
 
     fun addStoreTag(name: String, colorHex: String) {
         val trimmed = name.trim()
@@ -1444,7 +1444,7 @@ class ShoppingViewModel(
             .map<List<StorageItem>, UiState<List<StorageItem>>> { UiState.Success(it) }
             .catch { error ->
                 Log.w("ShoppingVM", "Error observing storage items", error)
-                emit(UiState.Error(error.localizedMessage ?: "載入存放物品失敗"))
+                emit(UiState.Error(error.localizedMessage ?: "載入存放商品失敗"))
             }
             .stateIn(
                 scope = viewModelScope,
@@ -1727,7 +1727,7 @@ class ShoppingViewModel(
                     _selectedListId.value = newListId
                     val msg = when {
                         !dissolve -> "已將「${list.name}」複製為您的單人操作清單，協作清單保持不變！"
-                        isOwner -> "已將「${list.name}」改為單人操作清單，所有物品已完整保留！"
+                        isOwner -> "已將「${list.name}」改為單人操作清單，所有商品已完整保留！"
                         else -> "已將「${list.name}」轉存為您的單人操作清單並退出協作！"
                     }
                     onFinished(true, msg)
@@ -1857,7 +1857,7 @@ class ShoppingViewModel(
     ) {
         val listId = _selectedListId.value
         if (listId == null) {
-            _errorMessage.value = "請先建立至少一個清單，才能新增物品項目"
+            _errorMessage.value = "請先建立至少一個清單，才能新增商品項目"
             return
         }
         addItemToLists(
@@ -1894,7 +1894,7 @@ class ShoppingViewModel(
             (listsState.value as? UiState.Success)?.data.orEmpty()
         }
         if (availableLists.isEmpty()) {
-            _errorMessage.value = "請先建立至少一個清單，才能新增物品項目"
+            _errorMessage.value = "請先建立至少一個清單，才能新增商品項目"
             return
         }
         val listMap = availableLists.associateBy { it.id }
@@ -1953,7 +1953,7 @@ class ShoppingViewModel(
                     repository.createItem(currentUserId, item)
                 }
                 result.onFailure { e ->
-                    failedMessage = "新增物品失敗: ${e.localizedMessage}"
+                    failedMessage = "新增商品失敗: ${e.localizedMessage}"
                 }
             }
             if (failedMessage != null) {
@@ -2121,12 +2121,12 @@ class ShoppingViewModel(
         quantity: Int,
         unit: String,
         notes: String,
-        // v54.20：存放物品到期日（本地 only，唔經 Firestore；context 用嚟存本地 JSON）
+        // v54.20：存放商品到期日（本地 only，唔經 Firestore；context 用嚟存本地 JSON）
         expiryDateMillis: Long? = null,
         context: Context? = null
     ) {
         val now = Timestamp.now()
-        val cleanName = name.trim().ifBlank { "未命名物品" }.take(100)
+        val cleanName = name.trim().ifBlank { "未命名商品" }.take(100)
         val item = StorageItem(
             id = if (isGuestMode) "local_storage_${System.currentTimeMillis()}_${(100..999).random()}" else "",
             userId = currentUserId,
@@ -2154,13 +2154,13 @@ class ShoppingViewModel(
                 }
             }
             result.onFailure { e ->
-                _errorMessage.value = "新增存放物品失敗: ${e.localizedMessage}"
+                _errorMessage.value = "新增存放商品失敗: ${e.localizedMessage}"
             }
         }
     }
 
     fun updateStorageItem(item: StorageItem) {
-        val cleanName = item.name.trim().ifBlank { "未命名物品" }.take(100)
+        val cleanName = item.name.trim().ifBlank { "未命名商品" }.take(100)
         val updated = item.copy(
             name = cleanName,
             category = CategoryCatalog.sanitizeCategory(item.category),
@@ -2177,7 +2177,7 @@ class ShoppingViewModel(
         viewModelScope.launch {
             val result = repository.updateStorageItem(currentUserId, updated)
             result.onFailure { e ->
-                _errorMessage.value = "更新存放物品失敗: ${e.localizedMessage}"
+                _errorMessage.value = "更新存放商品失敗: ${e.localizedMessage}"
             }
         }
     }
@@ -2190,7 +2190,7 @@ class ShoppingViewModel(
     }
 
     fun deleteStorageItem(itemId: String, context: Context? = null) {
-        // v54.20：刪除存放物品時，一併清走佢嘅本地到期日
+        // v54.20：刪除存放商品時，一併清走佢嘅本地到期日
         if (context != null) {
             saveStorageExpiry(context, itemId, null)
         }
@@ -2202,7 +2202,7 @@ class ShoppingViewModel(
         viewModelScope.launch {
             val result = repository.deleteStorageItem(currentUserId, itemId)
             result.onFailure { e ->
-                _errorMessage.value = "刪除存放物品失敗: ${e.localizedMessage}"
+                _errorMessage.value = "刪除存放商品失敗: ${e.localizedMessage}"
             }
         }
     }
@@ -2275,15 +2275,15 @@ class ShoppingViewModel(
 
     private fun formatRestoreSuccessMessage(prefix: String, summary: RestoreSummary): String {
         return if (summary.listCount == 0 && summary.itemCount == 0 && summary.storageCount > 0) {
-            "$prefix！已回復 ${summary.storageCount} 個居家存放物品"
+            "$prefix！已回復 ${summary.storageCount} 個居家存放商品"
         } else {
-            "$prefix！已回復 ${summary.listCount} 個清單 / ${summary.itemCount} 個物品"
+            "$prefix！已回復 ${summary.listCount} 個清單 / ${summary.itemCount} 個商品"
         }
     }
 
     private suspend fun restoreAllData(payload: ShoppingBackupPayload): Result<RestoreSummary> {
         if (payload.lists.isEmpty() && payload.items.isEmpty() && payload.storageItems.isEmpty()) {
-            return Result.failure(IllegalArgumentException("此備份檔內容為空（0 個清單 / 0 個物品）"))
+            return Result.failure(IllegalArgumentException("此備份檔內容為空（0 個清單 / 0 個商品）"))
         }
         return if (isGuestMode) {
             val restoredLists = payload.lists.map { it.toShoppingList() }
@@ -2390,7 +2390,7 @@ class ShoppingViewModel(
                 prefs.recordLocalBackupSuccess(payload.totalLists, payload.totalItems)
                 _lastLocalBackupInfo.value = prefs.getLastLocalBackupInfo()
 
-                onFinished(true, "本機一鍵備份成功！已在手機儲存 ${payload.totalLists} 個清單 / ${payload.totalItems} 個物品")
+                onFinished(true, "本機一鍵備份成功！已在手機儲存 ${payload.totalLists} 個清單 / ${payload.totalItems} 個商品")
             } catch (e: Exception) {
                 Log.e("ShoppingVM", "Local backup failed", e)
                 onFinished(false, "本機備份失敗: ${e.localizedMessage}")
@@ -2468,7 +2468,7 @@ class ShoppingViewModel(
                 prefs.recordLocalBackupSuccess(payload.totalLists, payload.totalItems)
                 _lastLocalBackupInfo.value = prefs.getLastLocalBackupInfo()
 
-                onFinished(true, "已成功將備份儲存至手機檔案！（${payload.totalLists} 個清單 / ${payload.totalItems} 個物品）")
+                onFinished(true, "已成功將備份儲存至手機檔案！（${payload.totalLists} 個清單 / ${payload.totalItems} 個商品）")
             } catch (e: Exception) {
                 Log.e("ShoppingVM", "Export to URI failed", e)
                 onFinished(false, "匯出失敗: ${e.localizedMessage}")
@@ -2572,7 +2572,7 @@ class ShoppingViewModel(
                     val prefs = BackupPreferences(context)
                     prefs.recordBackupSuccess(payload.totalLists, payload.totalItems, "手動備份成功")
                     _lastBackupInfo.value = prefs.getLastBackupInfo()
-                    onFinished(true, "備份成功！已備份 ${payload.totalLists} 個清單 / ${payload.totalItems} 個物品至 Google Drive")
+                    onFinished(true, "備份成功！已備份 ${payload.totalLists} 個清單 / ${payload.totalItems} 個商品至 Google Drive")
                 } else {
                     val err = result.exceptionOrNull()?.message ?: "上傳失敗"
                     BackupPreferences(context).recordBackupFailure(err)
@@ -2744,7 +2744,7 @@ class ShoppingViewModel(
         }
     }
 
-    /** 儲存／清除一件存放物品嘅到期日（本地 only）。 */
+    /** 儲存／清除一件存放商品嘅到期日（本地 only）。 */
     fun saveStorageExpiry(context: Context, itemId: String, expiryDateMillis: Long?) {
         if (itemId.isBlank()) return
         _storageExpiries.value = if (expiryDateMillis == null) {

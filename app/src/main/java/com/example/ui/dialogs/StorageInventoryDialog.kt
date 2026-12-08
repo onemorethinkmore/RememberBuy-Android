@@ -95,7 +95,7 @@ import com.example.util.Strings
 @Composable
 fun StorageInventoryDialog(
     viewModel: ShoppingViewModel,
-    // v54.20：由到期清單撳入時，直接開返嗰件存放物品嘅編輯框
+    // v54.20：由到期清單撳入時，直接開返嗰件存放商品嘅編輯框
     initialEditingItemId: String? = null,
     onDismiss: () -> Unit
 ) {
@@ -109,7 +109,7 @@ fun StorageInventoryDialog(
     val customCategories by viewModel.customCategories.collectAsState()
     val customCategoryIcons by viewModel.customCategoryIcons.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
-    // v54.20：存放物品到期日（本地 only）
+    // v54.20：存放商品到期日（本地 only）
     val storageExpiries by viewModel.storageExpiries.collectAsState()
 
     var showAddDialog by remember { mutableStateOf(false) }
@@ -117,7 +117,7 @@ fun StorageInventoryDialog(
     var showSearchDialog by remember { mutableStateOf(false) }
     var showCustomCategoryDialog by remember { mutableStateOf(false) }
 
-    // v54.20：由到期清單指定要編輯嘅存放物品時，資料一到就自動開編輯框
+    // v54.20：由到期清單指定要編輯嘅存放商品時，資料一到就自動開編輯框
     LaunchedEffect(initialEditingItemId, storageUiState) {
         if (initialEditingItemId != null) {
             val items = (storageUiState as? UiState.Success)?.data.orEmpty()
@@ -194,7 +194,7 @@ fun StorageInventoryDialog(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (currentLanguage == AppLanguage.EN) "Home stock & pantry quantities" else "記錄家中物品種類與即時存放數量",
+                                text = if (currentLanguage == AppLanguage.EN) "Home stock & pantry quantities" else "記錄家中商品種類與即時存放數量",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = WarmSandSubtext,
                                 maxLines = 1,
@@ -220,7 +220,7 @@ fun StorageInventoryDialog(
                             ) {
                                 Icon(
                                     imageVector = LucideIcons.Search,
-                                    contentDescription = if (currentLanguage == AppLanguage.EN) "Search stored items" else "搜尋存放物品",
+                                    contentDescription = if (currentLanguage == AppLanguage.EN) "Search stored items" else "搜尋存放商品",
                                     tint = Color.White,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -440,7 +440,7 @@ fun StorageInventoryDialog(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = if (currentLanguage == AppLanguage.EN) "Tap 'Add Item' below to record home stock!" else "點擊下方「新增物品」開始記錄家中存貨數量！",
+                                    text = if (currentLanguage == AppLanguage.EN) "Tap 'Add Item' below to record home stock!" else "點擊下方「新增商品」開始記錄家中存貨數量！",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = WarmSandSubtext
                                 )
@@ -484,7 +484,7 @@ fun StorageInventoryDialog(
 
                 HorizontalDivider(color = DarkWarmBorder)
 
-                // Footer Actions（新增物品 + 關閉）
+                // Footer Actions（新增商品 + 關閉）
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -612,7 +612,7 @@ fun StorageInventoryDialog(
                         )
                     }
                     Text(
-                        text = if (currentLanguage == AppLanguage.EN) "Search Stored Items" else "搜尋存放物品",
+                        text = if (currentLanguage == AppLanguage.EN) "Search Stored Items" else "搜尋存放商品",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = WarmIvoryText
                     )
@@ -654,17 +654,20 @@ fun StorageInventoryDialog(
                         .testTag("storage_search_input")
                 )
             },
+            // v54.24：關閉放最右（AlertDialog 右邊係 confirmButton slot）
             confirmButton = {
                 Button(
-                    onClick = {
-                        viewModel.setStorageSearchQuery(draftQuery.trim())
-                        showSearchDialog = false
-                    },
+                    onClick = { showSearchDialog = false },
                     shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = CoralCTA, contentColor = OnCoralCTA),
-                    modifier = Modifier.testTag("storage_search_confirm_btn")
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CloseCancelButtonBg,
+                        contentColor = OnCloseCancelButton
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("storage_search_cancel_btn")
                 ) {
-                    Text(if (currentLanguage == AppLanguage.EN) "Search" else "搜尋", fontWeight = FontWeight.Bold)
+                    Text(Strings.close(currentLanguage), fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -683,17 +686,15 @@ fun StorageInventoryDialog(
                         }
                     }
                     Button(
-                        onClick = { showSearchDialog = false },
+                        onClick = {
+                            viewModel.setStorageSearchQuery(draftQuery.trim())
+                            showSearchDialog = false
+                        },
                         shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = CloseCancelButtonBg,
-                            contentColor = OnCloseCancelButton
-                        ),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("storage_search_cancel_btn")
+                        colors = ButtonDefaults.buttonColors(containerColor = CoralCTA, contentColor = OnCoralCTA),
+                        modifier = Modifier.testTag("storage_search_confirm_btn")
                     ) {
-                        Text(Strings.cancel(currentLanguage), fontWeight = FontWeight.SemiBold)
+                        Text(if (currentLanguage == AppLanguage.EN) "Search" else "搜尋", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -744,7 +745,7 @@ private fun StorageCategoryCard(
     onAddToShoppingList: (StorageItem) -> Unit,
     onDelete: (StorageItem) -> Unit,
     modifier: Modifier = Modifier,
-    // v54.20：存放物品到期日（itemId → 到期日毫秒，本地 only）
+    // v54.20：存放商品到期日（itemId → 到期日毫秒，本地 only）
     expiries: Map<String, Long> = emptyMap()
 ) {
     val catColors = categoryColorScheme(category)
@@ -840,7 +841,7 @@ private fun StorageItemRow(
     onEdit: () -> Unit,
     onAddToShoppingList: () -> Unit,
     onDelete: () -> Unit,
-    // v54.20：呢件存放物品嘅到期日（本地 only，null = 未設定）
+    // v54.20：呢件存放商品嘅到期日（本地 only，null = 未設定）
     expiryMillis: Long? = null
 ) {
     val isOut = item.quantity == 0

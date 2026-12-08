@@ -927,7 +927,21 @@ internal fun WatchTargetListPickerDialog(
                 }
             }
         },
+        // v54.24：關閉放最右（AlertDialog 右邊係 confirmButton slot，故關閉掣放 confirm slot、確認動作放 dismiss slot）
         confirmButton = {
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CloseCancelButtonBg,
+                    contentColor = OnCloseCancelButton
+                ),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(Strings.close(lang), fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
             Button(
                 onClick = { onConfirm(selectedIds.toList()) },
                 enabled = selectedIds.isNotEmpty(),
@@ -948,19 +962,6 @@ internal fun WatchTargetListPickerDialog(
                     text = Strings.addToListFromWatchBtn(lang),
                     fontWeight = FontWeight.Bold
                 )
-            }
-        },
-        dismissButton = {
-            Button(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CloseCancelButtonBg,
-                    contentColor = OnCloseCancelButton
-                ),
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -1463,7 +1464,21 @@ private fun EditPriceWatchDialog(
                 )
             }
         },
+        // v54.24：關閉放最右（AlertDialog 右邊係 confirmButton slot，故關閉掣放 confirm slot、確認動作放 dismiss slot）
         confirmButton = {
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CloseCancelButtonBg,
+                    contentColor = OnCloseCancelButton
+                ),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(Strings.close(lang), fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
             Button(
                 onClick = { submitEdit() },
                 enabled = keywordText.isNotBlank(),
@@ -1481,19 +1496,6 @@ private fun EditPriceWatchDialog(
                 Icon(LucideIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(Strings.saveAndRecheckBtn(lang), fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            Button(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CloseCancelButtonBg,
-                    contentColor = OnCloseCancelButton
-                ),
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
             }
         }
     )

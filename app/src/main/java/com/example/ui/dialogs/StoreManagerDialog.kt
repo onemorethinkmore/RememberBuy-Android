@@ -56,6 +56,7 @@ import com.example.ui.theme.OnCoralCTA
 import com.example.ui.theme.PlumSolid
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
+import com.example.ui.components.StoreTagBadge
 import com.example.util.AppLanguage
 import com.example.util.Strings
 
@@ -240,7 +241,7 @@ fun StoreManagerDialog(
             // 現有店舖
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 storeTags.forEach { tag ->
-                    val color = Color(android.graphics.Color.parseColor(tag.colorHex))
+                    val color = Color(android.graphics.Color.parseColor(tag.displayColorHex()))
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = DarkCardElevated,
@@ -250,24 +251,18 @@ fun StoreManagerDialog(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(color)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
+                            StoreTagBadge(
                                 text = tag.name,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                                color = WarmIvoryText
+                                backgroundColor = color,
+                                fontSize = 13.sp,
+                                height = 30.dp
                             )
                             Spacer(modifier = Modifier.weight(1f))
                             IconButton(
                                 onClick = {
                                     editingOldName = tag.name
                                     nameInput = tag.name
-                                    colorInput = tag.colorHex
+                                    colorInput = tag.displayColorHex()
                                 },
                                 modifier = Modifier.size(34.dp)
                             ) {

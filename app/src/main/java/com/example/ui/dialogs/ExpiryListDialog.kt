@@ -42,7 +42,7 @@ import com.example.util.Strings
 import java.text.SimpleDateFormat
 import java.util.Locale
 
-/** 到期清單來源：購物清單物品／存放物品。 */
+/** 到期清單來源：購物清單商品／存放商品。 */
 enum class ExpirySource { LIST, STORAGE }
 
 /** 到期清單一列：已過期（daysLeft < 0）或即將到期（0..3 日）。 */
@@ -57,7 +57,7 @@ data class ExpiryListEntry(
 
 /**
  * v54.20 到期清單：由主頁「就快到期」橫幅撳入。
- * 分「已過期」同「即將到期」兩組；撳一行會開返嗰件物品嘅編輯對話框。
+ * 分「已過期」同「即將到期」兩組；撳一行會開返嗰件商品嘅編輯對話框。
  */
 @Composable
 fun ExpiryListDialog(
@@ -104,7 +104,7 @@ fun ExpiryListDialog(
             if (entries.isEmpty()) {
                 Text(
                     text = if (lang == AppLanguage.EN) "Nothing expiring soon."
-                    else "暫時冇就快到期嘅物品。",
+                    else "暫時冇就快到期嘅商品。",
                     fontSize = 14.sp,
                     color = WarmSandSubtext
                 )
@@ -222,7 +222,7 @@ private fun ExpirySection(
     }
 }
 
-/** 存放物品行用嘅到期標籤：例如「剩 3 天 (12/25)」／「已過期 (12/20)」。 */
+/** 存放商品行用嘅到期標籤：例如「剩 3 天 (12/25)」／「已過期 (12/20)」。 */
 fun formatStorageExpiryLabel(expiryMillis: Long, lang: AppLanguage): String {
     val days = daysUntilExpiryMillis(expiryMillis)
     val dateFormat = SimpleDateFormat("MM/dd", Locale.getDefault())
@@ -235,7 +235,7 @@ fun formatStorageExpiryLabel(expiryMillis: Long, lang: AppLanguage): String {
     }
 }
 
-/** 存放物品行用嘅到期顏色：過期紅／3 日內橙／其餘灰。 */
+/** 存放商品行用嘅到期顏色：過期紅／3 日內橙／其餘灰。 */
 fun storageExpiryColor(expiryMillis: Long): Color {
     return when (daysUntilExpiryMillis(expiryMillis)) {
         in Int.MIN_VALUE..-1 -> CrimsonSolid

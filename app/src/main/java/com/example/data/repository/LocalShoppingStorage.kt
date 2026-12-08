@@ -349,4 +349,35 @@ class LocalShoppingStorage(private val context: Context) {
         val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
         prefs.edit().putLong("last_price_monitor_check_ms", millis).apply()
     }
+
+    // v54.24：關注貨品特價通知去重（本地 only，唔同步）
+    // 每行 "通知時間毫秒|簽名"；讀寫時清走 14 日前嘅記錄，上限 500 條。
+    fun loadNotifiedWatchSpecialSignatures(): Map<String, Long> {
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        val raw = prefs.getString("watch_special_notified_signatures", "") ?: ""
+        val cutoff = System.currentTimeMillis() - 14L * 24 * 60 * 60 * 1000
+        return raw.lineSequence()
+            .mapNotNull { line ->
+                val sep = line.indexOf('|')
+                if (sep <= 0) null
+                else {
+                    val millis = line.substring(0, sep).toLongOrNull()
+                    val signature = line.substring(sep + 1)
+                    if (millis == null || signature.isBlank() || millis < cutoff) null
+                    else signature to millis
+                }
+            }
+            .toMap()
+    }
+
+    fun saveNotifiedWatchSpecialSignatures(signatures: Map<String, Long>) {
+        val cutoff = System.currentTimeMillis() - 14L * 24 * 60 * 60 * 1000
+        val kept = signatures.entries
+            .filter { it.value >= cutoff }
+            .sortedByDescending { it.value }
+            .take(500)
+        val raw = kept.joinToString("\n") { "${it.value}|${it.key}" }
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        prefs.edit().putString("watch_special_notified_signatures", raw).apply()
+    }
 }

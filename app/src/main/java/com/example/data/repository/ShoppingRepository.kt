@@ -1307,7 +1307,7 @@ class ShoppingRepository(private val db: FirebaseFirestore) {
                     storageRef.document()
                 }
 
-                val safeName = storageItem.name.trim().ifBlank { "未命名物品" }.take(100)
+                val safeName = storageItem.name.trim().ifBlank { "未命名商品" }.take(100)
                 val safeCategory = com.example.util.CategoryCatalog.sanitizeCategory(storageItem.category)
                 val safeQty = storageItem.quantity.coerceIn(0, 99999)
                 val safeUnit = storageItem.unit.trim().take(20)

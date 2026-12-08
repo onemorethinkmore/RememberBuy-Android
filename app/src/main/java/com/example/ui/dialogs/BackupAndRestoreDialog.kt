@@ -275,7 +275,7 @@ fun BackupAndRestoreDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text("資料量：", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${lastLocalBackupInfo.listCount} 個清單 / ${lastLocalBackupInfo.itemCount} 個物品", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                                    Text("${lastLocalBackupInfo.listCount} 個清單 / ${lastLocalBackupInfo.itemCount} 個商品", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
                                 }
                             } else {
                                 Text(
@@ -586,7 +586,7 @@ fun BackupAndRestoreDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text("資料量：", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${lastBackupInfo.listCount} 個清單 / ${lastBackupInfo.itemCount} 個物品", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                                    Text("${lastBackupInfo.listCount} 個清單 / ${lastBackupInfo.itemCount} 個商品", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
                                 }
                             } else {
                                 Text(
@@ -684,7 +684,20 @@ fun BackupAndRestoreDialog(
             shape = RoundedCornerShape(24.dp),
             title = { Text(text = "確認執行本機還原？", fontWeight = FontWeight.Bold) },
             text = { Text("這將會讀取手機本機儲存的備份資料，並將所有清單與購物項目回復至您的帳號中。") },
+            // v54.24：關閉放最右（AlertDialog 右邊係 confirmButton slot，故關閉掣放 confirm slot、確認動作放 dismiss slot）
             confirmButton = {
+                Button(
+                    onClick = { showLocalRestoreConfirm = false },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CloseCancelButtonBg,
+                        contentColor = OnCloseCancelButton
+                    )
+                ) {
+                    Text("關閉", fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
                 Button(
                     onClick = {
                         showLocalRestoreConfirm = false
@@ -698,18 +711,6 @@ fun BackupAndRestoreDialog(
                 ) {
                     Text("確定還原", fontWeight = FontWeight.Bold)
                 }
-            },
-            dismissButton = {
-                Button(
-                    onClick = { showLocalRestoreConfirm = false },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CloseCancelButtonBg,
-                        contentColor = OnCloseCancelButton
-                    )
-                ) {
-                    Text("取消", fontWeight = FontWeight.SemiBold)
-                }
             }
         )
     }
@@ -721,7 +722,20 @@ fun BackupAndRestoreDialog(
             shape = RoundedCornerShape(24.dp),
             title = { Text(text = "確認執行雲端還原？", fontWeight = FontWeight.Bold) },
             text = { Text("這將會從 Google Drive 雲端硬碟下載最新的備份檔案，並回復所有清單與購物項目。") },
+            // v54.24：關閉放最右（AlertDialog 右邊係 confirmButton slot，故關閉掣放 confirm slot、確認動作放 dismiss slot）
             confirmButton = {
+                Button(
+                    onClick = { showDriveRestoreConfirm = false },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CloseCancelButtonBg,
+                        contentColor = OnCloseCancelButton
+                    )
+                ) {
+                    Text("關閉", fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
                 Button(
                     onClick = {
                         showDriveRestoreConfirm = false
@@ -734,18 +748,6 @@ fun BackupAndRestoreDialog(
                     )
                 ) {
                     Text("確定還原", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                Button(
-                    onClick = { showDriveRestoreConfirm = false },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CloseCancelButtonBg,
-                        contentColor = OnCloseCancelButton
-                    )
-                ) {
-                    Text("取消", fontWeight = FontWeight.SemiBold)
                 }
             }
         )

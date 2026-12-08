@@ -826,7 +826,7 @@ fun CollaborationDialog(
                         }
                     } else {
                         if (isOwner) {
-                            "確定要將「${currentList.name}」改為單人操作清單嗎？清單內所有物品會完整保留在您的個人清單中，並停止多人即時協作及使邀請碼失效。" +
+                            "確定要將「${currentList.name}」改為單人操作清單嗎？清單內所有商品會完整保留在您的個人清單中，並停止多人即時協作及使邀請碼失效。" +
                                 (if (members.any { it.uid != currentUserId }) "\n\n受影響成員：" + members.filter { it.uid != currentUserId }.joinToString("、") { it.displayName.ifBlank { "協作者" } } + "。在線成員會收到「協力清單已解除」通知，可選擇儲存副本；若想保留協作，請用「只複製為單人清單（保留協作）」。" else "")
                         } else {
                             "確定要將「${currentList.name}」轉存為您的單人操作清單並退出協作嗎？原本的多人協作清單與其他成員不會受影響。"
@@ -835,7 +835,21 @@ fun CollaborationDialog(
                     color = WarmSandSubtext
                 )
             },
+            // v54.24：關閉放最右（AlertDialog 右邊係 confirmButton slot，故關閉掣放 confirm slot、確認動作放 dismiss slot）
             confirmButton = {
+                Button(
+                    onClick = { showConvertToPrivateConfirm = false },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CloseCancelButtonBg,
+                        contentColor = OnCloseCancelButton
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(Strings.close(lang), fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
                 Button(
                     onClick = {
                         showConvertToPrivateConfirm = false
@@ -849,19 +863,6 @@ fun CollaborationDialog(
                     modifier = Modifier.testTag("collab_confirm_convert_private_btn")
                 ) {
                     Text(Strings.confirm(lang), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                Button(
-                    onClick = { showConvertToPrivateConfirm = false },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CloseCancelButtonBg,
-                        contentColor = OnCloseCancelButton
-                    ),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
                 }
             }
         )

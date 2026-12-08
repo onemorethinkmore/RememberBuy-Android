@@ -96,7 +96,7 @@ fun AddEditStorageItemDialog(
     customCategoryIcons: Map<String, String> = CategoryCatalog.customIconRegistry,
     onAddCustomCategory: ((String, String) -> Result<String>)? = null,
     lang: AppLanguage = AppLanguage.ZH,
-    // v54.20：存放物品到期日（本地 only）；編輯時帶入現有到期日
+    // v54.20：存放商品到期日（本地 only）；編輯時帶入現有到期日
     initialExpiryDateMillis: Long? = null,
     onDismiss: () -> Unit,
     onConfirm: (
@@ -200,7 +200,7 @@ fun AddEditStorageItemDialog(
                     placeholder = { Text(Strings.storageItemNamePlaceholder(lang)) },
                     isError = nameError,
                     supportingText = if (nameError) {
-                        { Text(if (lang == AppLanguage.EN) "Please enter item name" else "請輸入物品名稱") }
+                        { Text(if (lang == AppLanguage.EN) "Please enter item name" else "請輸入商品名稱") }
                     } else if (voiceController.isListening) {
                         {
                             Text(
@@ -428,7 +428,21 @@ fun AddEditStorageItemDialog(
                                     }
                                 }
                             },
+                            // v54.24：關閉放最右（AlertDialog 右邊係 confirmButton slot，故關閉掣放 confirm slot、確認動作放 dismiss slot）
                             confirmButton = {
+                                Button(
+                                    onClick = { showInlineCustomCatDialog = false },
+                                    shape = RoundedCornerShape(50),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = CloseCancelButtonBg,
+                                        contentColor = OnCloseCancelButton
+                                    ),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text(Strings.close(lang), fontWeight = FontWeight.SemiBold)
+                                }
+                            },
+                            dismissButton = {
                                 Button(
                                     onClick = {
                                         onAddCustomCategory(newCatDraft, newCatIconKey).onSuccess { created ->
@@ -443,19 +457,6 @@ fun AddEditStorageItemDialog(
                                     colors = ButtonDefaults.buttonColors(containerColor = CoralCTA, contentColor = OnCoralCTA)
                                 ) {
                                     Text(Strings.addCategoryBtn(lang), fontWeight = FontWeight.Bold)
-                                }
-                            },
-                            dismissButton = {
-                                Button(
-                                    onClick = { showInlineCustomCatDialog = false },
-                                    shape = RoundedCornerShape(50),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = CloseCancelButtonBg,
-                                        contentColor = OnCloseCancelButton
-                                    ),
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
-                                    Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         )
@@ -750,7 +751,23 @@ fun AddEditStorageItemDialog(
                 }
             }
         },
+        // v54.24：關閉放最右（AlertDialog 右邊係 confirmButton slot，故關閉掣放 confirm slot、確認動作放 dismiss slot）
         confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CloseCancelButtonBg,
+                    contentColor = OnCloseCancelButton
+                ),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("storage_dialog_cancel_btn")
+            ) {
+                Text(Strings.close(lang), fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
             Button(
                 onClick = {
                     if (name.isBlank()) {
@@ -775,24 +792,9 @@ fun AddEditStorageItemDialog(
             ) {
                 Text(
                     text = if (isEditing) (if (lang == AppLanguage.EN) "Save" else "儲存變更")
-                    else (if (lang == AppLanguage.EN) "Add" else "新增物品"),
+                    else (if (lang == AppLanguage.EN) "Add" else "新增商品"),
                     fontWeight = FontWeight.Bold
                 )
-            }
-        },
-        dismissButton = {
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CloseCancelButtonBg,
-                    contentColor = OnCloseCancelButton
-                ),
-                shape = RoundedCornerShape(50),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("storage_dialog_cancel_btn")
-            ) {
-                Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
             }
         }
     )

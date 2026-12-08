@@ -248,7 +248,13 @@ fun ReceiptHistoryDialog(
                     color = WarmSandSubtext
                 )
             },
+            // v54.24：關閉放最右（AlertDialog 右邊係 confirmButton slot，故關閉掣放 confirm slot、確認動作放 dismiss slot）
             confirmButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text(Strings.close(lang), color = WarmIvoryText)
+                }
+            },
+            dismissButton = {
                 TextButton(
                     onClick = {
                         onDeleteReceipt(receipt)
@@ -256,11 +262,6 @@ fun ReceiptHistoryDialog(
                     }
                 ) {
                     Text(Strings.delete(lang), color = CoralCTA, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text(Strings.cancel(lang), color = WarmIvoryText)
                 }
             }
         )
