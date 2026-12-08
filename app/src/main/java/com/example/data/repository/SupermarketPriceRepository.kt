@@ -10,6 +10,7 @@ import com.example.data.model.PriceWatchRawItem
 import com.example.data.model.ProductImageInfo
 import com.example.data.model.ProductPriceResult
 import com.example.data.model.SupermarketComparison
+import com.example.data.model.TodaySpecial
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -213,6 +214,43 @@ class SupermarketPriceRepository(private val context: Context) {
             opwJob.await()
             wellcomeJob.await()
         }
+    }
+
+    /**
+     * v54.21 今日特價：由已下載嘅消委會 OPW 數據（6 小時快取，同查價共用）抽出
+     * 百佳／惠康當日所有做緊優惠嘅貨，唔使額外網絡請求。
+     * 按大分類 → 貨名 → 超市排序，同一件貨兩間嘅優惠會排埋一齊方便比較。
+     */
+    suspend fun loadTodaySpecials(): List<TodaySpecial> = withContext(Dispatchers.IO) {
+        val items = getOrFetchPriceData()
+        val result = mutableListOf<TodaySpecial>()
+        for (item in items) {
+            for (offer in item.raw.offers) {
+                val chain = offer.supermarketCode.uppercase()
+                if (chain != "WELLCOME" && chain != "PARKNSHOP") continue
+                val offerText = offer.getOfferText().trim()
+                if (offerText.isBlank()) continue
+                val price = item.raw.prices
+                    .firstOrNull { it.supermarketCode.equals(chain, ignoreCase = true) }
+                    ?.price?.toDoubleOrNull()
+                val categoryTop = item.raw.cat1Name?.getBestText()
+                    ?.substringBefore(" / ")?.trim().orEmpty()
+                result.add(
+                    TodaySpecial(
+                        itemCode = item.raw.code.orEmpty(),
+                        productName = item.productName,
+                        brandName = item.brandName,
+                        categoryTop = categoryTop,
+                        categoryName = item.categoryName,
+                        chainCode = chain,
+                        price = price,
+                        offerText = offerText,
+                        searchText = item.fullText
+                    )
+                )
+            }
+        }
+        result.sortedWith(compareBy({ it.categoryTop }, { it.productName }, { it.chainCode }))
     }
 
     /**

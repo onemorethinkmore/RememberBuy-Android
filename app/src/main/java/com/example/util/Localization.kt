@@ -512,6 +512,24 @@ object Strings {
         if (lang == AppLanguage.EN) "View details" else "查看詳情"
 
     // Expiry list (v54.20) — 到期清單
+    fun todaySpecialsTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Today's Specials" else "今日特價"
+    fun todaySpecialsSearchHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Search specials…" else "搜尋特價品…（例如：牛奶）"
+    fun todaySpecialsAll(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "All" else "全部"
+    fun todaySpecialsLoading(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Loading today's specials…" else "載入緊今日特價…"
+    fun todaySpecialsEmpty(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No matching specials" else "搵唔到符合嘅特價品"
+    fun todaySpecialsLoadFailed(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Couldn't load specials. Check your connection and try again."
+        else "載入唔到特價資料，請檢查網絡再試"
+    fun todaySpecialsAdded(lang: AppLanguage, name: String) =
+        if (lang == AppLanguage.EN) "Added to list: $name" else "已加入清單：$name"
+    fun todaySpecialsSourceNote(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Source: Consumer Council OPW, updated daily"
+        else "資料：消委會 OPW，每日更新"
     fun expiryListTitle(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Expiry List" else "到期清單"
     fun expiryExpiredSection(lang: AppLanguage) =

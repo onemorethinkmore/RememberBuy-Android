@@ -126,6 +126,8 @@ import com.example.ui.dialogs.CollaborationDialog
 import com.example.ui.dialogs.CustomCategoryDialog
 import com.example.ui.dialogs.DeleteListsDialog
 import com.example.ui.dialogs.ExpiryListDialog
+import com.example.ui.dialogs.TodaySpecialsDialog
+import com.example.ui.dialogs.TodaySpecialsEntryButton
 import com.example.ui.dialogs.ExpiryListEntry
 import com.example.ui.dialogs.ExpirySource
 import com.example.ui.dialogs.ManagePresetsDialog
@@ -270,6 +272,8 @@ fun ShoppingHomeScreen(
     // v54.20：價錢走勢對話框／到期清單對話框／由到期清單指定要編輯嘅存放物品
     var selectedWatchForTrend by remember { mutableStateOf<PriceWatchItem?>(null) }
     var showExpiryListDialog by remember { mutableStateOf(false) }
+    // v54.21：今日特價對話框（語音新增 bar 旁邊個掣開）
+    var showTodaySpecialsDialog by remember { mutableStateOf(false) }
     var pendingStorageEditItemId by remember { mutableStateOf<String?>(null) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showSearchDialog by remember { mutableStateOf(false) }
@@ -2047,6 +2051,11 @@ fun ShoppingHomeScreen(
 
                                 // （採購進度卡已移除）
 
+                                // v54.21：語音新增 bar 縮短，旁邊加「今日特價」掣；其他 layout 不變
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                 InlineQuickAddBar(
                                     lang = currentLanguage,
                                     isVoiceListening = voiceController.isListening,
@@ -2072,8 +2081,11 @@ fun ShoppingHomeScreen(
                                                 notes = ""
                                             )
                                         }
-                                    }
+                                    },
+                                    modifier = Modifier.weight(1f)
                                 )
+                                TodaySpecialsEntryButton(lang = currentLanguage) { showTodaySpecialsDialog = true }
+                                }
 
                                 if (allItemsForList.any { it.isPurchased }) {
                                     Button(
@@ -2397,6 +2409,12 @@ fun ShoppingHomeScreen(
 
                     // 1. Inline Voice & Quick-Add Bar (moved above price banner)
                     item(key = "quick_add_bar") {
+                        // v54.21：語音新增 bar 縮短，旁邊加「今日特價」掣；其他 layout 不變
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                         InlineQuickAddBar(
                             lang = currentLanguage,
                             isVoiceListening = voiceController.isListening,
@@ -2423,8 +2441,10 @@ fun ShoppingHomeScreen(
                                     )
                                 }
                             },
-                            modifier = Modifier.padding(horizontal = 16.dp)
+                            modifier = Modifier.weight(1f)
                         )
+                        TodaySpecialsEntryButton(lang = currentLanguage) { showTodaySpecialsDialog = true }
+                        }
                     }
 
                     // 2. Supermarket Price Monitor Deal Banner
@@ -3651,6 +3671,48 @@ fun ShoppingHomeScreen(
                 showStorageInventoryDialog = true
             },
             onDismiss = { showExpiryListDialog = false }
+        )
+    }
+
+    // v54.21 Dialog: 今日特價（百佳／惠康當日所有優惠品，撳 + 加入清單）
+    if (showTodaySpecialsDialog) {
+        TodaySpecialsDialog(
+            lang = currentLanguage,
+            onAddToList = { special ->
+                if (allLists.isEmpty()) {
+                    Toast.makeText(context, Strings.createListFirstPrompt(currentLanguage), Toast.LENGTH_LONG).show()
+                    showTodaySpecialsDialog = false
+                    showAddListDialog = true
+                    false
+                } else {
+                    val appCategory = when {
+                        special.categoryTop.contains("飲品") || special.categoryTop.contains("酒類") ->
+                            CategoryCatalog.CATEGORY_DRINKS
+                        special.categoryTop.contains("糖果") -> CategoryCatalog.CATEGORY_SNACKS
+                        special.categoryTop.contains("家居") || special.categoryTop.contains("個人護理") ||
+                            special.categoryTop.contains("奶粉") -> CategoryCatalog.CATEGORY_HOUSEHOLD
+                        special.categoryTop.contains("米") || special.categoryTop.contains("粉麵") ->
+                            CategoryCatalog.CATEGORY_PANTRY
+                        else -> CategoryCatalog.CATEGORY_OTHER
+                    }
+                    viewModel.addItem(
+                        name = special.displayName,
+                        category = appCategory,
+                        quantity = 1,
+                        unit = "件",
+                        price = special.price,
+                        notes = "${special.chainNameZh}特價：${special.offerText}",
+                        storeName = special.chainNameZh
+                    )
+                    Toast.makeText(
+                        context,
+                        Strings.todaySpecialsAdded(currentLanguage, special.displayName),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    true
+                }
+            },
+            onDismiss = { showTodaySpecialsDialog = false }
         )
     }
 

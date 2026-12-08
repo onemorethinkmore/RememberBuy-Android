@@ -66,6 +66,27 @@ data class SupermarketComparison(
     val officialWebUrl: String // 惠康/百佳官網直接商品/搜尋頁網址
 )
 
+/**
+ * v54.21 今日特價一列：消委會 OPW 數據入面，百佳／惠康當日做緊優惠嘅一件貨。
+ * 同一件貨兩間超市都做優惠時，會有兩列（chainCode 分別係 PARKNSHOP / WELLCOME）。
+ */
+data class TodaySpecial(
+    val itemCode: String,
+    val productName: String,
+    val brandName: String,
+    val categoryTop: String,   // OPW cat1 第一段，例如「飲品」
+    val categoryName: String,  // OPW cat3 細分類
+    val chainCode: String,     // "PARKNSHOP" or "WELLCOME"
+    val price: Double?,
+    val offerText: String,     // 例如「買2件$14.00」
+    val searchText: String     // 品牌＋貨名＋分類（搜尋用）
+) {
+    val chainNameZh: String get() = if (chainCode == "PARKNSHOP") "百佳" else "惠康"
+    val displayName: String
+        get() = if (brandName.isNotBlank() && !productName.contains(brandName, ignoreCase = true))
+            "$brandName $productName" else productName
+}
+
 data class ProductImageInfo(
     val imageUrl: String,
     val sourceName: String, // "惠康" or "百佳"
