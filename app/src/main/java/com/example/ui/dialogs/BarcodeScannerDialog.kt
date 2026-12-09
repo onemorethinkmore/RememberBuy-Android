@@ -169,6 +169,8 @@ fun BarcodeScannerDialog(
     onCompareSupermarket: ((RecognizedProductResult, String) -> Unit)? = null,
     onTrackDeal: ((keyword: String, targetPrice: Double?) -> Unit)? = null,
     onSwitchToPhotoAi: (() -> Unit)? = null,
+    // v54.32 會員卡錢包：原始掃描模式，掃到即回傳（值 + 格式標籤），唔做商品查詢
+    onRawBarcodeScanned: ((value: String, formatLabel: String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -255,6 +257,16 @@ fun BarcodeScannerDialog(
     }
 
     fun triggerBarcodeLookup(rawCode: String, formatLabel: String) {
+        // v54.32 原始模式（會員卡）：唔 normalize、唔查商品，掃到乜就回傳乜
+        if (onRawBarcodeScanned != null) {
+            val raw = rawCode.trim()
+            if (raw.isBlank()) return
+            scanLock.set(true)
+            isTorchOn = false
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            onRawBarcodeScanned(raw, formatLabel)
+            return
+        }
         val cleaned = BarcodeProductLookupRepository.normalizeBarcode(rawCode)
         if (cleaned.isBlank()) return
         scanLock.set(true)

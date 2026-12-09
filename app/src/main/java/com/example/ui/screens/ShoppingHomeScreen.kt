@@ -134,6 +134,8 @@ import com.example.ui.dialogs.AppearanceDialog
 import com.example.data.repository.LocalShoppingStorage
 import com.example.ui.dialogs.KeywordSubscriptionsDialog
 import com.example.ui.dialogs.KeywordSubsBlue
+import com.example.ui.dialogs.LoyaltyWalletDialog
+import com.example.ui.dialogs.WalletPurple
 import com.example.ui.dialogs.TodaySpecialsDialog
 import com.example.ui.dialogs.TodaySpecialsEntryButton
 import com.example.ui.dialogs.ExpiryListEntry
@@ -293,6 +295,8 @@ fun ShoppingHomeScreen(
     var showExpenseStats by remember { mutableStateOf(false) }
     // v54.31：關鍵字特價訂閱（入口係現有頂欄 icon 行新增嘅鈴 icon）
     var showKeywordSubsDialog by remember { mutableStateOf(false) }
+    // v54.32：會員卡錢包（入口係現有頂欄 icon 行新增嘅錢包 icon）
+    var showWalletDialog by remember { mutableStateOf(false) }
     var subscribedKeywords by remember {
         mutableStateOf(
             LocalShoppingStorage(context.applicationContext).loadSubscribedKeywords()
@@ -963,6 +967,29 @@ fun ShoppingHomeScreen(
                                 }
                             }
 
+                            // 0d. Loyalty Card Wallet 會員卡錢包 (v54.32，新 icon 加入現有導覽列，訂閱鈴隔籬)
+                            IconButton(
+                                onClick = { showWalletDialog = true },
+                                modifier = Modifier
+                                    .size(width = 25.dp, height = 48.dp)
+                                    .testTag("action_wallet_btn")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(23.dp)
+                                        .clip(CircleShape)
+                                        .background(WalletPurple),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = LucideIcons.Wallet,
+                                        contentDescription = Strings.walletTitle(currentLanguage),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                            }
+
                             // 1. Household Item Storage Inventory (Package)
                             IconButton(
                                 onClick = {
@@ -1511,6 +1538,26 @@ fun ShoppingHomeScreen(
                                             }
                                         },
                                         modifier = Modifier.testTag("menu_keyword_subs")
+                                    )
+                                    // 0e. Loyalty Card Wallet 會員卡錢包 (v54.32，鏡像頂欄新 icon)
+                                    DropdownMenuItem(
+                                        text = { Text(Strings.walletTitle(currentLanguage)) },
+                                        onClick = {
+                                            showMenu = false
+                                            showWalletDialog = true
+                                        },
+                                        leadingIcon = {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .clip(CircleShape)
+                                                    .background(WalletPurple),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(LucideIcons.Wallet, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("menu_wallet")
                                     )
                                     // 1. Storage Inventory (matches TopAppBar #1)
                                     DropdownMenuItem(
@@ -3966,6 +4013,14 @@ fun ShoppingHomeScreen(
                 viewModel.syncPriceMonitorSchedule(context)
             },
             onDismiss = { showKeywordSubsDialog = false }
+        )
+    }
+
+    // v54.32 Dialog: 會員卡錢包
+    if (showWalletDialog) {
+        LoyaltyWalletDialog(
+            lang = currentLanguage,
+            onDismiss = { showWalletDialog = false }
         )
     }
 

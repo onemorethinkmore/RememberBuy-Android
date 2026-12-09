@@ -589,6 +589,47 @@ object Strings {
     fun keywordSubsNotifyTitle(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Specials match your subscribed keywords!"
         else "你訂閱嘅關鍵字今日有特價！"
+    // v54.32 會員卡錢包
+    fun walletTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Membership Card Wallet" else "會員卡錢包"
+    fun walletHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Store your membership cards here. Tap a card to show its barcode full-screen for the cashier to scan. Cards are stored only on this phone."
+        else "將會員卡存喺度，撳卡就會全屏顯示條碼俾收銀掃。卡資料只存喺呢部手機。"
+    fun walletEmpty(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No cards yet. Add your first membership card below."
+        else "未有會員卡，喺下面加入第一張啦。"
+    fun walletAddCard(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Add Card" else "加入會員卡"
+    fun walletEditCard(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Edit Card" else "編輯會員卡"
+    fun walletCardName(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Card name (e.g. MoneyBack)" else "卡名（例如：易賞錢）"
+    fun walletCardNumber(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Card number / barcode value" else "卡號／條碼內容"
+    fun walletScanCard(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Scan card barcode" else "掃描卡上條碼"
+    fun walletFormat(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Barcode format" else "條碼格式"
+    fun walletColor(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Card colour" else "卡顏色"
+    fun walletSave(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Save" else "儲存"
+    fun walletDelete(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Delete" else "刪除"
+    fun walletDeleteConfirm(lang: AppLanguage, name: String) =
+        if (lang == AppLanguage.EN) "Delete \"$name\" from your wallet?" else "確定由錢包刪除「$name」？"
+    fun walletNameRequired(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Please enter a card name" else "請輸入卡名"
+    fun walletNumberRequired(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Please enter the card number" else "請輸入卡號"
+    fun walletNumberInvalid(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "This number doesn't fit the selected format (EAN-13 needs 12–13 digits; Code 128 needs letters/digits/symbols)"
+        else "卡號唔符合所選格式（EAN-13 要 12–13 位數字；Code 128 要英文字母／數字／符號）"
+    fun walletQrNote(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "QR cards: the number is shown large for the cashier to type in. Barcode rendering supports Code 128 and EAN-13."
+        else "QR 卡會大字顯示卡號俾收銀輸入；條碼圖支援 Code 128 同 EAN-13。"
+    fun walletShowHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Show this to the cashier to scan" else "俾收銀掃呢個條碼"
     fun lowStockTitle(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Low Stock Reminder" else "存貨低水位提醒"
     fun lowStockBannerHeadline(count: Int, lang: AppLanguage) =

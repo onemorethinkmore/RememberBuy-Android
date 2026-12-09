@@ -1498,6 +1498,32 @@ object LucideIcons {
         }
     }
 
+    // v54.32 會員卡錢包
+    val Wallet: ImageVector by lazy {
+        lucideIcon("LucideWallet") {
+            strokePath {
+                moveTo(21f, 12f)
+                verticalLineTo(7f)
+                horizontalLineTo(5f)
+                arcTo(2f, 2f, 0f, false, true, 3f, 5f)
+                arcTo(2f, 2f, 0f, false, true, 5f, 3f)
+                horizontalLineTo(19f)
+                verticalLineTo(7f)
+                moveTo(3f, 5f)
+                verticalLineTo(19f)
+                arcTo(2f, 2f, 0f, false, false, 5f, 21f)
+                horizontalLineTo(19f)
+                arcTo(2f, 2f, 0f, false, false, 21f, 19f)
+                verticalLineTo(16f)
+                horizontalLineTo(18f)
+                arcTo(2f, 2f, 0f, false, true, 16f, 14f)
+                arcTo(2f, 2f, 0f, false, true, 18f, 12f)
+                horizontalLineTo(21f)
+                verticalLineTo(16f)
+            }
+        }
+    }
+
     // v54.29 開支統計（柱圖）
     val ChartColumn: ImageVector by lazy {
         lucideIcon("LucideChartColumn") {
