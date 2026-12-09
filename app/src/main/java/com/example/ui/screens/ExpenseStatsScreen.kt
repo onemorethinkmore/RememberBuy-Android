@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -20,7 +22,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,6 +43,8 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.ScannedReceipt
 import com.example.ui.theme.CoralCTA
 import com.example.ui.theme.DarkCardSurface
+import com.example.ui.theme.DarkEspressoBg
+import com.example.ui.theme.LightPinkTopBar
 import com.example.ui.theme.DarkWarmBorder
 import com.example.ui.theme.EmptyIconBg
 import com.example.ui.theme.LucideIcons
@@ -204,12 +210,6 @@ fun ExpenseStatsContent(
             .testTag("expense_stats_page"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = Strings.expenseTitle(lang),
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-            color = WarmIvoryText
-        )
-
         if (!hasData) {
             Box(
                 modifier = Modifier
@@ -459,5 +459,80 @@ fun ExpenseStatsContent(
             color = WarmMutedHint
         )
         Spacer(modifier = Modifier.height(72.dp))
+    }
+}
+
+/**
+ * v54.35：每月開支統計改為新一頁全屏顯示（Wong 2026-12-09 要求），
+ * 有自己嘅頂欄（返回＋標題＋關閉），唔再同首頁共用頂欄/內容區。
+ */
+@Composable
+fun ExpenseStatsPage(
+    receipts: List<ScannedReceipt>,
+    lang: AppLanguage,
+    onScanReceipt: () -> Unit,
+    onClose: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(DarkEspressoBg)
+            .testTag("expense_stats_full_page")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(LightPinkTopBar)
+                .statusBarsPadding()
+                .padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            IconButton(onClick = onClose, modifier = Modifier.size(48.dp).testTag("expense_page_back_btn")) {
+                Icon(
+                    imageVector = LucideIcons.ArrowLeft,
+                    contentDescription = Strings.close(lang),
+                    tint = WarmIvoryText,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(WellcomeRed),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = LucideIcons.ChartColumn,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Text(
+                text = Strings.expenseTitle(lang),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = WarmIvoryText,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onClose, modifier = Modifier.size(48.dp).testTag("expense_page_close_btn")) {
+                Icon(
+                    imageVector = LucideIcons.X,
+                    contentDescription = Strings.close(lang),
+                    tint = WarmSandSubtext,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        HorizontalDivider(thickness = 1.dp, color = DarkWarmBorder.copy(alpha = 0.85f))
+        ExpenseStatsContent(
+            receipts = receipts,
+            lang = lang,
+            onScanReceipt = onScanReceipt,
+            modifier = Modifier
+                .weight(1f)
+                .navigationBarsPadding()
+        )
     }
 }

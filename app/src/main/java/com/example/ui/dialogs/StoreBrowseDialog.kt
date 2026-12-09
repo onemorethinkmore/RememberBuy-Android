@@ -180,25 +180,12 @@ fun StoreBrowseDialog(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF868E96)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = LucideIcons.Tag,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(13.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
+                        // v54.35：未指定店舖同其他店舖一樣用標籤形底，灰色白字
+                        StoreTagBadge(
                             text = if (lang == AppLanguage.EN) "No Store" else "未指定店舖",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                            color = WarmIvoryText
+                            backgroundColor = Color(0xFF868E96),
+                            fontSize = 13.sp,
+                            height = 30.dp
                         )
                         Spacer(modifier = Modifier.weight(1f))
                         Surface(shape = RoundedCornerShape(50), color = Color(0xFF868E96)) {

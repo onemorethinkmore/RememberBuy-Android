@@ -11,6 +11,7 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -898,12 +899,12 @@ fun ShoppingHomeScreen(
                             IconButton(
                                 onClick = { openReceiptScanChooser() },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_receipt_scan_btn")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(Color(0xFFE64980)),
                                     contentAlignment = Alignment.Center
@@ -912,7 +913,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.Receipt,
                                         contentDescription = Strings.receiptScanMenu(currentLanguage),
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -921,12 +922,12 @@ fun ShoppingHomeScreen(
                             IconButton(
                                 onClick = { showExpenseStats = !showExpenseStats },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_expense_stats_btn")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(Color(0xFFE31837))
                                         .then(
@@ -939,7 +940,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.ChartColumn,
                                         contentDescription = Strings.expenseTitle(currentLanguage),
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -948,12 +949,12 @@ fun ShoppingHomeScreen(
                             IconButton(
                                 onClick = { showKeywordSubsDialog = true },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_keyword_subs_btn")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(KeywordSubsBlue),
                                     contentAlignment = Alignment.Center
@@ -962,7 +963,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.Bell,
                                         contentDescription = Strings.keywordSubsTitle(currentLanguage),
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -971,12 +972,12 @@ fun ShoppingHomeScreen(
                             IconButton(
                                 onClick = { showWalletDialog = true },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_wallet_btn")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(WalletPurple),
                                     contentAlignment = Alignment.Center
@@ -985,7 +986,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.Wallet,
                                         contentDescription = Strings.walletTitle(currentLanguage),
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -997,12 +998,12 @@ fun ShoppingHomeScreen(
                                     onOpenStorageInventory()
                                 },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_storage_inventory_btn")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(CatFrozenColors.accent),
                                     contentAlignment = Alignment.Center
@@ -1011,7 +1012,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.Package,
                                         contentDescription = Strings.storageInventoryTitle(currentLanguage),
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -1024,12 +1025,12 @@ fun ShoppingHomeScreen(
                                     priceCheckItemName = ""
                                 },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_supermarket_price_btn")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(OceanBlueSolid),
                                     contentAlignment = Alignment.Center
@@ -1038,7 +1039,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.Store,
                                         contentDescription = Strings.supermarketPriceCheck(currentLanguage),
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -1047,12 +1048,12 @@ fun ShoppingHomeScreen(
                             IconButton(
                                 onClick = { showStoreMapDialog = true },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_store_map_btn")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(EmeraldSolid),
                                     contentAlignment = Alignment.Center
@@ -1061,7 +1062,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.MapPin,
                                         contentDescription = Strings.storeMapMenu(currentLanguage),
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -1073,12 +1074,12 @@ fun ShoppingHomeScreen(
                                     viewModel.loadAllItemsForStoreBrowse { items -> storeBrowseItems = items }
                                 },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_store_browse_btn")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(Color(0xFFE31837)),
                                     contentAlignment = Alignment.Center
@@ -1087,7 +1088,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.Tag,
                                         contentDescription = if (currentLanguage == AppLanguage.EN) "Items by Store" else "各店舖的商品",
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -1096,12 +1097,12 @@ fun ShoppingHomeScreen(
                             IconButton(
                                 onClick = { openImageSearchChooser() },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_image_price_scan_btn")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(StampRose),
                                     contentAlignment = Alignment.Center
@@ -1110,7 +1111,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.ImageUp,
                                         contentDescription = Strings.imagePriceScanMenu(currentLanguage),
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -1119,12 +1120,12 @@ fun ShoppingHomeScreen(
                             IconButton(
                                 onClick = { showBarcodeScannerDialog = true },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_barcode_scan_btn")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(StampIndigo),
                                     contentAlignment = Alignment.Center
@@ -1133,7 +1134,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.ScanBarcode,
                                         contentDescription = Strings.barcodeScanMenu(currentLanguage),
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -1146,16 +1147,16 @@ fun ShoppingHomeScreen(
                                     viewModel.markPriceAlertsRead(context)
                                 },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_price_monitor_btn")
                             ) {
                                 Box(
-                                    modifier = Modifier.size(24.dp),
+                                    modifier = Modifier.size(30.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(23.dp)
+                                            .size(29.dp)
                                             .clip(CircleShape)
                                             .background(StampApricot),
                                         contentAlignment = Alignment.Center
@@ -1164,13 +1165,13 @@ fun ShoppingHomeScreen(
                                             imageVector = LucideIcons.Bell,
                                             contentDescription = Strings.priceMonitorMenu(currentLanguage),
                                             tint = Color.White,
-                                            modifier = Modifier.size(12.dp)
+                                            modifier = Modifier.size(15.dp)
                                         )
                                     }
                                     if (topBarDealCount > 0) {
                                         Box(
                                             modifier = Modifier
-                                                .size(7.dp)
+                                                .size(8.dp)
                                                 .align(Alignment.TopEnd)
                                                 .clip(CircleShape)
                                                 .background(CrimsonSolid)
@@ -1184,12 +1185,12 @@ fun ShoppingHomeScreen(
                             IconButton(
                                 onClick = { showBackupDialog = true },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_google_drive_backup_btn")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(EmeraldSolid),
                                     contentAlignment = Alignment.Center
@@ -1198,7 +1199,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.Cloud,
                                         contentDescription = Strings.driveBackup(currentLanguage),
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -1207,12 +1208,12 @@ fun ShoppingHomeScreen(
                             IconButton(
                                 onClick = { showQuickPresetsPickerDialog = true },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_quick_presets_btn")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(CatOtherColors.accent),
                                     contentAlignment = Alignment.Center
@@ -1221,7 +1222,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.Zap,
                                         contentDescription = Strings.quickPresetsMenu(currentLanguage),
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -1230,12 +1231,12 @@ fun ShoppingHomeScreen(
                             IconButton(
                                 onClick = { showSearchDialog = true },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_search_btn")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(searchActionColor),
                                     contentAlignment = Alignment.Center
@@ -1244,7 +1245,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.Search,
                                         contentDescription = Strings.searchItemsMenu(currentLanguage),
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -1259,12 +1260,12 @@ fun ShoppingHomeScreen(
                                     }
                                 },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_share_btn")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(PlumSolid),
                                     contentAlignment = Alignment.Center
@@ -1273,7 +1274,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.Share2,
                                         contentDescription = Strings.shareList(currentLanguage),
                                         tint = Color.White,
-                                        modifier = Modifier.size(11.dp)
+                                        modifier = Modifier.size(14.dp)
                                     )
                                 }
                             }
@@ -1282,12 +1283,12 @@ fun ShoppingHomeScreen(
                             IconButton(
                                 onClick = { showCollaborationDialog = true },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_collaborate_btn")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(CoralCTA),
                                     contentAlignment = Alignment.Center
@@ -1296,7 +1297,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.Users,
                                         contentDescription = Strings.collaborateMenu(currentLanguage),
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -1308,12 +1309,12 @@ fun ShoppingHomeScreen(
                                     viewModel.setLanguage(next)
                                 },
                                 modifier = Modifier
-                                    .size(width = 25.dp, height = 48.dp)
+                                    .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_language_toggle")
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(29.dp)
                                         .clip(CircleShape)
                                         .background(BurntTerracotta),
                                     contentAlignment = Alignment.Center
@@ -1322,7 +1323,7 @@ fun ShoppingHomeScreen(
                                         imageVector = LucideIcons.Globe,
                                         contentDescription = Strings.currentLanguageLabel(currentLanguage),
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -1334,12 +1335,12 @@ fun ShoppingHomeScreen(
                                 IconButton(
                                     onClick = { showMenu = true },
                                     modifier = Modifier
-                                        .size(width = 25.dp, height = 48.dp)
+                                        .size(width = 31.dp, height = 48.dp)
                                         .testTag("action_more_menu_btn")
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(23.dp)
+                                            .size(29.dp)
                                             .clip(CircleShape)
                                             .background(Color(0xFF868E96)),
                                         contentAlignment = Alignment.Center
@@ -1348,7 +1349,7 @@ fun ShoppingHomeScreen(
                                             imageVector = LucideIcons.MoreVertical,
                                             contentDescription = Strings.moreOptions(currentLanguage),
                                             tint = Color.White,
-                                            modifier = Modifier.size(12.dp)
+                                            modifier = Modifier.size(15.dp)
                                         )
                                     }
                                 }
@@ -2051,15 +2052,7 @@ fun ShoppingHomeScreen(
                 )
             }
         ) { innerPadding ->
-            if (showExpenseStats) {
-                // v54.29：開支統計頁（取代內容區；切返首頁狀態保留）
-                ExpenseStatsContent(
-                    receipts = receiptHistory,
-                    lang = currentLanguage,
-                    onScanReceipt = { openReceiptScanChooser() },
-                    modifier = Modifier.padding(innerPadding)
-                )
-            } else if (isLandscape) {
+            if (isLandscape) {
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
@@ -3158,6 +3151,20 @@ fun ShoppingHomeScreen(
                 }
             }
         }
+        // v54.35：每月開支統計開新一頁全屏顯示，冚住首頁（Wong 2026-12-09）
+        if (showExpenseStats) {
+            BackHandler { showExpenseStats = false }
+            ExpenseStatsPage(
+                receipts = receiptHistory,
+                lang = currentLanguage,
+                onScanReceipt = {
+                    showExpenseStats = false
+                    openReceiptScanChooser()
+                },
+                onClose = { showExpenseStats = false }
+            )
+        }
+
     }
 
     // Dialog: Add Item
