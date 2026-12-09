@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">記住買</string>
+    <string name="widget_description">清單未購數量、今日特價同關注配對，一眼睇晒</string>
 </resources>

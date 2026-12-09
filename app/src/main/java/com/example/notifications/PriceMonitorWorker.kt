@@ -17,6 +17,7 @@ import com.example.data.repository.SupermarketPriceRepository
 import com.example.data.repository.KeywordSpecialsMatcher
 import com.example.data.repository.WatchSpecialsMatcher
 import com.example.util.AppLanguage
+import com.example.widget.WidgetSnapshotStore
 import java.util.Locale
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -104,6 +105,19 @@ class PriceMonitorWorker(
                     if (candidateWatches.isNotEmpty() || subscribedKeywords.isNotEmpty()) {
                         val specials = SupermarketPriceRepository(applicationContext)
                             .loadTodaySpecials()
+
+                        // v54.33：背景查價順手更新小工具快照
+                        runCatching {
+                            WidgetSnapshotStore.writeSpecialsState(
+                                context = applicationContext,
+                                specialsCount = specials.size,
+                                watchMatches = WatchSpecialsMatcher.matchAll(
+                                    batch.updatedItems.filter { it.notifyOnPromo }, specials
+                                ).size,
+                                keywordMatches = KeywordSpecialsMatcher
+                                    .matchAll(subscribedKeywords, specials).size
+                            )
+                        }
 
                         fun specialLine(
                             special: com.example.data.model.TodaySpecial,

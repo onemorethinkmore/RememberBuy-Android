@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">RememberBuy</string>
+    <string name="widget_description">Items to buy, today\'s specials and watched matches at a glance</string>
+</resources>

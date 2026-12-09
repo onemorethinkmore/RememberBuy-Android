@@ -48,6 +48,7 @@ import com.example.data.model.TodaySpecial
 import com.example.data.repository.KeywordSpecialsMatcher
 import com.example.data.repository.WatchSpecialsMatcher
 import com.example.data.repository.SupermarketPriceRepository
+import com.example.widget.WidgetSnapshotStore
 import com.example.ui.components.StandardNavDialog
 import com.example.ui.components.StoreTagBadge
 import com.example.ui.theme.CoralCTA
@@ -136,6 +137,18 @@ fun TodaySpecialsDialog(
         } else {
             specials = loaded
             loadFailed = loaded.isEmpty()
+            // v54.33：寫小工具快照（特價總數 + 關注/訂閱配對）
+            if (loaded.isNotEmpty()) {
+                runCatching {
+                    WidgetSnapshotStore.writeSpecialsState(
+                        context = context.applicationContext,
+                        specialsCount = loaded.size,
+                        watchMatches = WatchSpecialsMatcher.matchAll(watches, loaded).size,
+                        keywordMatches = KeywordSpecialsMatcher
+                            .matchAll(subscribedKeywords, loaded).size
+                    )
+                }
+            }
         }
         isLoading = false
     }

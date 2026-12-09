@@ -11,7 +11,7 @@ import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import java.io.File
 
-class LocalShoppingStorage(private val context: Context) {
+class LocalShoppingStorage(val context: Context) {
     private val file = File(context.filesDir, "local_shopping_data.json")
     private val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
     private val adapter = moshi.adapter(ShoppingBackupPayload::class.java)

@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.rememberbuy.mzvqkp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 85
-    versionName = "54.32"
+    versionCode = 86
+    versionName = "54.33"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

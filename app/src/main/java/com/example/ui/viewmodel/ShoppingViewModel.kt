@@ -98,6 +98,7 @@ import kotlinx.coroutines.withContext
 import com.example.data.model.PresetItem
 import com.example.data.model.DEFAULT_PRESETS
 import com.example.util.AppLanguage
+import com.example.widget.WidgetSnapshotStore
 import com.example.util.CategoryCatalog
 
 sealed interface UiState<out T> {
@@ -1185,6 +1186,27 @@ class ShoppingViewModel(
                 started = SharingStarted.WhileSubscribed(5000L),
                 initialValue = UiState.Loading
             )
+    }
+
+    // v54.33 主頁小工具：目前清單商品一有變（加/買咗/刪）就寫快照俾 widget
+    init {
+        val store = localStore
+        if (store != null) {
+            viewModelScope.launch {
+                rawItemsState.collect { state ->
+                    if (state is UiState.Success) {
+                        runCatching {
+                            WidgetSnapshotStore.writeListState(
+                                context = store.context.applicationContext,
+                                unpurchasedCount = state.data.count { !it.isPurchased },
+                                listName = selectedListInfo()?.name.orEmpty(),
+                                langEn = _currentLanguage.value == AppLanguage.EN
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // 偵測協力清單被建立者解除：快取已睇過嘅協力清單商品，清單消失時彈通知俾成員選擇儲存副本
