@@ -1,16 +1,24 @@
 package com.example.util
 
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+
 /**
- * v54.32 會員卡錢包：條碼生成（唔加新 dependency，項目冇 ZXing）。
+ * v54.32 會員卡錢包：條碼生成。Code 128（B 集 ASCII 32–126；
+ * 純數字用 C 集壓縮數字對）同 EAN-13（12 位自動補檢查碼，
+ * 13 位驗證／修正檢查碼）係自寫編碼器。
  *
- * 支援 Code 128（B 集 ASCII 32–126；純數字用 C 集壓縮數字對）
- * 同 EAN-13（12 位自動補檢查碼，13 位驗證／修正檢查碼）。
- * QR 碼生成需要完整 QR 編碼器（Reed-Solomon + 遮罩評估），
- * 未驗證嘅自寫實作好易出掃唔到嘅碼，所以 QR 卡只儲存內容
- * 大字顯示，唔畫假 QR（見 CHANGES-V54.32）。
+ * v54.34：QR 改用 ZXing core（com.google.zxing:core）生成真 QR
+ * （byte mode、UTF-8、容錯 M），俾易賞錢等 QR 會員卡儲分用。
+ * 注意：QR 內容照存照畫；如果原 app 嘅 QR 係動態／會過期，
+ * 呢度生成嘅靜態碼未必俾人掃到，要俾卡號收銀輸入（介面有提示）。
  *
- * encode() 回傳模組陣列（true = 黑條），唔包靜區（quiet zone），
- * 畫嗰陣要左右各留至少 10 個模組空白。
+ * encode() 回傳一維模組陣列（true = 黑條），唔包靜區（quiet zone），
+ * 畫嗰陣要左右各留至少 10 個模組空白。QR 用 encodeQr()，
+ * 回傳二維模組（[y][x]，true = 黑格），唔包靜區，畫嗰陣四邊
+ * 各留至少 4 個模組空白。
  */
 enum class LoyaltyBarcodeFormat { CODE128, EAN13, QR }
 
@@ -34,7 +42,7 @@ object BarcodeEncoder {
     }
 
     fun isEncodable(value: String, format: LoyaltyBarcodeFormat): Boolean = when (format) {
-        LoyaltyBarcodeFormat.QR -> value.isNotBlank()
+        LoyaltyBarcodeFormat.QR -> encodeQr(value) != null
         LoyaltyBarcodeFormat.EAN13 -> {
             val v = value.trim()
             (v.length == 12 || v.length == 13) && v.all { it.isDigit() }
@@ -45,11 +53,34 @@ object BarcodeEncoder {
         }
     }
 
-    /** 回傳模組陣列；QR 或唔合格式回傳 null。 */
+    /** 回傳一維模組陣列；QR（用 encodeQr）或唔合格式回傳 null。 */
     fun encode(value: String, format: LoyaltyBarcodeFormat): BooleanArray? = when (format) {
         LoyaltyBarcodeFormat.QR -> null
         LoyaltyBarcodeFormat.EAN13 -> encodeEan13(value.trim())
         LoyaltyBarcodeFormat.CODE128 -> encodeCode128(value.trim())
+    }
+
+    /**
+     * 生成 QR 二維模組（[y][x]，true = 黑格），唔包靜區。
+     * 內容空白或太長（超出 QR 容量）回傳 null。
+     */
+    fun encodeQr(value: String): Array<BooleanArray>? {
+        val v = value.trim()
+        if (v.isEmpty()) return null
+        return try {
+            val hints = mapOf(
+                EncodeHintType.CHARACTER_SET to "UTF-8",
+                EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
+                EncodeHintType.MARGIN to 0
+            )
+            // width/height 0 = 用 QR 本身模組數，唔縮放
+            val matrix = QRCodeWriter().encode(v, BarcodeFormat.QR_CODE, 0, 0, hints)
+            Array(matrix.height) { y ->
+                BooleanArray(matrix.width) { x -> matrix.get(x, y) }
+            }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     /** EAN-13 完整 13 位（含正確檢查碼）；唔合格式回傳 null。 */

@@ -626,8 +626,17 @@ object Strings {
         if (lang == AppLanguage.EN) "This number doesn't fit the selected format (EAN-13 needs 12–13 digits; Code 128 needs letters/digits/symbols)"
         else "卡號唔符合所選格式（EAN-13 要 12–13 位數字；Code 128 要英文字母／數字／符號）"
     fun walletQrNote(lang: AppLanguage) =
-        if (lang == AppLanguage.EN) "QR cards: the number is shown large for the cashier to type in. Barcode rendering supports Code 128 and EAN-13."
-        else "QR 卡會大字顯示卡號俾收銀輸入；條碼圖支援 Code 128 同 EAN-13。"
+        if (lang == AppLanguage.EN) "A QR code is generated from the content above. Scan the QR in the membership app, or enter the member ID, then show the generated QR to the cashier."
+        else "會按上面內容生成 QR 碼。可以掃描會員 app 入面嘅 QR，或者輸入會員編號，再俾收銀掃生成嘅 QR。"
+    fun walletMoneyBackHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "MoneyBack: scan the QR in the MoneyBack app or enter your 11-digit member ID. If the app QR is dynamic it may expire — for earning points you can also give the cashier your member number/phone; redeeming points needs the MoneyBack app QR."
+        else "易賞錢：掃描易賞錢 app 入面嘅 QR，或者輸入 11 位會員編號。如果 app 嘅 QR 係動態，可能會過期——儲分亦可以俾會員編號／電話收銀輸入；兌換積分要用返易賞錢 app 嘅 QR。"
+    fun walletYuuHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "yuu: scan the QR in the yuu app or enter your member/mobile number. The yuu QR may refresh dynamically — if it doesn't scan, give the cashier your number to earn points; redeeming needs the yuu app."
+        else "yuu：掃描 yuu app 入面嘅二維碼，或者輸入會員號碼／手機號碼。yuu 二維碼可能動態更新，掃唔到就俾號碼收銀儲分；兌換要用返 yuu app。"
+    fun walletQrShowHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Show this QR to the cashier to scan. If it doesn't scan, give them the number below."
+        else "俾收銀掃呢個 QR；掃唔到就俾下面個號碼佢輸入。"
     fun walletShowHint(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Show this to the cashier to scan" else "俾收銀掃呢個條碼"
     fun lowStockTitle(lang: AppLanguage) =

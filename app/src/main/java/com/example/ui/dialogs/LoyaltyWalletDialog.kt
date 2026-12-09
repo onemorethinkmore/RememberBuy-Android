@@ -72,10 +72,17 @@ import com.example.util.Strings
 // 錢包紫（頂欄 icon 圓底，同其他功能 icon 一樣大細）
 val WalletPurple = Color(0xFF8B5CF6)
 
-private data class CardPreset(val nameZh: String, val nameEn: String, val colorHex: String)
+private data class CardPreset(
+    val nameZh: String,
+    val nameEn: String,
+    val colorHex: String,
+    /** 預設條碼格式；null = 唔改現有格式 */
+    val format: LoyaltyBarcodeFormat? = null
+)
 
 private val CARD_PRESETS = listOf(
-    CardPreset("易賞錢", "MoneyBack", "#005EB8"),
+    CardPreset("易賞錢", "MoneyBack", "#005EB8", LoyaltyBarcodeFormat.QR),
+    CardPreset("yuu", "yuu", "#5B2D8E", LoyaltyBarcodeFormat.QR),
     CardPreset("屈臣氏", "Watsons", "#00B2A9"),
     CardPreset("萬寧", "Mannings", "#E31837"),
     CardPreset("百佳", "PARKnSHOP", "#005EB8"),
@@ -96,9 +103,18 @@ private fun parseHexColor(hex: String): Color = runCatching {
     Color(android.graphics.Color.parseColor(hex))
 }.getOrDefault(WalletPurple)
 
+/** 易賞錢卡（按卡名認，俾專屬提示用）。 */
+private fun isMoneyBack(card: LoyaltyCard): Boolean =
+    card.name.contains("易賞錢") || card.name.contains("MoneyBack", ignoreCase = true)
+
+/** yuu 卡（按卡名認，俾專屬提示用）。 */
+private fun isYuu(card: LoyaltyCard): Boolean =
+    card.name.trim().equals("yuu", ignoreCase = true)
+
 /**
  * v54.32 會員卡錢包：卡列表、加入／編輯（手動輸入或掃描卡上條碼）、
  * 撳卡全屏顯示條碼俾收銀掃（顯示期間螢幕最光）。
+ * v54.34：QR 卡生成真 QR（ZXing），易賞錢預設 QR 格式。
  * 卡資料只存手機本地，唔同步。
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -399,7 +415,13 @@ private fun CardEditSection(
                     .clip(RoundedCornerShape(50))
                     .background(parseHexColor(preset.colorHex))
                     .clickable {
-                        onChange(card.copy(name = label, colorHex = preset.colorHex))
+                        onChange(
+                            card.copy(
+                                name = label,
+                                colorHex = preset.colorHex,
+                                format = preset.format?.name ?: card.format
+                            )
+                        )
                     }
                     .padding(horizontal = 14.dp, vertical = 7.dp)
             ) {
@@ -515,6 +537,20 @@ private fun CardEditSection(
             color = WarmSandSubtext
         )
     }
+    if (isMoneyBack(card)) {
+        Text(
+            text = Strings.walletMoneyBackHint(lang),
+            fontSize = 12.sp,
+            color = WarmSandSubtext
+        )
+    }
+    if (isYuu(card)) {
+        Text(
+            text = Strings.walletYuuHint(lang),
+            fontSize = 12.sp,
+            color = WarmSandSubtext
+        )
+    }
 
     // 顏色選擇
     Text(
@@ -554,7 +590,13 @@ private fun CardEditSection(
     }
 
     // 預覽
-    BarcodePreview(card = card, heightDp = 90)
+    if (card.barcodeFormat == LoyaltyBarcodeFormat.QR) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            QrPreview(card = card, sizeDp = 190)
+        }
+    } else {
+        BarcodePreview(card = card, heightDp = 90)
+    }
 
     // 按鈕行：刪除（左）… 儲存、關閉（最右）
     Row(
@@ -681,20 +723,37 @@ private fun CardShowSection(
         }
 
         if (card.barcodeFormat == LoyaltyBarcodeFormat.QR) {
+            QrPreview(card = card, sizeDp = 280)
             Text(
                 text = card.barcodeValue,
-                fontSize = 30.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
                 color = WarmIvoryText,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = Strings.walletQrNote(lang),
+                text = Strings.walletQrShowHint(lang),
                 fontSize = 13.sp,
                 color = WarmSandSubtext,
                 textAlign = TextAlign.Center
             )
+            if (isMoneyBack(card)) {
+                Text(
+                    text = Strings.walletMoneyBackHint(lang),
+                    fontSize = 12.sp,
+                    color = WarmSandSubtext,
+                    textAlign = TextAlign.Center
+                )
+            }
+            if (isYuu(card)) {
+                Text(
+                    text = Strings.walletYuuHint(lang),
+                    fontSize = 12.sp,
+                    color = WarmSandSubtext,
+                    textAlign = TextAlign.Center
+                )
+            }
         } else {
             BarcodePreview(card = card, heightDp = 190)
             Text(
@@ -741,6 +800,45 @@ private fun displayNumber(card: LoyaltyCard): String =
     } else {
         card.barcodeValue
     }
+
+/** 白底黑格 QR 圖（四邊各留 4 模組靜區）；內容唔合格式唔畫。 */
+@Composable
+private fun QrPreview(card: LoyaltyCard, sizeDp: Int) {
+    val modules = remember(card.barcodeValue) {
+        BarcodeEncoder.encodeQr(card.barcodeValue)
+    } ?: return
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White)
+            .padding(14.dp)
+    ) {
+        Canvas(modifier = Modifier.size(sizeDp.dp)) {
+            val quiet = 4
+            val totalModules = modules.size + quiet * 2
+            val moduleSize = size.width / totalModules
+            for (y in modules.indices) {
+                var runStart = -1
+                for (x in modules[y].indices) {
+                    if (modules[y][x] && runStart < 0) runStart = x
+                    if ((!modules[y][x] || x == modules[y].lastIndex) && runStart >= 0) {
+                        val runEnd = if (modules[y][x] && x == modules[y].lastIndex) x + 1 else x
+                        drawRect(
+                            color = Color.Black,
+                            topLeft = Offset(
+                                (quiet + runStart) * moduleSize,
+                                (quiet + y) * moduleSize
+                            ),
+                            // +0.5px 重疊，避免模組之間出現白線
+                            size = Size((runEnd - runStart) * moduleSize + 0.5f, moduleSize + 0.5f)
+                        )
+                        runStart = -1
+                    }
+                }
+            }
+        }
+    }
+}
 
 /** 白底黑條條碼圖（左右各留 10 模組靜區）；QR／唔合格式唔畫。 */
 @Composable

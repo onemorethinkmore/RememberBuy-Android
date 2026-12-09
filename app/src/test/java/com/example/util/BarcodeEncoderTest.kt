@@ -64,9 +64,45 @@ class BarcodeEncoderTest {
     }
 
     @Test
-    fun qr_notRendered() {
+    fun qr_generated_squareWithFinderPatterns() {
+        // 一維 encode 唔處理 QR
         assertNull(BarcodeEncoder.encode("123456", LoyaltyBarcodeFormat.QR))
         assertTrue(BarcodeEncoder.isEncodable("anything", LoyaltyBarcodeFormat.QR))
+
+        // 易賞錢式 11 位會員編號
+        val modules = BarcodeEncoder.encodeQr("12345678901")!!
+        // 正方形、模組數 = 21 + 4×(version-1)
+        assertEquals(modules.size, modules[0].size)
+        assertEquals(0, (modules.size - 21) % 4)
+        // 三個定位圖案（finder pattern）外框黑邊
+        val n = modules.size
+        for ((ox, oy) in listOf(0 to 0, n - 7 to 0, 0 to n - 7)) {
+            for (i in 0..6) {
+                assertTrue(modules[oy][ox + i])
+                assertTrue(modules[oy + 6][ox + i])
+                assertTrue(modules[oy + i][ox])
+                assertTrue(modules[oy + i][ox + 6])
+            }
+            // 中心 3×3 黑
+            assertTrue(modules[oy + 3][ox + 3])
+            // 分隔白邊（內圈）
+            assertFalse(modules[oy + 1][ox + 1])
+        }
+        // 確定性：同一內容兩次生成一樣
+        val again = BarcodeEncoder.encodeQr("12345678901")!!
+        assertTrue(modules.indices.all { y -> modules[y].contentEquals(again[y]) })
+        // UTF-8 內容都得
+        assertTrue(BarcodeEncoder.encodeQr("易賞錢123") != null)
+    }
+
+    @Test
+    fun qr_blankOrTooLong_returnsNull() {
+        assertNull(BarcodeEncoder.encodeQr(""))
+        assertNull(BarcodeEncoder.encodeQr("   "))
+        assertFalse(BarcodeEncoder.isEncodable("", LoyaltyBarcodeFormat.QR))
+        // 超出 QR 容量（容錯 M 上限約 2.3KB）
+        assertNull(BarcodeEncoder.encodeQr("A".repeat(5000)))
+        assertFalse(BarcodeEncoder.isEncodable("A".repeat(5000), LoyaltyBarcodeFormat.QR))
     }
 
     @Test
