@@ -739,4 +739,47 @@ object Strings {
     fun appearanceAccentNote(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "The accent colour applies to primary buttons and the top bar. Store and category colours stay unchanged."
         else "主色會用喺主要按鈕同頂欄，百佳藍／惠康紅等牌色唔受影響。"
+    // v54.29 每月開支統計（入口：現有頂欄 icon 行新 icon）
+    fun expenseTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Monthly Spending" else "每月開支統計"
+    fun expenseEmptyTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No receipts yet" else "未有收據記錄"
+    fun expenseEmptyHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Scan a supermarket receipt and your monthly spending will be worked out here automatically."
+        else "掃描超市收據之後，每月買餸使咗幾多會喺呢度自動統計。"
+    fun expenseScanReceiptBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Scan Receipt" else "掃描收據"
+    fun expenseThisMonthLabel(month: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Spent in ${expenseMonthLabel(month, lang)}" else "${month}月買餸已使"
+    fun expenseMonthLabel(month: Int, lang: AppLanguage): String =
+        if (lang == AppLanguage.EN) {
+            listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+                .getOrElse(month - 1) { "$month" }
+        } else "${month}月"
+    fun expenseVsLastMonthUp(pct: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "$pct% more than last month" else "比上月多 $pct%"
+    fun expenseVsLastMonthDown(pct: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "$pct% less than last month" else "比上月少 $pct%"
+    fun expenseVsLastMonthSame(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Same as last month" else "同上月一樣"
+    fun expenseNoLastMonth(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No receipts last month to compare" else "上月未有收據，冇得比較"
+    fun expenseMonthlyChartTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Last 6 Months" else "最近 6 個月"
+    fun expenseStoreShareTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "This Month by Store" else "今個月超市比例"
+    fun expenseStoreWellcome(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Wellcome" else "惠康"
+    fun expenseStoreParknShop(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "PARKnSHOP" else "百佳"
+    fun expenseStoreOther(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Other stores" else "其他商店"
+    fun expenseSourceNote(counted: Int, skipped: Int, lang: AppLanguage): String =
+        if (lang == AppLanguage.EN) {
+            if (skipped > 0) "Based on $counted scanned receipt(s) on this phone; $skipped receipt(s) without a total are not counted."
+            else "Based on $counted scanned receipt(s) on this phone."
+        } else {
+            if (skipped > 0) "按手機入面 $counted 張已掃描收據統計；$skipped 張冇總額嘅收據未計入。"
+            else "按手機入面 $counted 張已掃描收據統計。"
+        }
 }

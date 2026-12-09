@@ -286,6 +286,11 @@ fun ShoppingHomeScreen(
     var showLowStockDialog by remember { mutableStateOf(false) }
     // v54.26：外觀設定（暗黑模式 + 自訂主色）
     var showAppearanceDialog by remember { mutableStateOf(false) }
+    // v54.29：開支統計頁（入口係現有頂欄 icon 行新增嘅柱圖 icon）；取代內容區，首頁狀態保留
+    var showExpenseStats by remember { mutableStateOf(false) }
+    LaunchedEffect(showExpenseStats) {
+        if (showExpenseStats) viewModel.refreshReceiptHistory(context)
+    }
     var pendingStorageEditItemId by remember { mutableStateOf<String?>(null) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showSearchDialog by remember { mutableStateOf(false) }
@@ -898,6 +903,33 @@ fun ShoppingHomeScreen(
                                 }
                             }
 
+                            // 0b. Expense Stats 開支統計 (v54.29，新 icon 加入現有導覽列，收據掃描隔籬；再撳返首頁)
+                            IconButton(
+                                onClick = { showExpenseStats = !showExpenseStats },
+                                modifier = Modifier
+                                    .size(width = 25.dp, height = 48.dp)
+                                    .testTag("action_expense_stats_btn")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(23.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFE31837))
+                                        .then(
+                                            if (showExpenseStats) Modifier.border(2.dp, WarmIvoryText, CircleShape)
+                                            else Modifier
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = LucideIcons.ChartColumn,
+                                        contentDescription = Strings.expenseTitle(currentLanguage),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                            }
+
                             // 1. Household Item Storage Inventory (Package)
                             IconButton(
                                 onClick = {
@@ -1407,6 +1439,26 @@ fun ShoppingHomeScreen(
                                         },
                                         modifier = Modifier.testTag("menu_receipt_history")
                                     )
+                                    // 0c. Expense Stats 開支統計 (v54.29，鏡像頂欄新 icon)
+                                    DropdownMenuItem(
+                                        text = { Text(Strings.expenseTitle(currentLanguage)) },
+                                        onClick = {
+                                            showMenu = false
+                                            showExpenseStats = true
+                                        },
+                                        leadingIcon = {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xFFE31837)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(LucideIcons.ChartColumn, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("menu_expense_stats")
+                                    )
                                     // 1. Storage Inventory (matches TopAppBar #1)
                                     DropdownMenuItem(
                                         text = { Text(Strings.storageInventoryTitle(currentLanguage)) },
@@ -1859,7 +1911,7 @@ fun ShoppingHomeScreen(
                 }
             },
             floatingActionButton = {
-                ExtendedFloatingActionButton(
+                if (!showExpenseStats) ExtendedFloatingActionButton(
                     onClick = {
                         if (allLists.isEmpty()) {
                             Toast.makeText(context, Strings.createListFirstPrompt(currentLanguage), Toast.LENGTH_LONG).show()
@@ -1899,7 +1951,15 @@ fun ShoppingHomeScreen(
                 )
             }
         ) { innerPadding ->
-            if (isLandscape) {
+            if (showExpenseStats) {
+                // v54.29：開支統計頁（取代內容區；切返首頁狀態保留）
+                ExpenseStatsContent(
+                    receipts = receiptHistory,
+                    lang = currentLanguage,
+                    onScanReceipt = { openReceiptScanChooser() },
+                    modifier = Modifier.padding(innerPadding)
+                )
+            } else if (isLandscape) {
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()

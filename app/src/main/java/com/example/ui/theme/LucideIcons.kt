@@ -1497,4 +1497,22 @@ object LucideIcons {
             }
         }
     }
+
+    // v54.29 開支統計（柱圖）
+    val ChartColumn: ImageVector by lazy {
+        lucideIcon("LucideChartColumn") {
+            strokePath {
+                moveTo(3f, 3f)
+                verticalLineTo(18f)
+                arcTo(2f, 2f, 0f, false, false, 5f, 21f)
+                horizontalLineTo(21f)
+                moveTo(18f, 17f)
+                verticalLineTo(9f)
+                moveTo(13f, 17f)
+                verticalLineTo(5f)
+                moveTo(8f, 17f)
+                verticalLineTo(13f)
+            }
+        }
+    }
 }
