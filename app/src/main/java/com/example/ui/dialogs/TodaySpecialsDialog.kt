@@ -270,22 +270,29 @@ fun TodaySpecialsDialog(
             )
 
             // 超市篩選（全部／百佳／惠康，連件數）
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // v54.36：三粒 pill 平均分闊度，件數唔再俾人切走
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 ChainFilterPill(
                     label = "${Strings.todaySpecialsAll(lang)} ${specials.size}",
                     selected = chainFilter == null,
+                    modifier = Modifier.weight(1f),
                     onClick = { chainFilter = null }
                 )
                 ChainFilterPill(
                     label = "百佳 $parknshopCount",
                     selected = chainFilter == "PARKNSHOP",
                     chainColor = ParknShopBlue,
+                    modifier = Modifier.weight(1f),
                     onClick = { chainFilter = "PARKNSHOP" }
                 )
                 ChainFilterPill(
                     label = "惠康 $wellcomeCount",
                     selected = chainFilter == "WELLCOME",
                     chainColor = WellcomeRed,
+                    modifier = Modifier.weight(1f),
                     onClick = { chainFilter = "WELLCOME" }
                 )
             }
@@ -423,6 +430,7 @@ private fun ChainFilterPill(
     label: String,
     selected: Boolean,
     chainColor: Color? = null,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     // 百佳／惠康 pill 永遠用各自牌色（未選時淡啲，選中全色突出）；全部 pill 維持原樣
@@ -437,19 +445,22 @@ private fun ChainFilterPill(
         else -> DarkWarmBorder
     }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(bg)
             .border(1.dp, borderColor, RoundedCornerShape(50))
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 9.dp)
+            .padding(horizontal = 8.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = if (chainColor != null || selected) Color.White else WarmIvoryText,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
         )
     }
 }
@@ -483,7 +494,9 @@ private fun TodaySpecialRow(
     onAdd: () -> Unit
 ) {
     val chainColor = if (special.chainCode == "PARKNSHOP") ParknShopBlue else WellcomeRed
-    Row(
+    // v54.36 重新設計：貨名佔全闊（最多兩行），店舖牌／價錢／優惠／加入掣放下行，
+    // 唔再俾左右元素夾到得返「Fre…」咁嘅殘名。
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
@@ -503,87 +516,94 @@ private fun TodaySpecialRow(
                 },
                 RoundedCornerShape(14.dp)
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        // 超市牌（v54.24 價格牌形：左尖角、冇穿孔）
-        StoreTagBadge(
-            text = special.chainNameZh,
-            backgroundColor = chainColor,
-            fontSize = 14.sp,
-            height = 32.dp
+        // 貨名（全闊，最多兩行先省略）
+        Text(
+            text = special.productName,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = WarmIvoryText,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
-        Spacer(modifier = Modifier.width(10.dp))
-        // 貨名＋品牌分類
-        Column(modifier = Modifier.weight(1f)) {
+        // 品牌 · 分類
+        val sub = listOf(special.brandName, special.categoryTop)
+            .filter { it.isNotBlank() }.joinToString(" · ")
+        if (sub.isNotBlank()) {
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = special.productName,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = WarmIvoryText,
+                text = sub,
+                fontSize = 12.sp,
+                color = WarmSandSubtext,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            val sub = listOf(special.brandName, special.categoryTop)
-                .filter { it.isNotBlank() }.joinToString(" · ")
-            if (sub.isNotBlank()) {
-                Text(
-                    text = sub,
-                    fontSize = 12.sp,
-                    color = WarmSandSubtext,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (watched) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0xFFFF9800))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = Strings.watchSpecialsBadge(lang),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1
-                    )
+        }
+        // 關注中／訂閱徽章
+        if (watched || subscribedKeyword != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (watched) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFFFF9800))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = Strings.watchSpecialsBadge(lang),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                    }
                 }
-            }
-            if (!watched && subscribedKeyword != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(KeywordSubsBlue)
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = Strings.keywordSubsBadge(subscribedKeyword, lang),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1
-                    )
+                if (subscribedKeyword != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(KeywordSubsBlue)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = Strings.keywordSubsBadge(subscribedKeyword, lang),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        // 價錢＋優惠牌
-        Column(horizontalAlignment = Alignment.End) {
+        Spacer(modifier = Modifier.height(8.dp))
+        // 下行：超市牌 + 價錢 + 優惠牌 + 加入掣
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StoreTagBadge(
+                text = special.chainNameZh,
+                backgroundColor = chainColor,
+                fontSize = 13.sp,
+                height = 28.dp
+            )
+            Spacer(modifier = Modifier.width(10.dp))
             if (special.price != null) {
                 Text(
                     text = "$" + String.format(Locale.US, "%.2f", special.price),
-                    fontSize = 16.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = CrimsonSolid
+                    color = CrimsonSolid,
+                    maxLines = 1
                 )
+                Spacer(modifier = Modifier.width(8.dp))
             }
-            Spacer(modifier = Modifier.height(3.dp))
             Box(
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .clip(RoundedCornerShape(8.dp))
                     .background(RedWash)
                     .padding(horizontal = 8.dp, vertical = 3.dp)
@@ -593,26 +613,27 @@ private fun TodaySpecialRow(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = CrimsonSolid,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-        }
-        Spacer(modifier = Modifier.width(10.dp))
-        // 加入清單掣
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(if (added) EmeraldSolid.copy(alpha = 0.35f) else EmeraldSolid)
-                .clickable(enabled = !added) { onAdd() },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = if (added) LucideIcons.Check else LucideIcons.Plus,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
-            )
+            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(if (added) EmeraldSolid.copy(alpha = 0.35f) else EmeraldSolid)
+                    .clickable(enabled = !added) { onAdd() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (added) LucideIcons.Check else LucideIcons.Plus,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }
