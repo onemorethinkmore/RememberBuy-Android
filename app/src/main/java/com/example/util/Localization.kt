@@ -562,6 +562,33 @@ object Strings {
     fun watchSpecialsNotifyTitle(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Your watched items are on special today!"
         else "你關注嘅貨品今日有特價！"
+    // v54.31 關鍵字特價訂閱
+    fun keywordSubsTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Keyword Special Alerts" else "關鍵字特價訂閱"
+    fun keywordSubsHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Add a keyword (e.g. coffee, diapers). When today's specials match, they're pinned in the specials list and you get a notification."
+        else "加入關鍵字（例如：奶粉、尿片、咖啡）。今日特價有符合嘅商品會置頂顯示，並通知你。"
+    fun keywordSubsPlaceholder(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Enter keyword (min. 2 characters)" else "輸入關鍵字（最少 2 個字）"
+    fun keywordSubsAdd(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Subscribe" else "訂閱"
+    fun keywordSubsEmpty(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No keywords yet. Add one above to start getting special alerts."
+        else "未有訂閱關鍵字。喺上面加入，之後有特價就會通知你。"
+    fun keywordSubsTooShort(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Keyword needs at least 2 characters" else "關鍵字最少要 2 個字"
+    fun keywordSubsDuplicate(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Already subscribed" else "已經訂閱咗呢個關鍵字"
+    fun keywordSubsTodayCount(count: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "$count today" else "今日 $count 件"
+    fun keywordSubsBanner(count: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "🔔 $count special(s) match your keywords, pinned below"
+        else "🔔 有 $count 件特價符合你訂閱嘅關鍵字，已置頂"
+    fun keywordSubsBadge(keyword: String, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "🔔 Subscribed: $keyword" else "🔔 訂閱：$keyword"
+    fun keywordSubsNotifyTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Specials match your subscribed keywords!"
+        else "你訂閱嘅關鍵字今日有特價！"
     fun lowStockTitle(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Low Stock Reminder" else "存貨低水位提醒"
     fun lowStockBannerHeadline(count: Int, lang: AppLanguage) =

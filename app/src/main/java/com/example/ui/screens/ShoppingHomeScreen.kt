@@ -131,6 +131,9 @@ import com.example.ui.dialogs.ExpiryListDialog
 import com.example.ui.dialogs.LowStockBanner
 import com.example.ui.dialogs.LowStockDialog
 import com.example.ui.dialogs.AppearanceDialog
+import com.example.data.repository.LocalShoppingStorage
+import com.example.ui.dialogs.KeywordSubscriptionsDialog
+import com.example.ui.dialogs.KeywordSubsBlue
 import com.example.ui.dialogs.TodaySpecialsDialog
 import com.example.ui.dialogs.TodaySpecialsEntryButton
 import com.example.ui.dialogs.ExpiryListEntry
@@ -288,6 +291,13 @@ fun ShoppingHomeScreen(
     var showAppearanceDialog by remember { mutableStateOf(false) }
     // v54.29：開支統計頁（入口係現有頂欄 icon 行新增嘅柱圖 icon）；取代內容區，首頁狀態保留
     var showExpenseStats by remember { mutableStateOf(false) }
+    // v54.31：關鍵字特價訂閱（入口係現有頂欄 icon 行新增嘅鈴 icon）
+    var showKeywordSubsDialog by remember { mutableStateOf(false) }
+    var subscribedKeywords by remember {
+        mutableStateOf(
+            LocalShoppingStorage(context.applicationContext).loadSubscribedKeywords()
+        )
+    }
     LaunchedEffect(showExpenseStats) {
         if (showExpenseStats) viewModel.refreshReceiptHistory(context)
     }
@@ -930,6 +940,29 @@ fun ShoppingHomeScreen(
                                 }
                             }
 
+                            // 0c. Keyword Special Alerts 關鍵字特價訂閱 (v54.31，新 icon 加入現有導覽列，開支統計隔籬)
+                            IconButton(
+                                onClick = { showKeywordSubsDialog = true },
+                                modifier = Modifier
+                                    .size(width = 25.dp, height = 48.dp)
+                                    .testTag("action_keyword_subs_btn")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(23.dp)
+                                        .clip(CircleShape)
+                                        .background(KeywordSubsBlue),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = LucideIcons.Bell,
+                                        contentDescription = Strings.keywordSubsTitle(currentLanguage),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                            }
+
                             // 1. Household Item Storage Inventory (Package)
                             IconButton(
                                 onClick = {
@@ -1458,6 +1491,26 @@ fun ShoppingHomeScreen(
                                             }
                                         },
                                         modifier = Modifier.testTag("menu_expense_stats")
+                                    )
+                                    // 0d. Keyword Special Alerts 關鍵字特價訂閱 (v54.31，鏡像頂欄新 icon)
+                                    DropdownMenuItem(
+                                        text = { Text(Strings.keywordSubsTitle(currentLanguage)) },
+                                        onClick = {
+                                            showMenu = false
+                                            showKeywordSubsDialog = true
+                                        },
+                                        leadingIcon = {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .clip(CircleShape)
+                                                    .background(KeywordSubsBlue),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(LucideIcons.Bell, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("menu_keyword_subs")
                                     )
                                     // 1. Storage Inventory (matches TopAppBar #1)
                                     DropdownMenuItem(
@@ -3903,11 +3956,25 @@ fun ShoppingHomeScreen(
         )
     }
 
+    // v54.31 Dialog: 關鍵字特價訂閱
+    if (showKeywordSubsDialog) {
+        KeywordSubscriptionsDialog(
+            lang = currentLanguage,
+            onKeywordsChanged = {
+                subscribedKeywords = LocalShoppingStorage(context.applicationContext)
+                    .loadSubscribedKeywords()
+                viewModel.syncPriceMonitorSchedule(context)
+            },
+            onDismiss = { showKeywordSubsDialog = false }
+        )
+    }
+
     // v54.21 Dialog: 今日特價（百佳／惠康當日所有優惠品，撳 + 加入清單）
     if (showTodaySpecialsDialog) {
         TodaySpecialsDialog(
             lang = currentLanguage,
             watches = priceWatches,
+            subscribedKeywords = subscribedKeywords,
             onAddToList = { special ->
                 if (allLists.isEmpty()) {
                     Toast.makeText(context, Strings.createListFirstPrompt(currentLanguage), Toast.LENGTH_LONG).show()

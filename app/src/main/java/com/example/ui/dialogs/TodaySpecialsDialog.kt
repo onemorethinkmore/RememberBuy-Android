@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.PriceWatchItem
 import com.example.data.model.TodaySpecial
+import com.example.data.repository.KeywordSpecialsMatcher
 import com.example.data.repository.WatchSpecialsMatcher
 import com.example.data.repository.SupermarketPriceRepository
 import com.example.ui.components.StandardNavDialog
@@ -60,6 +61,7 @@ import com.example.ui.theme.WarmSandSubtext
 import com.example.ui.theme.AmberWash
 import com.example.ui.theme.AmberWashText
 import com.example.ui.theme.WatchedRowBg
+import com.example.ui.theme.LowStockWash
 import com.example.ui.theme.RedWash
 import com.example.ui.theme.DarkCardElevated
 import com.example.util.AppLanguage
@@ -112,6 +114,7 @@ fun TodaySpecialsEntryButton(lang: AppLanguage, onClick: () -> Unit) {
 fun TodaySpecialsDialog(
     lang: AppLanguage,
     watches: List<PriceWatchItem> = emptyList(),
+    subscribedKeywords: List<String> = emptyList(),
     onAddToList: (TodaySpecial) -> Boolean,
     onDismiss: () -> Unit
 ) {
@@ -162,9 +165,21 @@ fun TodaySpecialsDialog(
             .map { specialKey(it.special) }
             .toSet()
     }
-    val orderedFiltered = remember(filtered, matchedKeys) {
-        if (matchedKeys.isEmpty()) filtered
-        else filtered.sortedByDescending { specialKey(it) in matchedKeys }
+    // v54.31：訂閱關鍵字配對（key -> 關鍵字），置頂次序：關注貨 > 訂閱 > 其餘
+    val subscribedByKey = remember(filtered, subscribedKeywords) {
+        KeywordSpecialsMatcher.matchAll(subscribedKeywords, filtered)
+            .associate { specialKey(it.special) to it.keyword }
+    }
+    val orderedFiltered = remember(filtered, matchedKeys, subscribedByKey) {
+        if (matchedKeys.isEmpty() && subscribedByKey.isEmpty()) filtered
+        else filtered.sortedBy { special ->
+            val key = specialKey(special)
+            when {
+                key in matchedKeys -> 0
+                key in subscribedByKey -> 1
+                else -> 2
+            }
+        }
     }
     val todayLabel = remember {
         SimpleDateFormat("M月d日", Locale.TAIWAN).format(Date())
@@ -281,6 +296,25 @@ fun TodaySpecialsDialog(
                 }
             }
 
+            // v54.31：訂閱關鍵字特價提示（藍色，同關注琥珀色分開；冇配對唔顯示）
+            if (subscribedByKey.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(LowStockWash)
+                        .border(1.dp, KeywordSubsBlue, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                ) {
+                    Text(
+                        text = Strings.keywordSubsBanner(subscribedByKey.size, lang),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = KeywordSubsBlue
+                    )
+                }
+            }
+
             // 大分類篩選
             if (categories.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -349,6 +383,7 @@ fun TodaySpecialsDialog(
                                 lang = lang,
                                 special = special,
                                 watched = key in matchedKeys,
+                                subscribedKeyword = subscribedByKey[key],
                                 added = key in addedKeys,
                                 onAdd = {
                                     if (onAddToList(special)) {
@@ -430,6 +465,7 @@ private fun TodaySpecialRow(
     lang: AppLanguage,
     special: TodaySpecial,
     watched: Boolean,
+    subscribedKeyword: String? = null,
     added: Boolean,
     onAdd: () -> Unit
 ) {
@@ -438,10 +474,20 @@ private fun TodaySpecialRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(if (watched) WatchedRowBg else DarkCardSurface)
+            .background(
+                when {
+                    watched -> WatchedRowBg
+                    subscribedKeyword != null -> LowStockWash
+                    else -> DarkCardSurface
+                }
+            )
             .border(
-                if (watched) 2.dp else 1.dp,
-                if (watched) Color(0xFFFFB74D) else DarkWarmBorder,
+                if (watched || subscribedKeyword != null) 2.dp else 1.dp,
+                when {
+                    watched -> Color(0xFFFFB74D)
+                    subscribedKeyword != null -> KeywordSubsBlue
+                    else -> DarkWarmBorder
+                },
                 RoundedCornerShape(14.dp)
             )
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -486,6 +532,23 @@ private fun TodaySpecialRow(
                 ) {
                     Text(
                         text = Strings.watchSpecialsBadge(lang),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                }
+            }
+            if (!watched && subscribedKeyword != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(KeywordSubsBlue)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = Strings.keywordSubsBadge(subscribedKeyword, lang),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,

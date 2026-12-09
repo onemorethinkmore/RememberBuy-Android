@@ -401,4 +401,48 @@ class LocalShoppingStorage(private val context: Context) {
         val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
         prefs.edit().putString("watch_special_notified_signatures", raw).apply()
     }
+
+    // v54.31：關鍵字特價訂閱（本地 only，唔同步）
+    // 每行一個關鍵字；讀寫時經 KeywordSpecialsMatcher.normalize 清理。
+    fun loadSubscribedKeywords(): List<String> {
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        val raw = prefs.getString("subscribed_special_keywords", "") ?: ""
+        return KeywordSpecialsMatcher.normalize(raw.lines())
+    }
+
+    fun saveSubscribedKeywords(keywords: List<String>) {
+        val cleaned = KeywordSpecialsMatcher.normalize(keywords)
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        prefs.edit().putString("subscribed_special_keywords", cleaned.joinToString("\n")).apply()
+    }
+
+    // v54.31：關鍵字特價通知去重（同關注貨一樣：14 日清理，上限 500 條）
+    fun loadNotifiedKeywordSpecialSignatures(): Map<String, Long> {
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        val raw = prefs.getString("keyword_special_notified_signatures", "") ?: ""
+        val cutoff = System.currentTimeMillis() - 14L * 24 * 60 * 60 * 1000
+        return raw.lineSequence()
+            .mapNotNull { line ->
+                val sep = line.indexOf('|')
+                if (sep <= 0) null
+                else {
+                    val millis = line.substring(0, sep).toLongOrNull()
+                    val signature = line.substring(sep + 1)
+                    if (millis == null || signature.isBlank() || millis < cutoff) null
+                    else signature to millis
+                }
+            }
+            .toMap()
+    }
+
+    fun saveNotifiedKeywordSpecialSignatures(signatures: Map<String, Long>) {
+        val cutoff = System.currentTimeMillis() - 14L * 24 * 60 * 60 * 1000
+        val kept = signatures.entries
+            .filter { it.value >= cutoff }
+            .sortedByDescending { it.value }
+            .take(500)
+        val raw = kept.joinToString("\n") { "${it.value}|${it.key}" }
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        prefs.edit().putString("keyword_special_notified_signatures", raw).apply()
+    }
 }

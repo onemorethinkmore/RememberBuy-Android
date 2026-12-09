@@ -2850,7 +2850,9 @@ class ShoppingViewModel(
         PriceMonitorScheduler.syncSchedule(
             context = context,
             enabled = _priceMonitorNotificationsEnabled.value,
-            hasWatchedItems = list.isNotEmpty()
+            hasWatchedItems = list.isNotEmpty() ||
+                LocalShoppingStorage(context.applicationContext)
+                    .loadSubscribedKeywords().isNotEmpty()
         )
     }
 
@@ -2861,7 +2863,9 @@ class ShoppingViewModel(
         PriceMonitorScheduler.syncSchedule(
             context = context,
             enabled = _priceMonitorNotificationsEnabled.value,
-            hasWatchedItems = priceWatches.value.isNotEmpty()
+            hasWatchedItems = priceWatches.value.isNotEmpty() ||
+                LocalShoppingStorage(context.applicationContext)
+                    .loadSubscribedKeywords().isNotEmpty()
         )
     }
 
@@ -2871,7 +2875,9 @@ class ShoppingViewModel(
         PriceMonitorScheduler.syncSchedule(
             context = context,
             enabled = enabled,
-            hasWatchedItems = priceWatches.value.isNotEmpty()
+            hasWatchedItems = priceWatches.value.isNotEmpty() ||
+                LocalShoppingStorage(context.applicationContext)
+                    .loadSubscribedKeywords().isNotEmpty()
         )
     }
 

@@ -24,6 +24,7 @@ object PriceAlertNotifier {
     const val EXTRA_OPEN_PRICE_MONITOR = "extra_open_price_monitor"
     private const val SUMMARY_NOTIFICATION_ID = 4201
     private const val WATCH_SPECIALS_NOTIFICATION_ID = 4202
+    private const val KEYWORD_SPECIALS_NOTIFICATION_ID = 4203
 
     fun hasNotificationPermission(context: Context): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -144,10 +145,36 @@ object PriceAlertNotifier {
         context: Context,
         lines: List<String>,
         lang: AppLanguage = AppLanguage.ZH
+    ) = notifySpecialLines(
+        context, lines, lang,
+        title = Strings.watchSpecialsNotifyTitle(lang),
+        notificationId = WATCH_SPECIALS_NOTIFICATION_ID
+    )
+
+    /**
+     * v54.31：訂閱關鍵字出現喺今日特價清單嘅通知。
+     * lines 每行一件，例如「咖啡：雀巢咖啡 惠康 $42.90 買2件$80」。
+     */
+    fun notifyKeywordSpecials(
+        context: Context,
+        lines: List<String>,
+        lang: AppLanguage = AppLanguage.ZH
+    ) = notifySpecialLines(
+        context, lines, lang,
+        title = Strings.keywordSubsNotifyTitle(lang),
+        notificationId = KEYWORD_SPECIALS_NOTIFICATION_ID
+    )
+
+    private fun notifySpecialLines(
+        context: Context,
+        lines: List<String>,
+        lang: AppLanguage,
+        title: String,
+        notificationId: Int
     ) {
         if (lines.isEmpty()) return
         if (!hasNotificationPermission(context)) {
-            Log.d(TAG, "POST_NOTIFICATIONS permission not granted; skipping watch specials notification.")
+            Log.d(TAG, "POST_NOTIFICATIONS permission not granted; skipping specials notification.")
             return
         }
 
@@ -158,9 +185,8 @@ object PriceAlertNotifier {
             putExtra(EXTRA_OPEN_PRICE_MONITOR, true)
         }
         val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val pendingIntent = PendingIntent.getActivity(context, 4202, intent, pendingFlags)
+        val pendingIntent = PendingIntent.getActivity(context, notificationId, intent, pendingFlags)
 
-        val title = Strings.watchSpecialsNotifyTitle(lang)
         val body = lines.take(3).joinToString("；")
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -181,7 +207,7 @@ object PriceAlertNotifier {
 
         try {
             NotificationManagerCompat.from(context)
-                .notify(WATCH_SPECIALS_NOTIFICATION_ID, builder.build())
+                .notify(notificationId, builder.build())
         } catch (se: SecurityException) {
             Log.w(TAG, "Notification security exception", se)
         } catch (e: Exception) {

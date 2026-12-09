@@ -14,6 +14,7 @@ import com.example.data.repository.PriceHistoryStore
 import com.example.data.repository.PriceMonitorEngine
 import com.example.data.repository.ShoppingRepository
 import com.example.data.repository.SupermarketPriceRepository
+import com.example.data.repository.KeywordSpecialsMatcher
 import com.example.data.repository.WatchSpecialsMatcher
 import com.example.util.AppLanguage
 import java.util.Locale
@@ -40,7 +41,9 @@ class PriceMonitorWorker(
 
         val currentUid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull() ?: "guest_user"
         val watches = localStore.loadPriceWatches(currentUid)
-        if (watches.isEmpty()) {
+        // v54.31：訂閱關鍵字都要查，冇關注貨都唔可以提早走
+        val subscribedKeywords = localStore.loadSubscribedKeywords()
+        if (watches.isEmpty() && subscribedKeywords.isEmpty()) {
             return Result.success()
         }
 
@@ -85,9 +88,10 @@ class PriceMonitorWorker(
                 )
             }
 
-            // v54.24：關注貨品有特價即通知 — 同一輪 6 小時檢查入面，
-            // 拎今日特價清單（共用 OPW 6 小時快取）同關注貨配對，
+            // v54.24 關注貨品 + v54.31 訂閱關鍵字有特價即通知 — 同一輪
+            // 6 小時檢查入面拎一次今日特價清單（共用 OPW 6 小時快取），
             // 新配對先通知；本地簽名去重，同一優惠唔重複通知。
+            // 冇通知權限就成段唔做，唔會標記已通知。
             runCatching {
                 if (PriceAlertNotifier.hasNotificationPermission(applicationContext)) {
                     val lang = localStore.loadLanguage()
@@ -97,40 +101,79 @@ class PriceMonitorWorker(
                     val candidateWatches = batch.updatedItems.filter {
                         it.notifyOnPromo && it.id !in alreadyNotifiedWatchIds
                     }
-                    if (candidateWatches.isNotEmpty()) {
+                    if (candidateWatches.isNotEmpty() || subscribedKeywords.isNotEmpty()) {
                         val specials = SupermarketPriceRepository(applicationContext)
                             .loadTodaySpecials()
-                        val matches = WatchSpecialsMatcher.matchAll(candidateWatches, specials)
-                        val notified = localStore.loadNotifiedWatchSpecialSignatures()
-                            .toMutableMap()
-                        val fresh = matches.filter { it.signature !in notified }
-                        if (fresh.isNotEmpty()) {
-                            val lines = fresh.map { match ->
-                                val special = match.special
-                                val chainName = if (lang == AppLanguage.EN) {
-                                    if (special.chainCode == "PARKNSHOP") "PARKnSHOP" else "Wellcome"
-                                } else {
-                                    special.chainNameZh
-                                }
-                                val priceText = special.price?.let {
-                                    " $" + String.format(Locale.US, "%.2f", it)
-                                } ?: ""
-                                "${special.displayName} $chainName$priceText ${special.offerText}"
-                                    .trim()
+
+                        fun specialLine(
+                            special: com.example.data.model.TodaySpecial,
+                            prefix: String = ""
+                        ): String {
+                            val chainName = if (lang == AppLanguage.EN) {
+                                if (special.chainCode == "PARKNSHOP") "PARKnSHOP" else "Wellcome"
+                            } else {
+                                special.chainNameZh
                             }
-                            PriceAlertNotifier.notifyWatchSpecials(
-                                context = applicationContext,
-                                lines = lines,
-                                lang = lang
-                            )
-                            val now = System.currentTimeMillis()
-                            fresh.forEach { notified[it.signature] = now }
-                            localStore.saveNotifiedWatchSpecialSignatures(notified)
-                            Log.i(TAG, "Watch specials notified: ${fresh.size}")
+                            val priceText = special.price?.let {
+                                " $" + String.format(Locale.US, "%.2f", it)
+                            } ?: ""
+                            return "$prefix${special.displayName} $chainName$priceText ${special.offerText}"
+                                .trim()
+                        }
+
+                        // 關注貨（v54.24）
+                        val watchNotifiedSpecialKeys = mutableSetOf<String>()
+                        if (candidateWatches.isNotEmpty()) {
+                            val matches = WatchSpecialsMatcher.matchAll(candidateWatches, specials)
+                            val notified = localStore.loadNotifiedWatchSpecialSignatures()
+                                .toMutableMap()
+                            val fresh = matches.filter { it.signature !in notified }
+                            if (fresh.isNotEmpty()) {
+                                PriceAlertNotifier.notifyWatchSpecials(
+                                    context = applicationContext,
+                                    lines = fresh.map { specialLine(it.special) },
+                                    lang = lang
+                                )
+                                val now = System.currentTimeMillis()
+                                fresh.forEach {
+                                    notified[it.signature] = now
+                                    watchNotifiedSpecialKeys +=
+                                        "${it.special.chainCode}|${it.special.itemCode}"
+                                }
+                                localStore.saveNotifiedWatchSpecialSignatures(notified)
+                                Log.i(TAG, "Watch specials notified: ${fresh.size}")
+                            }
+                        }
+
+                        // 訂閱關鍵字（v54.31）；同一輪已用關注路徑通知過嘅
+                        // 商品唔再用關鍵字重複通知（亦唔標記，等下輪再算）
+                        if (subscribedKeywords.isNotEmpty()) {
+                            val matches = KeywordSpecialsMatcher
+                                .matchAll(subscribedKeywords, specials)
+                                .filter {
+                                    "${it.special.chainCode}|${it.special.itemCode}" !in
+                                        watchNotifiedSpecialKeys
+                                }
+                            val notified = localStore.loadNotifiedKeywordSpecialSignatures()
+                                .toMutableMap()
+                            val fresh = matches.filter { it.signature !in notified }
+                            if (fresh.isNotEmpty()) {
+                                PriceAlertNotifier.notifyKeywordSpecials(
+                                    context = applicationContext,
+                                    lines = fresh.map {
+                                        specialLine(it.special, prefix = "${it.keyword}：")
+                                    },
+                                    lang = lang
+                                )
+                                val now = System.currentTimeMillis()
+                                fresh.forEach { notified[it.signature] = now }
+                                localStore.saveNotifiedKeywordSpecialSignatures(notified)
+                                Log.i(TAG, "Keyword specials notified: ${fresh.size}")
+                            }
                         }
                     }
                 }
-            }.onFailure { e -> Log.w(TAG, "Watch specials check failed", e) }
+            }.onFailure { e -> Log.w(TAG, "Watch/keyword specials check failed", e) }
             Log.i(
                 TAG,
                 "Checked ${batch.checkedCount} watches (${batch.failedCount} failed), new deals=${batch.newlyTriggeredDeals.size}"
@@ -149,6 +192,7 @@ object PriceMonitorScheduler {
     fun syncSchedule(
         context: Context,
         enabled: Boolean,
+        // v54.31：有關注貨或者訂閱關鍵字都要照排程
         hasWatchedItems: Boolean
     ) {
         val workManager = WorkManager.getInstance(context.applicationContext)
