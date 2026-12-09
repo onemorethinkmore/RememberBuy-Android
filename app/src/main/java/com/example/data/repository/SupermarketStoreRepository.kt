@@ -173,8 +173,16 @@ private data class NominatimSearchItemDto(
 class SupermarketStoreRepository(private val context: Context) {
 
     companion object {
-        private const val CACHE_FILE_NAME = "hk_supermarket_stores_v4.json"
+        private const val CACHE_FILE_NAME = "hk_supermarket_stores_v5.json"
         private const val CACHE_TTL_MS = 7L * 24 * 60 * 60 * 1000L
+        // v54.30: incomplete fetches (a chain missing entirely) are kept
+        // in memory only for 6h and never written as a 7-day file cache,
+        // so the next map open retries instead of serving a poisoned set.
+        private const val INCOMPLETE_MEMORY_TTL_MS = 6L * 60 * 60 * 1000L
+        private const val FALLBACK_ASSET_NAME = "osm_fallback_759_kaibo.json"
+        // Below these live counts the bundled OSM snapshot tops the chain up.
+        private const val MIN_LIVE_759 = 10
+        private const val MIN_LIVE_KAIBO = 5
 
         private const val PNS_STORES_API_URL =
             "https://api.pns.hk/api/v2/pnshk/stores?fields=FULL&pageSize=1000&lang=zh_HK"
@@ -197,21 +205,37 @@ class SupermarketStoreRepository(private val context: Context) {
             "https://www.bestmart360.com/index.php?route=information/sale_address/getList"
         private const val DS_LOCATION_URL = "https://www.dsgroceries.com/location/"
 
+        // v54.30: overpass-api.de first — on 2026-12-09 it was the only
+        // instance that answered (mail.ru 504, kumi error page, de 502
+        // at capacity then 200 after ~44s queueing for the small query;
+        // private.coffee timed out at 40s so it is not listed).
         private val OVERPASS_ENDPOINTS = listOf(
-            "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
             "https://overpass-api.de/api/interpreter",
-            "https://overpass.kumi.systems/api/interpreter"
+            "https://overpass.kumi.systems/api/interpreter",
+            "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
         )
         // v54.27: five extra map chains. Their OSM shop tags vary
         // (真好城 is not tagged supermarket/convenience), so the extra
         // clauses accept any shop=* and classifyChain() filters precisely.
-        private const val OVERPASS_HK_QUERY = """
-            [out:json][timeout:25];
+        // v54.30: split in two. The old single 7-chain query plus a 16s
+        // read timeout meant Overpass almost never answered in time on
+        // device, so OSM-only 759/佳宝 showed zero stores. The small
+        // 759/佳宝 query runs in parallel with the main supplement query.
+        private const val OVERPASS_MAIN_QUERY = """
+            [out:json][timeout:45];
             (
               nwr["shop"~"supermarket|convenience|department_store|greengrocer"]["name"~"Wellcome|惠康|Market Place|PARKnSHOP|百佳|TASTE|FUSION|International|food le parc|3hreesixty",i](22.15,113.82,22.58,114.45);
               nwr["shop"~"supermarket|convenience|department_store|greengrocer"]["brand"~"Wellcome|惠康|Market Place|PARKnSHOP|百佳|TASTE|FUSION|International|food le parc|3hreesixty",i](22.15,113.82,22.58,114.45);
-              nwr["shop"]["name"~"優品360|Best Mart 360|759|阿信屋|真好城|大生生活超市|DS Groceries|佳宝食品|佳寶食品|Kai Bo",i](22.15,113.82,22.58,114.45);
-              nwr["shop"]["brand"~"優品360|Best Mart 360|759|阿信屋|真好城|大生生活超市|DS Groceries|佳宝食品|佳寶食品|Kai Bo",i](22.15,113.82,22.58,114.45);
+              nwr["shop"]["name"~"優品360|Best Mart 360|真好城|大生生活超市|DS Groceries",i](22.15,113.82,22.58,114.45);
+              nwr["shop"]["brand"~"優品360|Best Mart 360|真好城|大生生活超市|DS Groceries",i](22.15,113.82,22.58,114.45);
+            );
+            out center tags;
+        """
+        private const val OVERPASS_759_KAIBO_QUERY = """
+            [out:json][timeout:45];
+            (
+              nwr["shop"]["name"~"759|阿信屋|佳宝食品|佳寶食品|Kai Bo",i](22.15,113.82,22.58,114.45);
+              nwr["shop"]["brand"~"759|阿信屋|佳宝食品|佳寶食品|Kai Bo",i](22.15,113.82,22.58,114.45);
             );
             out center tags;
         """
@@ -231,8 +255,11 @@ class SupermarketStoreRepository(private val context: Context) {
 
         private val overpassClient: OkHttpClient by lazy {
             OkHttpClient.Builder()
-                .connectTimeout(8, TimeUnit.SECONDS)
-                .readTimeout(16, TimeUnit.SECONDS)
+                .connectTimeout(10, TimeUnit.SECONDS)
+                // v54.30: Overpass queues requests server-side; the small
+                // query took ~44s end-to-end on 2026-12-09. 16s read
+                // timeout guaranteed failure. fetchAll caps the wait.
+                .readTimeout(60, TimeUnit.SECONDS)
                 .followRedirects(true)
                 .build()
         }
@@ -265,6 +292,12 @@ class SupermarketStoreRepository(private val context: Context) {
         private val loadMutex = Mutex()
         @Volatile
         private var memoryCache: List<SupermarketStore>? = null
+        @Volatile
+        private var memoryCacheComplete: Boolean = false
+        @Volatile
+        private var memoryCacheAtMs: Long = 0L
+        @Volatile
+        private var bundledFallbackCache: List<SupermarketStore>? = null
 
         val HK_DISTRICT_ANCHORS = listOf(
             HkAreaAnchor("中西區", "Central & Western", 22.2819, 114.1588, 3500.0, isBroadDistrict = true),
@@ -1011,6 +1044,78 @@ class SupermarketStoreRepository(private val context: Context) {
             return score
         }
 
+        /** Chains with zero stores in [stores] (v54.30 cache honesty). */
+        internal fun missingChains(stores: List<SupermarketStore>): Set<SupermarketChain> {
+            val present = stores.map { it.chain }.toSet()
+            return SupermarketChain.values().filter { it !in present }.toSet()
+        }
+
+        /** Complete = every one of the 7 map chains has at least one store. */
+        internal fun isCompleteStoreSet(stores: List<SupermarketStore>): Boolean =
+            stores.isNotEmpty() && missingChains(stores).isEmpty()
+
+        /**
+         * v54.30: bundled OSM snapshot for the two OSM-only chains
+         * (759阿信屋 / 佳宝， snapshot 2026-12-09, ODbL). Parsed from
+         * assets/osm_fallback_759_kaibo.json; district/subDistrict are
+         * inferred like live OSM pins.
+         */
+        internal fun parseBundledFallbackJson(jsonText: String): List<SupermarketStore> {
+            if (jsonText.isBlank()) return emptyList()
+            val root = runCatching { genericMapAdapter.fromJson(jsonText) }.getOrNull()
+                ?: return emptyList()
+            val parsed = mutableListOf<SupermarketStore>()
+            for (item in anyMapList(root["stores"])) {
+                val chain = when (anyString(item["chain"])) {
+                    "STORE759" -> SupermarketChain.STORE759
+                    "KAIBO" -> SupermarketChain.KAIBO
+                    else -> continue
+                }
+                val lat = anyDouble(item["latitude"]) ?: continue
+                val lon = anyDouble(item["longitude"]) ?: continue
+                if (lat !in 22.10..22.62 || lon !in 113.78..114.50) continue
+                val nameZh = anyString(item["nameZh"]).ifBlank { defaultNameZh(chain) }
+                val address = anyString(item["address"])
+                parsed += SupermarketStore(
+                    id = anyString(item["id"]).ifBlank { "osm_snapshot_${chain.name}_$lat,$lon" },
+                    chain = chain,
+                    brandLabel = defaultBrandLabel(chain),
+                    nameZh = nameZh,
+                    nameEn = anyString(item["nameEn"]).ifBlank { defaultNameEn(chain) },
+                    district = inferHkDistrict(lat, lon),
+                    subDistrict = inferHkSubDistrict(lat, lon, address, nameZh),
+                    address = address,
+                    latitude = lat,
+                    longitude = lon,
+                    openingHours = anyString(item["openingHours"]),
+                    phone = anyString(item["phone"]),
+                    source = "osm_snapshot"
+                )
+            }
+            return parsed
+        }
+
+        /**
+         * Top up 759/佳宝 from the bundled snapshot when live Overpass
+         * returned none (or implausibly few). Live pins come first and
+         * deduplicateStores keeps the richer record per branch.
+         */
+        internal fun mergeBundledFallback(
+            stores: List<SupermarketStore>,
+            fallback: List<SupermarketStore>
+        ): List<SupermarketStore> {
+            if (fallback.isEmpty()) return stores
+            val need759 = stores.count { it.chain == SupermarketChain.STORE759 } < MIN_LIVE_759
+            val needKaibo = stores.count { it.chain == SupermarketChain.KAIBO } < MIN_LIVE_KAIBO
+            if (!need759 && !needKaibo) return stores
+            val topUp = fallback.filter {
+                (need759 && it.chain == SupermarketChain.STORE759) ||
+                    (needKaibo && it.chain == SupermarketChain.KAIBO)
+            }
+            if (topUp.isEmpty()) return stores
+            return deduplicateStores(stores + topUp)
+        }
+
         internal fun findNearestByChain(
             stores: List<SupermarketStore>,
             userLat: Double,
@@ -1047,25 +1152,45 @@ class SupermarketStoreRepository(private val context: Context) {
         withContext(Dispatchers.IO) {
             loadMutex.withLock {
                 if (!forceRefresh) {
-                    memoryCache?.takeIf { it.isNotEmpty() }?.let {
-                        return@withLock Result.success(it)
+                    memoryCache?.takeIf { it.isNotEmpty() }?.let { cached ->
+                        // Complete sets serve for the session; incomplete
+                        // sets expire after 6h so a later map open retries.
+                        val ageMs = System.currentTimeMillis() - memoryCacheAtMs
+                        if (memoryCacheComplete || ageMs <= INCOMPLETE_MEMORY_TTL_MS) {
+                            return@withLock Result.success(cached)
+                        }
                     }
-                    readCacheIfFresh(ignoreExpiry = false)?.takeIf { it.isNotEmpty() }?.let { cached ->
-                        memoryCache = cached
-                        return@withLock Result.success(cached)
-                    }
+                    readCacheIfFresh(ignoreExpiry = false)
+                        ?.takeIf { isCompleteStoreSet(it) }
+                        ?.let { cached ->
+                            val merged = mergeBundledFallback(cached, loadBundledFallback())
+                            memoryCache = merged
+                            memoryCacheComplete = true
+                            memoryCacheAtMs = System.currentTimeMillis()
+                            return@withLock Result.success(merged)
+                        }
                 }
 
                 val fetched = fetchAllStoresFromNetwork()
                 if (fetched.isNotEmpty()) {
-                    memoryCache = fetched
-                    writeCache(fetched)
-                    return@withLock Result.success(fetched)
+                    // Completeness is judged on the LIVE set, before the
+                    // bundled 759/佳宝 snapshot tops it up for display.
+                    val complete = isCompleteStoreSet(fetched)
+                    val merged = mergeBundledFallback(fetched, loadBundledFallback())
+                    memoryCache = merged
+                    memoryCacheComplete = complete
+                    memoryCacheAtMs = System.currentTimeMillis()
+                    // Only complete live sets earn the 7-day file cache.
+                    if (complete) writeCache(merged)
+                    return@withLock Result.success(merged)
                 }
 
                 readCacheIfFresh(ignoreExpiry = true)?.takeIf { it.isNotEmpty() }?.let { stale ->
-                    memoryCache = stale
-                    return@withLock Result.success(stale)
+                    val merged = mergeBundledFallback(stale, loadBundledFallback())
+                    memoryCache = merged
+                    memoryCacheComplete = isCompleteStoreSet(stale)
+                    memoryCacheAtMs = System.currentTimeMillis()
+                    return@withLock Result.success(merged)
                 }
 
                 Result.failure(Exception("無法取得全港超市分店資料，請檢查網絡連線"))
@@ -1123,7 +1248,8 @@ class SupermarketStoreRepository(private val context: Context) {
                     subDistrict = updatedSub
                 )
                 memoryCache = memoryCache?.map { if (it.id == store.id) updated else it }
-                memoryCache?.let { writeCache(it) }
+                // Never persist an incomplete set as the 7-day cache.
+                if (memoryCacheComplete) memoryCache?.let { writeCache(it) }
                 updated
             } else {
                 store
@@ -1165,7 +1291,8 @@ class SupermarketStoreRepository(private val context: Context) {
         val jhcDeferred = async { fetchFromJhcApi() }
         val bestMartDeferred = async { fetchFromBestMartApi() }
         val dsDeferred = async { fetchFromDsGroceries() }
-        val overpassDeferred = async { fetchFromOverpass() }
+        val overpassMainDeferred = async { fetchFromOverpass(OVERPASS_MAIN_QUERY) }
+        val overpass759KaiboDeferred = async { fetchFromOverpass(OVERPASS_759_KAIBO_QUERY) }
         val pnsDeferred = async {
             val apiStores = fetchFromPnsApi()
             if (apiStores.isNotEmpty()) apiStores else fetchFromPnsWebView()
@@ -1177,14 +1304,20 @@ class SupermarketStoreRepository(private val context: Context) {
         val jhcStores = jhcDeferred.await()
         val bestMartStores = bestMartDeferred.await()
         val dsStores = dsDeferred.await()
-        val overpassStores = overpassDeferred.await()
+        // Cap the Overpass wait so a queued server cannot hang the map;
+        // the bundled snapshot covers 759/佳宝 if the small query loses.
+        val overpassStores = withTimeoutOrNull(35_000L) { overpassMainDeferred.await() }
+            .orEmpty()
+        val overpass759KaiboStores =
+            withTimeoutOrNull(35_000L) { overpass759KaiboDeferred.await() }.orEmpty()
 
         // Official sources come first so their full addresses & phone
         // numbers take precedence; OSM supplements every chain and is the
         // only pin source for 759阿信屋 / 佳宝 (see locator notes above).
         deduplicateStores(
             wellcomeStores + mpStores + pnsStores +
-                jhcStores + bestMartStores + dsStores + overpassStores
+                jhcStores + bestMartStores + dsStores +
+                overpass759KaiboStores + overpassStores
         )
     }
 
@@ -1300,11 +1433,11 @@ class SupermarketStoreRepository(private val context: Context) {
         }.getOrDefault(emptyList())
     }
 
-    private fun fetchFromOverpass(): List<SupermarketStore> {
+    private fun fetchFromOverpass(query: String): List<SupermarketStore> {
         for (endpoint in OVERPASS_ENDPOINTS) {
             val result = runCatching {
                 val body = FormBody.Builder()
-                    .add("data", OVERPASS_HK_QUERY.trimIndent())
+                    .add("data", query.trimIndent())
                     .build()
                 val req = Request.Builder()
                     .url(endpoint)
@@ -1436,6 +1569,16 @@ class SupermarketStoreRepository(private val context: Context) {
         } ?: return emptyList()
 
         return parsePnsStoresJson(jsonText)
+    }
+
+    /** Bundled 759/佳宝 OSM snapshot from assets (v54.30), parsed once. */
+    private fun loadBundledFallback(): List<SupermarketStore> {
+        bundledFallbackCache?.let { return it }
+        val parsed = runCatching {
+            context.assets.open(FALLBACK_ASSET_NAME).bufferedReader().use { it.readText() }
+        }.getOrNull()?.let { parseBundledFallbackJson(it) }.orEmpty()
+        bundledFallbackCache = parsed
+        return parsed
     }
 
     private fun cacheFile(): File = File(context.filesDir, CACHE_FILE_NAME)

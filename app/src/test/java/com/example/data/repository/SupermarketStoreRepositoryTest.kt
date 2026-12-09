@@ -430,4 +430,80 @@ class SupermarketStoreRepositoryTest {
         assertEquals("wel_near", rec.nearestWellcome!!.first.id)
         assertTrue(distanceMetersBetween(userLat, userLon, 22.3185, 114.1690) < 200.0)
     }
+
+    // v54.30: bundled 759/佳宝 snapshot + cache completeness
+    private fun store(chain: SupermarketChain, id: String, lat: Double, lon: Double) =
+        SupermarketStore(
+            id = id, chain = chain, brandLabel = chain.name,
+            nameZh = chain.name, nameEn = chain.name, district = "油尖旺區",
+            address = "旺角", latitude = lat, longitude = lon, source = "osm"
+        )
+
+    @Test
+    fun parseBundledFallbackJson_parses759AndKaiboOnly() {
+        val json = """
+            {"snapshotDate":"2026-12-09","stores":[
+              {"id":"osm_node_1","chain":"STORE759","nameZh":"759阿信屋","nameEn":"759 Store",
+               "address":"旺角彌敦道1號","latitude":22.32,"longitude":114.17,
+               "openingHours":"","phone":""},
+              {"id":"osm_node_2","chain":"KAIBO","nameZh":"佳宝食品超級市場","nameEn":"Kai Bo",
+               "address":"","latitude":22.33,"longitude":114.16,"openingHours":"","phone":""},
+              {"id":"x","chain":"WELLCOME","nameZh":"惠康","nameEn":"Wellcome",
+               "address":"","latitude":22.32,"longitude":114.17,"openingHours":"","phone":""}
+            ]}
+        """.trimIndent()
+        val parsed = SupermarketStoreRepository.parseBundledFallbackJson(json)
+        assertEquals(2, parsed.size)
+        assertEquals(
+            setOf(SupermarketChain.STORE759, SupermarketChain.KAIBO),
+            parsed.map { it.chain }.toSet()
+        )
+        assertTrue(parsed.all { it.source == "osm_snapshot" })
+        assertTrue(parsed.all { it.district.isNotBlank() })
+    }
+
+    @Test
+    fun mergeBundledFallback_topsUpMissingChainsAndDedups() {
+        val live = listOf(store(SupermarketChain.PARKNSHOP, "pns1", 22.32, 114.17))
+        val fallback = listOf(
+            store(SupermarketChain.STORE759, "osm_node_1", 22.3201, 114.1701),
+            store(SupermarketChain.KAIBO, "osm_node_2", 22.33, 114.16)
+        )
+        val merged = SupermarketStoreRepository.mergeBundledFallback(live, fallback)
+        assertEquals(3, merged.size)
+        assertEquals(1, merged.count { it.chain == SupermarketChain.STORE759 })
+        assertEquals(1, merged.count { it.chain == SupermarketChain.KAIBO })
+
+        // Live pin at the same spot as a snapshot pin: no duplicate branch.
+        val live759 = listOf(store(SupermarketChain.STORE759, "live759", 22.3201, 114.1701))
+        val deduped = SupermarketStoreRepository.mergeBundledFallback(live759, fallback)
+        assertEquals(1, deduped.count { it.chain == SupermarketChain.STORE759 })
+    }
+
+    @Test
+    fun mergeBundledFallback_skipsWhenLiveCountsHealthy() {
+        val live = (1..12).map {
+            store(SupermarketChain.STORE759, "s$it", 22.30 + it * 0.01, 114.10 + it * 0.01)
+        } + (1..6).map {
+            store(SupermarketChain.KAIBO, "k$it", 22.25 + it * 0.01, 114.05 + it * 0.01)
+        }
+        val fallback = listOf(store(SupermarketChain.STORE759, "snap", 22.32, 114.17))
+        val merged = SupermarketStoreRepository.mergeBundledFallback(live, fallback)
+        assertEquals(live.size, merged.size)
+    }
+
+    @Test
+    fun isCompleteStoreSet_requiresAllSevenChains() {
+        val six = SupermarketChain.values()
+            .filter { it != SupermarketChain.KAIBO }
+            .mapIndexed { i, chain -> store(chain, "c$i", 22.30 + i * 0.01, 114.10) }
+        assertEquals(
+            setOf(SupermarketChain.KAIBO),
+            SupermarketStoreRepository.missingChains(six)
+        )
+        assertTrue(!SupermarketStoreRepository.isCompleteStoreSet(six))
+        val seven = six + store(SupermarketChain.KAIBO, "k", 22.40, 114.10)
+        assertTrue(SupermarketStoreRepository.isCompleteStoreSet(seven))
+        assertTrue(!SupermarketStoreRepository.isCompleteStoreSet(emptyList()))
+    }
 }
