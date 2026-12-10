@@ -69,10 +69,18 @@ fun StoreBrowseDialog(
     onDismiss: () -> Unit
 ) {
     var selectedStore by remember { mutableStateOf<String?>(null) }
+    // v54.37：只計現有清單、未買嘅商品。fetchAllItemsOnce 攞晒 users/{uid}/items，
+    // 包括已買咗同已刪清單嘅孤兒商品，之前直接 count 會令「未指定店舖」虛高
+    // （Wong 證實：現清單得 1 張 1 件，未指定卻顯示 36 件）。孤兒商品留喺
+    // Firestore 唔刪，只係呢度唔計。
+    val liveListIds = remember(allLists) { allLists.map { it.id }.toSet() }
+    val countedItems = remember(allItems, liveListIds) {
+        allItems.filter { !it.isPurchased && it.listId in liveListIds }
+    }
     val storeItems: List<ShoppingItem> = when (val sel = selectedStore) {
         null -> emptyList()
-        "" -> allItems.filter { it.storeName.isBlank() }
-        else -> allItems.filter { it.storeName == sel }
+        "" -> countedItems.filter { it.storeName.isBlank() }
+        else -> countedItems.filter { it.storeName == sel }
     }
 
     StandardNavDialog(
@@ -119,6 +127,14 @@ fun StoreBrowseDialog(
             }
         }
 
+        // v54.37：計數說明 — 現有清單、未買嘅商品
+        Text(
+            text = if (lang == AppLanguage.EN) "Current lists · not bought yet" else "現有清單 · 未買",
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
+            color = WarmSandSubtext,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp)
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -129,7 +145,7 @@ fun StoreBrowseDialog(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 storeTags.forEach { tag ->
-                    val count = allItems.count { it.storeName == tag.name }
+                    val count = countedItems.count { it.storeName == tag.name }
                     val color = Color(android.graphics.Color.parseColor(tag.displayColorHex()))
                     Surface(
                         shape = RoundedCornerShape(14.dp),
@@ -168,7 +184,7 @@ fun StoreBrowseDialog(
                     }
                 }
 
-                val unassigned = allItems.count { it.storeName.isBlank() }
+                val unassigned = countedItems.count { it.storeName.isBlank() }
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = if (selectedStore == "") Color(0xFF868E96).copy(alpha = 0.18f) else DarkCardElevated,

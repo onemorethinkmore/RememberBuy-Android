@@ -22,6 +22,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -153,15 +155,17 @@ fun ExpiryReminderBanner(
         }
     }
 
+    // v54.37：實色卡底，同價格追蹤卡一致（14dp 圓角、0dp 陰影、DarkCardSurface
+    // token：淺色白色、暗黑深色卡面）。之前 12% 透明底壓住超市相，橙色字睇唔清。
     Box(
         modifier = modifier
             .fillMaxWidth()
             .techoCardStyle(
-                cornerRadius = 16.dp,
-                elevation = 5.dp,
-                containerColor = accentColor.copy(alpha = 0.12f),
+                cornerRadius = 14.dp,
+                elevation = 0.dp,
+                containerColor = DarkCardSurface,
                 borderColor = accentColor,
-                borderWidth = 1.3.dp
+                borderWidth = 1.4.dp
             )
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
             .testTag("expiry_reminder_banner")
@@ -191,7 +195,7 @@ fun ExpiryReminderBanner(
                 Text(
                     text = headline,
                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
-                    color = accentColor
+                    color = WarmIvoryText
                 )
                 if (sampleNames.isNotEmpty()) {
                     Text(
@@ -1638,6 +1642,7 @@ fun CategoryAisleCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GroceryAisleItemRow(
     item: ShoppingItem,
@@ -1662,59 +1667,61 @@ private fun GroceryAisleItemRow(
         label = "item_row_bg"
     )
 
-    Row(
+    // v54.37 portrait redesign: name gets the full width (2 lines), chips/price
+    // on their own wrapping row, offer pill full-width below, and stepper +
+    // actions share one tidy bottom row with the date. Nothing removed.
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(rowBg)
             .clickable { onTogglePurchased() }
-            .padding(horizontal = 10.dp, vertical = 10.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
             .testTag("item_card_${item.id}"),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Tactile circular check target
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clickable { onTogglePurchased() }
-                .testTag("checkbox_${item.id}"),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top
         ) {
+            // Tactile circular check target
             Box(
                 modifier = Modifier
-                    .size(25.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (item.isPurchased) CatProduceColors.accent
-                        else Color.White
-                    )
-                    .border(
-                        width = 1.8.dp,
-                        color = if (item.isPurchased) CatProduceColors.accent else categoryAccent,
-                        shape = CircleShape
-                    ),
+                    .size(44.dp)
+                    .clickable { onTogglePurchased() }
+                    .testTag("checkbox_${item.id}"),
                 contentAlignment = Alignment.Center
             ) {
-                if (item.isPurchased) {
-                    Icon(
-                        imageVector = LucideIcons.Check,
-                        contentDescription = Strings.purchasedTag(lang),
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp)
-                    )
+                Box(
+                    modifier = Modifier
+                        .size(25.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (item.isPurchased) CatProduceColors.accent
+                            else Color.White
+                        )
+                        .border(
+                            width = 1.8.dp,
+                            color = if (item.isPurchased) CatProduceColors.accent else categoryAccent,
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (item.isPurchased) {
+                        Icon(
+                            imageVector = LucideIcons.Check,
+                            contentDescription = Strings.purchasedTag(lang),
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(4.dp))
 
-        // Item Title, Unit/Price/Notes, Date
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
+            // Name: full remaining width, up to 2 lines (was 1 line, truncated)
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -1726,7 +1733,7 @@ private fun GroceryAisleItemRow(
                         fontSize = 16.sp
                     ),
                     color = if (item.isPurchased) WarmSandSubtext.copy(alpha = 0.65f) else WarmIvoryText,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
@@ -1744,86 +1751,217 @@ private fun GroceryAisleItemRow(
                     }
                 }
             }
+        }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+        // Chips + price: wraps instead of squeezing the name (was one crowded row)
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 48.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (item.isPurchased) Color(0xFF868E96).copy(alpha = 0.14f) else categoryAccent.copy(alpha = 0.14f),
+                border = BorderStroke(
+                    0.8.dp,
+                    if (item.isPurchased) Color(0xFF868E96).copy(alpha = 0.45f) else categoryAccent.copy(alpha = 0.5f)
+                )
             ) {
-                // Compact Category Icon Badge
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (item.isPurchased) Color(0xFF868E96).copy(alpha = 0.14f) else categoryAccent.copy(alpha = 0.14f),
-                    border = BorderStroke(
-                        0.8.dp,
-                        if (item.isPurchased) Color(0xFF868E96).copy(alpha = 0.45f) else categoryAccent.copy(alpha = 0.5f)
-                    )
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Icon(
-                            imageVector = Strings.categoryIcon(item.category),
-                            contentDescription = Strings.category(item.category, lang),
-                            tint = if (item.isPurchased) Color(0xFF868E96) else categoryDeep,
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Text(
-                            text = Strings.category(item.category, lang),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                            color = if (item.isPurchased) Color(0xFF868E96) else categoryDeep
-                        )
-                    }
-                }
-
-                // Bright solid category-colored Quantity + Unit pill (gray when purchased)
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (item.isPurchased) Color(0xFF868E96) else categoryAccent
-                ) {
-                    Text(
-                        text = "${item.quantity} ${Strings.unit(item.unit, lang)}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    Icon(
+                        imageVector = Strings.categoryIcon(item.category),
+                        contentDescription = Strings.category(item.category, lang),
+                        tint = if (item.isPurchased) Color(0xFF868E96) else categoryDeep,
+                        modifier = Modifier.size(11.dp)
                     )
-                }
-
-                // 店舖標籤（v54.24 價格牌形；底色跟店舖代表色，已購變灰）
-                if (item.storeName.isNotBlank()) {
-                    val storeColorHex = storeTags.firstOrNull { it.name == item.storeName }?.displayColorHex() ?: "#868E96"
-                    StoreTagBadge(
-                        text = item.storeName,
-                        backgroundColor = if (item.isPurchased) Color(0xFF868E96)
-                            else Color(android.graphics.Color.parseColor(storeColorHex)),
-                        fontSize = 11.sp,
-                        height = 24.dp
-                    )
-                }
-
-                if (item.price != null && item.price > 0) {
-                    val total = (item.price * item.quantity).toInt()
                     Text(
-                        text = "HK$$total",
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
-                        color = if (item.isPurchased) WarmSandSubtext.copy(alpha = 0.65f) else categoryDeep
-                    )
-                }
-
-                if (item.notes.isNotBlank()) {
-                    Text(
-                        text = "• ${item.notes}",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                        color = WarmSandSubtext,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        text = Strings.category(item.category, lang),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                        color = if (item.isPurchased) Color(0xFF868E96) else categoryDeep
                     )
                 }
             }
 
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (item.isPurchased) Color(0xFF868E96) else categoryAccent
+            ) {
+                Text(
+                    text = "${item.quantity} ${Strings.unit(item.unit, lang)}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                )
+            }
+
+            if (item.storeName.isNotBlank()) {
+                val storeColorHex = storeTags.firstOrNull { it.name == item.storeName }?.displayColorHex() ?: "#868E96"
+                StoreTagBadge(
+                    text = item.storeName,
+                    backgroundColor = if (item.isPurchased) Color(0xFF868E96)
+                        else Color(android.graphics.Color.parseColor(storeColorHex)),
+                    fontSize = 11.sp,
+                    height = 24.dp
+                )
+            }
+
+            if (item.notes.isNotBlank()) {
+                Text(
+                    text = "• ${item.notes}",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    color = WarmSandSubtext,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (item.price != null && item.price > 0) {
+                val total = (item.price * item.quantity).toInt()
+                Text(
+                    text = "HK$$total",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
+                    color = if (item.isPurchased) WarmSandSubtext.copy(alpha = 0.65f) else categoryDeep
+                )
+            }
+        }
+
+        // v54.16 cheapest-nearby line (unchanged behaviour)
+        if (cheapestNearbyLine != null && !item.isPurchased) {
             Row(
+                modifier = Modifier
+                    .padding(start = 48.dp)
+                    .clip(RoundedCornerShape(50))
+                    .clickable { onCheapestNearbyClick?.invoke() }
+                    .testTag("cheapest_nearby_${item.id}"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = LucideIcons.MapPin,
+                    contentDescription = Strings.cheapestNearbyPrefix(lang),
+                    tint = EmeraldSolid,
+                    modifier = Modifier.size(12.dp)
+                )
+                Text(
+                    text = buildString {
+                        append(Strings.cheapestNearbyPrefix(lang))
+                        append("：")
+                        append(chainTitle(cheapestNearbyLine.chain, lang))
+                        append(" ")
+                        append(formatShortPrice(cheapestNearbyLine.price))
+                        cheapestNearbyLine.distanceMeters?.let {
+                            append(" · ")
+                            append(formatKmDistance(it))
+                        }
+                    },
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = EmeraldSolid,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        val expiryLabel = item.formatExpiryLabel(isEnglish = lang == AppLanguage.EN)
+        if (expiryLabel != null) {
+            val expiryStatus = item.expiryStatus()
+            val isUrgent = !item.isPurchased && (expiryStatus == ExpiryStatus.EXPIRED || expiryStatus == ExpiryStatus.EXPIRING_SOON)
+            val badgeBg = when {
+                !item.isPurchased && expiryStatus == ExpiryStatus.EXPIRED -> CrimsonSolid
+                !item.isPurchased && expiryStatus == ExpiryStatus.EXPIRING_SOON -> AmberSolid
+                else -> DarkCardElevated
+            }
+            val badgeContentColor = if (isUrgent) Color.White else WarmSandSubtext
+
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = badgeBg,
+                border = if (!isUrgent) BorderStroke(0.8.dp, DarkWarmBorder) else null,
+                modifier = Modifier
+                    .padding(start = 48.dp)
+                    .testTag("item_expiry_badge_${item.id}")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.Clock,
+                        contentDescription = null,
+                        tint = badgeContentColor,
+                        modifier = Modifier.size(11.dp)
+                    )
+                    Text(
+                        text = expiryLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isUrgent) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        color = badgeContentColor
+                    )
+                }
+            }
+        }
+
+        // Offer pill: full width, wraps to 2 lines, never cut mid-text (was 1 line)
+        if (matchedDeal != null && !item.isPurchased) {
+            val dealText = matchedDeal.alertSummary?.takeIf { it.isNotBlank() }
+                ?: Strings.promoDealTag(lang)
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = StampApricot,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onDealBadgeClick?.invoke(matchedDeal) }
+                    .testTag("item_promo_badge_${item.id}")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.Tag,
+                        contentDescription = Strings.promoDealTag(lang),
+                        tint = Color.White,
+                        modifier = Modifier.size(11.dp)
+                    )
+                    Text(
+                        text = dealText,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        // Bottom row: date (left) + stepper + store/edit/delete (right), one line
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -1836,7 +1974,9 @@ private fun GroceryAisleItemRow(
                 Text(
                     text = item.formatCreatedDate(isEnglish = lang == AppLanguage.EN),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
-                    color = WarmSandSubtext.copy(alpha = 0.7f)
+                    color = WarmSandSubtext.copy(alpha = 0.7f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (item.updatedByName.isNotBlank()) {
                     Text(
@@ -1844,134 +1984,11 @@ private fun GroceryAisleItemRow(
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
                         color = OceanBlueSolid,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                }
-            }
-
-            // v54.16 「附近邊間最平」：有格價資料先顯示（已購隱藏，同特價徽章一樣），撳落去開比較表
-            if (cheapestNearbyLine != null && !item.isPurchased) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable { onCheapestNearbyClick?.invoke() }
-                        .testTag("cheapest_nearby_${item.id}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = LucideIcons.MapPin,
-                        contentDescription = Strings.cheapestNearbyPrefix(lang),
-                        tint = EmeraldSolid,
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Text(
-                        text = buildString {
-                            append(Strings.cheapestNearbyPrefix(lang))
-                            append("：")
-                            append(chainTitle(cheapestNearbyLine.chain, lang))
-                            append(" ")
-                            append(formatShortPrice(cheapestNearbyLine.price))
-                            cheapestNearbyLine.distanceMeters?.let {
-                                append(" · ")
-                                append(formatKmDistance(it))
-                            }
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = EmeraldSolid,
-                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            val expiryLabel = item.formatExpiryLabel(isEnglish = lang == AppLanguage.EN)
-            if (expiryLabel != null) {
-                val expiryStatus = item.expiryStatus()
-                val isUrgent = !item.isPurchased && (expiryStatus == ExpiryStatus.EXPIRED || expiryStatus == ExpiryStatus.EXPIRING_SOON)
-                val badgeBg = when {
-                    !item.isPurchased && expiryStatus == ExpiryStatus.EXPIRED -> CrimsonSolid
-                    !item.isPurchased && expiryStatus == ExpiryStatus.EXPIRING_SOON -> AmberSolid
-                    else -> DarkCardElevated
-                }
-                val badgeContentColor = if (isUrgent) Color.White else WarmSandSubtext
-
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = badgeBg,
-                    border = if (!isUrgent) BorderStroke(0.8.dp, DarkWarmBorder) else null,
-                    modifier = Modifier.testTag("item_expiry_badge_${item.id}")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = LucideIcons.Clock,
-                            contentDescription = null,
-                            tint = badgeContentColor,
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Text(
-                            text = expiryLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.5.sp,
-                                fontWeight = if (isUrgent) FontWeight.Bold else FontWeight.Medium
-                            ),
-                            color = badgeContentColor
-                        )
-                    }
-                }
-            }
-
-            if (matchedDeal != null && !item.isPurchased) {
-                val dealText = matchedDeal.alertSummary?.takeIf { it.isNotBlank() }
-                    ?: Strings.promoDealTag(lang)
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = StampApricot,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable { onDealBadgeClick?.invoke(matchedDeal) }
-                        .testTag("item_promo_badge_${item.id}")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = LucideIcons.Tag,
-                            contentDescription = Strings.promoDealTag(lang),
-                            tint = Color.White,
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Text(
-                            text = dealText,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-
-        // Right controls: Circular Stepper buttons + Circular Store / Edit / Delete buttons
-        Column(
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(5.dp),
-            modifier = Modifier.padding(start = 4.dp)
-        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
