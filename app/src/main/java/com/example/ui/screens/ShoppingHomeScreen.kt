@@ -11,7 +11,6 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -104,6 +103,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
+import com.example.ExpenseStatsActivity
 import com.example.R
 import com.example.backup.GoogleDriveAuthManager
 import com.example.data.model.ExpiryStatus
@@ -222,6 +222,9 @@ fun ShoppingHomeScreen(
     viewModel: ShoppingViewModel,
     openPriceMonitorSignal: Boolean = false,
     onConsumedOpenPriceMonitor: () -> Unit = {},
+    // v54.42：由開支統計新視窗空狀態掃收據掣返嚟開收據掃描
+    openReceiptScanSignal: Boolean = false,
+    onConsumedOpenReceiptScan: () -> Unit = {},
     onOpenStorageInventory: () -> Unit = {},
     onSignOut: () -> Unit
 ) {
@@ -293,8 +296,9 @@ fun ShoppingHomeScreen(
     var showLowStockDialog by remember { mutableStateOf(false) }
     // v54.26：外觀設定（暗黑模式 + 自訂主色）
     var showAppearanceDialog by remember { mutableStateOf(false) }
-    // v54.29：開支統計頁（入口係現有頂欄 icon 行新增嘅柱圖 icon）；取代內容區，首頁狀態保留
-    var showExpenseStats by remember { mutableStateOf(false) }
+    // v54.29：開支統計頁（入口係現有頂欄 icon 行新增嘅柱圖 icon）；
+    // v54.42：改為獨立新視窗 ExpenseStatsActivity，唔再係主頁入面嘅全屏 overlay
+    // （v54.41 嗰個冚住 Scaffold 嘅 overlay 已拆走）。
     // v54.31：關鍵字特價訂閱（入口係現有頂欄 icon 行新增嘅鈴 icon）
     var showKeywordSubsDialog by remember { mutableStateOf(false) }
     // v54.32：會員卡錢包（入口係現有頂欄 icon 行新增嘅錢包 icon）
@@ -303,9 +307,6 @@ fun ShoppingHomeScreen(
         mutableStateOf(
             LocalShoppingStorage(context.applicationContext).loadSubscribedKeywords()
         )
-    }
-    LaunchedEffect(showExpenseStats) {
-        if (showExpenseStats) viewModel.refreshReceiptHistory(context)
     }
     var pendingStorageEditItemId by remember { mutableStateOf<String?>(null) }
     var showAboutDialog by remember { mutableStateOf(false) }
@@ -560,6 +561,14 @@ fun ShoppingHomeScreen(
     fun openReceiptScanChooser() {
         viewModel.warmUpReceiptScan(context)
         showReceiptSourcePickerDialog = true
+    }
+
+    // v54.42：由開支統計新視窗空狀態掃收據掣返嚟，開收據掃描來源選擇
+    LaunchedEffect(openReceiptScanSignal) {
+        if (openReceiptScanSignal) {
+            openReceiptScanChooser()
+            onConsumedOpenReceiptScan()
+        }
     }
 
     LaunchedEffect(imageScanState) {
@@ -869,8 +878,7 @@ fun ShoppingHomeScreen(
         }
     )
 
-    // v54.41：開支統計係獨立全屏頁，冚住成個 Scaffold（包括 bottom bar 同 FAB），
-    // 所以放喺 Backdrop 外面、呢個最頂層 Box（v54.35 起已有自己嘅頂欄＋返回）。
+    // v54.42：開支統計已搬去獨立新視窗 ExpenseStatsActivity，主頁唔再有全屏 overlay。
     Box(modifier = Modifier.fillMaxSize()) {
         SupermarketAisleBackdrop {
         Scaffold(
@@ -878,8 +886,7 @@ fun ShoppingHomeScreen(
             // v54.40：成行頂部導覽列移到底部做 bottom bar；icon 順序、顏色、badge、撳掣行為原封不動，只係位置變咗。
             // Scaffold 嘅 innerPadding 會自動包埋 bottom bar 高度，內容唔會俾條 bar 遮住；navigationBarsPadding 令條 bar 唔會跌入手勢操作列下面。
             bottomBar = {
-                // v54.41：開支統計全屏頁開住嗰陣唔畫 bottom bar（FAB 本身已有 !showExpenseStats 條件）。
-                if (!showExpenseStats) {
+                // v54.42：開支統計改為獨立新視窗，唔再冚住主頁，bottom bar 恆常顯示。
                 Column(modifier = Modifier.navigationBarsPadding()) {
                     HorizontalDivider(thickness = 1.dp, color = DarkWarmBorder.copy(alpha = 0.85f))
                     TopAppBar(
@@ -946,9 +953,14 @@ fun ShoppingHomeScreen(
                                 }
                             }
 
-                            // 0b. Expense Stats 開支統計 (v54.29，新 icon 加入現有導覽列，收據掃描隔籬；再撳返首頁)
+                            // 0b. Expense Stats 開支統計 (v54.29，新 icon 加入現有導覽列，收據掃描隔籬；
+                            // v54.42：開獨立新視窗 ExpenseStatsActivity，唔再係主頁 overlay）
                             IconButton(
-                                onClick = { showExpenseStats = !showExpenseStats },
+                                onClick = {
+                                    context.startActivity(
+                                        Intent(context, ExpenseStatsActivity::class.java)
+                                    )
+                                },
                                 modifier = Modifier
                                     .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_expense_stats_btn")
@@ -957,11 +969,7 @@ fun ShoppingHomeScreen(
                                     modifier = Modifier
                                         .size(29.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFFE31837))
-                                        .then(
-                                            if (showExpenseStats) Modifier.border(2.dp, WarmIvoryText, CircleShape)
-                                            else Modifier
-                                        ),
+                                        .background(Color(0xFFE31837)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -1529,12 +1537,14 @@ fun ShoppingHomeScreen(
                                         },
                                         modifier = Modifier.testTag("menu_receipt_history")
                                     )
-                                    // 0c. Expense Stats 開支統計 (v54.29，鏡像頂欄新 icon)
+                                    // 0c. Expense Stats 開支統計 (v54.29，鏡像頂欄新 icon；v54.42 開新視窗）
                                     DropdownMenuItem(
                                         text = { Text(Strings.expenseTitle(currentLanguage)) },
                                         onClick = {
                                             showMenu = false
-                                            showExpenseStats = true
+                                            context.startActivity(
+                                                Intent(context, ExpenseStatsActivity::class.java)
+                                            )
                                         },
                                         leadingIcon = {
                                             Box(
@@ -2038,10 +2048,9 @@ fun ShoppingHomeScreen(
                         )
                     )
                 }
-                }
             },
             floatingActionButton = {
-                if (!showExpenseStats) ExtendedFloatingActionButton(
+                ExtendedFloatingActionButton(
                     onClick = {
                         if (allLists.isEmpty()) {
                             Toast.makeText(context, Strings.createListFirstPrompt(currentLanguage), Toast.LENGTH_LONG).show()
@@ -3182,19 +3191,6 @@ fun ShoppingHomeScreen(
         }
         }
 
-        // v54.41：開支統計全屏頁由 Backdrop 入面搬出嚟，放喺最頂層 Box，冚住成個 Scaffold。
-        if (showExpenseStats) {
-            BackHandler { showExpenseStats = false }
-            ExpenseStatsPage(
-                receipts = receiptHistory,
-                lang = currentLanguage,
-                onScanReceipt = {
-                    showExpenseStats = false
-                    openReceiptScanChooser()
-                },
-                onClose = { showExpenseStats = false }
-            )
-        }
     }
 
     // Dialog: Add Item

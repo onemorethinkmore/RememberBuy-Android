@@ -465,6 +465,8 @@ fun ExpenseStatsContent(
 /**
  * v54.35：每月開支統計改為新一頁全屏顯示（Wong 2026-12-09 要求），
  * 有自己嘅頂欄（返回＋標題＋關閉），唔再同首頁共用頂欄/內容區。
+ * v54.42：呢頁改由獨立新視窗 ExpenseStatsActivity 承載（Wong 2026-12-10 更正：
+ * 唔要冚住主頁嘅全屏 overlay，要開新視窗）。
  */
 @Composable
 fun ExpenseStatsPage(

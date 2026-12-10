@@ -41,12 +41,17 @@ import com.google.firebase.firestore.FirebaseFirestore
 
 class MainActivity : ComponentActivity() {
     private var openPriceMonitorRequest by mutableStateOf(false)
+    // v54.42：由開支統計新視窗（ExpenseStatsActivity）空狀態掃收據掣返嚟開收據掃描
+    private var openReceiptScanRequest by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureAppCheck(this, intent)
         if (intent?.getBooleanExtra(PriceAlertNotifier.EXTRA_OPEN_PRICE_MONITOR, false) == true) {
             openPriceMonitorRequest = true
+        }
+        if (intent?.getBooleanExtra(ExpenseStatsActivity.EXTRA_OPEN_RECEIPT_SCAN, false) == true) {
+            openReceiptScanRequest = true
         }
         // v54.26：載入外觀設定（模式 + 主色）
         runCatching {
@@ -74,7 +79,9 @@ class MainActivity : ComponentActivity() {
                 ) {
                     AppNavigation(
                         openPriceMonitorSignal = openPriceMonitorRequest,
-                        onConsumedOpenPriceMonitor = { openPriceMonitorRequest = false }
+                        onConsumedOpenPriceMonitor = { openPriceMonitorRequest = false },
+                        openReceiptScanSignal = openReceiptScanRequest,
+                        onConsumedOpenReceiptScan = { openReceiptScanRequest = false }
                     )
                 }
             }
@@ -93,13 +100,18 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(PriceAlertNotifier.EXTRA_OPEN_PRICE_MONITOR, false)) {
             openPriceMonitorRequest = true
         }
+        if (intent.getBooleanExtra(ExpenseStatsActivity.EXTRA_OPEN_RECEIPT_SCAN, false)) {
+            openReceiptScanRequest = true
+        }
     }
 }
 
 @Composable
 fun AppNavigation(
     openPriceMonitorSignal: Boolean = false,
-    onConsumedOpenPriceMonitor: () -> Unit = {}
+    onConsumedOpenPriceMonitor: () -> Unit = {},
+    openReceiptScanSignal: Boolean = false,
+    onConsumedOpenReceiptScan: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -143,6 +155,8 @@ fun AppNavigation(
         viewModel = shoppingViewModel,
         openPriceMonitorSignal = openPriceMonitorSignal,
         onConsumedOpenPriceMonitor = onConsumedOpenPriceMonitor,
+        openReceiptScanSignal = openReceiptScanSignal,
+        onConsumedOpenReceiptScan = onConsumedOpenReceiptScan,
         onSignOut = {
             if (currentUser != null) {
                 signOut(
