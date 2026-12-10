@@ -104,9 +104,11 @@ import com.example.ui.theme.WarmSandSubtext
 import com.example.ui.theme.WashiRuleLine
 import com.example.ui.theme.categoryColorScheme
 import com.example.ui.theme.techoCardStyle
+import com.example.ui.theme.CrimsonSolid
 import com.example.ui.theme.DarkCardSurface
 import com.example.util.AppLanguage
 import com.example.util.Strings
+import com.example.util.VoiceSpeechController
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -124,6 +126,10 @@ fun SupermarketPriceDialog(
     onTriggerBarcodeScan: (() -> Unit)? = null,
     adoptButtonLabel: String? = null,
     onApplyPrice: ((Double, String) -> Unit)? = null,
+    // v54.39：語音輸入（由主頁移過嚟；用返主頁同一個 voiceController + 語言設定，冇新 pipeline）
+    voiceController: VoiceSpeechController? = null,
+    voiceLocaleTag: String? = null,
+    onShowVoiceLanguagePicker: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -395,6 +401,112 @@ fun SupermarketPriceDialog(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                        }
+                    }
+                }
+            }
+
+            // v54.39：語音輸入 pill（全闊），放喺「拍照上傳」／「掃碼搜尋」下面；
+            // 撳咪即用上次語言開始聆聽，撳語言牌開選擇。辨識結果經主頁現有流程加入清單。
+            if (voiceController != null) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = if (voiceController.isListening) CrimsonSolid.copy(alpha = 0.92f) else DarkCardSurface,
+                    border = BorderStroke(
+                        1.dp,
+                        if (voiceController.isListening) CrimsonSolid else DarkWarmBorder
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("voice_input_bar")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable { voiceController.toggleListening() }
+                                .testTag("voice_input_start_btn"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(if (voiceController.isListening) Color.White else OceanBlueSolid),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (voiceController.isListening) LucideIcons.SquareStop else LucideIcons.Mic,
+                                    contentDescription = if (voiceController.isListening) Strings.voiceStopDesc(lang) else Strings.voiceInputTitle(lang),
+                                    tint = if (voiceController.isListening) CrimsonSolid else Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { voiceController.toggleListening() }
+                                .padding(start = 4.dp, end = 4.dp)
+                        ) {
+                            Text(
+                                text = Strings.voiceInputTitle(lang),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (voiceController.isListening) {
+                                    voiceController.partialText.ifBlank { Strings.voiceListening(lang) }
+                                } else {
+                                    Strings.voiceInputHint(lang)
+                                },
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                color = if (voiceController.isListening) Color.White.copy(alpha = 0.9f) else WarmSandSubtext,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (voiceLocaleTag != null && onShowVoiceLanguagePicker != null) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = OceanBlueSolid,
+                                modifier = Modifier
+                                    .clickable { onShowVoiceLanguagePicker() }
+                                    .testTag("voice_input_language_btn")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(start = 8.dp, end = 6.dp, top = 5.dp, bottom = 5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = LucideIcons.Globe,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = Strings.voiceLocaleLabel(voiceLocaleTag, lang),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                        color = Color.White,
+                                        maxLines = 1
+                                    )
+                                    Icon(
+                                        imageVector = LucideIcons.ChevronDown,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
