@@ -11,14 +11,33 @@ import java.util.Locale
 
 data class PriceCheckEvaluation(
     val updatedItem: PriceWatchItem,
-    val shouldNotifyUser: Boolean
+    val shouldNotifyUser: Boolean,
+    /** v54.44：今次查價相對上次記錄價錢真係跌咗（唔計目標價／baseline），即刻通知用。 */
+    val priceDrop: PriceDropInfo? = null
+)
+
+/** v54.44：一次價錢下跌事件（舊價 → 新價，邊間平）。 */
+data class PriceDropInfo(
+    val oldPrice: Double,
+    val newPrice: Double,
+    /** 最平嗰間，例如「惠康 Wellcome」／「百佳 PARKnSHOP」 */
+    val chain: String?
+)
+
+data class PriceDropEvent(
+    val watch: PriceWatchItem,
+    val oldPrice: Double,
+    val newPrice: Double,
+    val chain: String?
 )
 
 data class PriceMonitorBatchResult(
     val updatedItems: List<PriceWatchItem>,
     val newlyTriggeredDeals: List<PriceWatchItem>,
     val checkedCount: Int,
-    val failedCount: Int
+    val failedCount: Int,
+    /** v54.44：今輪查價發現嘅下跌（相對上次記錄價錢）。 */
+    val priceDrops: List<PriceDropEvent> = emptyList()
 )
 
 object PriceMonitorEngine {
@@ -155,6 +174,18 @@ object PriceMonitorEngine {
             signature.isNotBlank() &&
             signature != watch.lastAlertSignature
 
+        // v54.44：即刻通知用 — 只計相對上次記錄價錢真係跌咗（唔計目標價／baseline），
+        // 舊價 = 上次記錄嘅最低價，新價 = 今次最低價。
+        val priceDrop = if (droppedFromLast && lowest != null && watch.lastLowestPrice != null) {
+            PriceDropInfo(
+                oldPrice = watch.lastLowestPrice,
+                newPrice = lowest,
+                chain = bestStore
+            )
+        } else {
+            null
+        }
+
         val updated = watch.copy(
             itemCode = watch.itemCode.ifBlank { match.itemCode },
             productName = if (watch.productName.isBlank() || watch.productName == watch.searchKeyword) {
@@ -180,7 +211,8 @@ object PriceMonitorEngine {
         )
         return PriceCheckEvaluation(
             updatedItem = updated,
-            shouldNotifyUser = isNewTrigger
+            shouldNotifyUser = isNewTrigger,
+            priceDrop = priceDrop
         )
     }
 
@@ -199,6 +231,7 @@ object PriceMonitorEngine {
         val repo = SupermarketPriceRepository(context.applicationContext)
         val updatedList = mutableListOf<PriceWatchItem>()
         val newDeals = mutableListOf<PriceWatchItem>()
+        val drops = mutableListOf<PriceDropEvent>()
         var checked = 0
         var failed = 0
 
@@ -221,6 +254,16 @@ object PriceMonitorEngine {
                         if (eval.shouldNotifyUser) {
                             newDeals.add(eval.updatedItem)
                         }
+                        eval.priceDrop?.let { drop ->
+                            drops.add(
+                                PriceDropEvent(
+                                    watch = eval.updatedItem,
+                                    oldPrice = drop.oldPrice,
+                                    newPrice = drop.newPrice,
+                                    chain = drop.chain
+                                )
+                            )
+                        }
                     } else {
                         updatedList.add(watch.copy(lastCheckedAtMillis = System.currentTimeMillis()))
                     }
@@ -241,7 +284,8 @@ object PriceMonitorEngine {
             updatedItems = updatedList,
             newlyTriggeredDeals = newDeals,
             checkedCount = checked,
-            failedCount = failed
+            failedCount = failed,
+            priceDrops = drops
         )
     }
 

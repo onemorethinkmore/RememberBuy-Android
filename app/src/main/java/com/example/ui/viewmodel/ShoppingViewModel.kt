@@ -3211,6 +3211,14 @@ class ShoppingViewModel(
                         lang = _currentLanguage.value
                     )
                 }
+                // v54.44：手動查價發現價錢跌咗，即刻通知（去重：同一新價同一日一次）
+                if (batch.priceDrops.isNotEmpty() && _priceMonitorNotificationsEnabled.value) {
+                    PriceAlertNotifier.notifyPriceDropsIfNew(
+                        context = context.applicationContext,
+                        drops = batch.priceDrops,
+                        lang = _currentLanguage.value
+                    )
+                }
                 val totalDeals = batch.updatedItems.count { it.hasDealAlert }
                 if (!isAutoCheck || batch.newlyTriggeredDeals.isNotEmpty()) {
                     onFinished?.invoke(batch.checkedCount, batch.newlyTriggeredDeals.size, totalDeals)
@@ -3257,6 +3265,14 @@ class ShoppingViewModel(
                     PriceAlertNotifier.notifyDeals(
                         context = context.applicationContext,
                         deals = batch.newlyTriggeredDeals,
+                        lang = _currentLanguage.value
+                    )
+                }
+                // v54.44：單件手動查價發現價錢跌咗，即刻通知（去重：同一新價同一日一次）
+                if (batch.priceDrops.isNotEmpty() && _priceMonitorNotificationsEnabled.value) {
+                    PriceAlertNotifier.notifyPriceDropsIfNew(
+                        context = context.applicationContext,
+                        drops = batch.priceDrops,
                         lang = _currentLanguage.value
                     )
                 }

@@ -26,6 +26,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.auth.signOut
 import com.example.data.repository.LocalShoppingStorage
 import com.example.data.repository.ShoppingRepository
+import com.example.notifications.CouponNotifier
 import com.example.notifications.PriceAlertNotifier
 import com.example.ui.screens.ShoppingHomeScreen
 import com.example.ui.theme.AppThemeMode
@@ -43,6 +44,8 @@ class MainActivity : ComponentActivity() {
     private var openPriceMonitorRequest by mutableStateOf(false)
     // v54.42：由開支統計新視窗（ExpenseStatsActivity）空狀態掃收據掣返嚟開收據掃描
     private var openReceiptScanRequest by mutableStateOf(false)
+    // v54.44：由優惠券到期提醒通知撳入嚟開錢包優惠券分頁
+    private var openCouponsRequest by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,6 +55,9 @@ class MainActivity : ComponentActivity() {
         }
         if (intent?.getBooleanExtra(ExpenseStatsActivity.EXTRA_OPEN_RECEIPT_SCAN, false) == true) {
             openReceiptScanRequest = true
+        }
+        if (intent?.getBooleanExtra(CouponNotifier.EXTRA_OPEN_COUPONS, false) == true) {
+            openCouponsRequest = true
         }
         // v54.26：載入外觀設定（模式 + 主色）
         runCatching {
@@ -81,7 +87,9 @@ class MainActivity : ComponentActivity() {
                         openPriceMonitorSignal = openPriceMonitorRequest,
                         onConsumedOpenPriceMonitor = { openPriceMonitorRequest = false },
                         openReceiptScanSignal = openReceiptScanRequest,
-                        onConsumedOpenReceiptScan = { openReceiptScanRequest = false }
+                        onConsumedOpenReceiptScan = { openReceiptScanRequest = false },
+                        openCouponsSignal = openCouponsRequest,
+                        onConsumedOpenCoupons = { openCouponsRequest = false }
                     )
                 }
             }
@@ -103,6 +111,9 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(ExpenseStatsActivity.EXTRA_OPEN_RECEIPT_SCAN, false)) {
             openReceiptScanRequest = true
         }
+        if (intent.getBooleanExtra(CouponNotifier.EXTRA_OPEN_COUPONS, false)) {
+            openCouponsRequest = true
+        }
     }
 }
 
@@ -111,7 +122,10 @@ fun AppNavigation(
     openPriceMonitorSignal: Boolean = false,
     onConsumedOpenPriceMonitor: () -> Unit = {},
     openReceiptScanSignal: Boolean = false,
-    onConsumedOpenReceiptScan: () -> Unit = {}
+    onConsumedOpenReceiptScan: () -> Unit = {},
+    // v54.44：由優惠券到期提醒通知撳入嚟開錢包優惠券分頁
+    openCouponsSignal: Boolean = false,
+    onConsumedOpenCoupons: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -157,6 +171,8 @@ fun AppNavigation(
         onConsumedOpenPriceMonitor = onConsumedOpenPriceMonitor,
         openReceiptScanSignal = openReceiptScanSignal,
         onConsumedOpenReceiptScan = onConsumedOpenReceiptScan,
+        openCouponsSignal = openCouponsSignal,
+        onConsumedOpenCoupons = onConsumedOpenCoupons,
         onSignOut = {
             if (currentUser != null) {
                 signOut(

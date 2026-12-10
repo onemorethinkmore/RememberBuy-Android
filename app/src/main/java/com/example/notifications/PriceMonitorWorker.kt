@@ -89,6 +89,18 @@ class PriceMonitorWorker(
                 )
             }
 
+            // v54.44：價錢跌咗即刻通知（每件貨獨立通知，舊價 → 新價；去重：同一新價同一日一次）
+            runCatching {
+                if (batch.priceDrops.isNotEmpty()) {
+                    val count = PriceAlertNotifier.notifyPriceDropsIfNew(
+                        context = applicationContext,
+                        drops = batch.priceDrops,
+                        lang = localStore.loadLanguage()
+                    )
+                    if (count > 0) Log.i(TAG, "Price-drop notifications sent: $count")
+                }
+            }.onFailure { e -> Log.w(TAG, "Price-drop notification failed", e) }
+
             // v54.24 關注貨品 + v54.31 訂閱關鍵字有特價即通知 — 同一輪
             // 6 小時檢查入面拎一次今日特價清單（共用 OPW 6 小時快取），
             // 新配對先通知；本地簽名去重，同一優惠唔重複通知。

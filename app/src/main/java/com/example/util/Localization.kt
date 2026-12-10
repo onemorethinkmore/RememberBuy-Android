@@ -653,6 +653,82 @@ object Strings {
         else "俾收銀掃呢個 QR；掃唔到就俾下面個號碼佢輸入。"
     fun walletShowHint(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Show this to the cashier to scan" else "俾收銀掃呢個條碼"
+    // v54.44 價錢跌咗即刻通知
+    fun priceDropNotifyTitle(lang: AppLanguage, name: String) =
+        if (lang == AppLanguage.EN) "Price dropped: $name" else "價錢跌咗：$name"
+    fun priceDropNotifyBody(lang: AppLanguage, chain: String?, oldPrice: String, newPrice: String) =
+        if (lang == AppLanguage.EN) {
+            val chainText = chain?.takeIf { it.isNotBlank() }?.let { "$it " }.orEmpty()
+            "${chainText}HK$$oldPrice → HK$$newPrice"
+        } else {
+            val chainText = chain?.takeIf { it.isNotBlank() }?.let { "$it " }.orEmpty()
+            "${chainText}HK$$oldPrice → HK$$newPrice"
+        }
+    // v54.44 優惠券到期提醒
+    fun couponTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Coupon Expiry Reminders" else "優惠券到期提醒"
+    fun couponTabCards(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Cards" else "會員卡"
+    fun couponTabCoupons(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Coupons" else "優惠券"
+    fun couponHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Add coupons manually. You'll be reminded 3 days before and on the expiry day. Coupons are stored only on this phone."
+        else "手動加入優惠券，到期前 3 日同到期當日會提醒你。優惠券資料只存喺呢部手機。"
+    fun couponEmpty(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No coupons yet. Add your first coupon below."
+        else "未有優惠券，喺下面加入第一張啦。"
+    fun couponAdd(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Add Coupon" else "加入優惠券"
+    fun couponEdit(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Edit Coupon" else "編輯優惠券"
+    fun couponStore(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Store / brand (e.g. PARKnSHOP)" else "商戶／品牌（例如：百佳）"
+    fun couponTitleField(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Coupon title (e.g. $20 off $200)" else "優惠券名稱（例如：滿 $200 減 $20）"
+    fun couponExpiry(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Expiry date" else "到期日"
+    fun couponSelectExpiry(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Select expiry date" else "選擇到期日"
+    fun couponNotes(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Notes (optional)" else "備註（可唔填）"
+    fun couponDeleteConfirm(lang: AppLanguage, name: String) =
+        if (lang == AppLanguage.EN) "Delete coupon \"$name\"?" else "確定刪除優惠券「$name」？"
+    fun couponTitleRequired(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Please enter the coupon title" else "請輸入優惠券名稱"
+    fun couponExpiryRequired(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Please pick the expiry date" else "請選擇到期日"
+    fun couponMarkUsed(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Mark as used" else "標示已使用"
+    fun couponMarkUnused(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Mark as unused" else "取消已使用"
+    fun couponUsed(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Used" else "已使用"
+    fun couponExpired(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Expired" else "已過期"
+    fun couponDueText(lang: AppLanguage, daysLeft: Int) =
+        if (lang == AppLanguage.EN) {
+            when (daysLeft) {
+                0 -> "Expires today"
+                1 -> "Expires tomorrow"
+                else -> "$daysLeft days left"
+            }
+        } else {
+            when (daysLeft) {
+                0 -> "今日到期"
+                1 -> "聽日到期"
+                else -> "仲有 $daysLeft 日到期"
+            }
+        }
+    fun couponNotifyTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Coupons expiring soon!" else "優惠券就快到期！"
+    fun couponNotifyLine(lang: AppLanguage, store: String, title: String, kind: String) =
+        if (lang == AppLanguage.EN) {
+            val name = listOf(store, title).filter { it.isNotBlank() }.joinToString(" ")
+            if (kind == "today") "\"$name\" expires today" else "\"$name\" expires in 3 days"
+        } else {
+            val name = listOf(store, title).filter { it.isNotBlank() }.joinToString(" ")
+            if (kind == "today") "「$name」今日到期" else "「$name」3 日後到期"
+        }
     fun lowStockTitle(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Low Stock Reminder" else "存貨低水位提醒"
     fun lowStockBannerHeadline(count: Int, lang: AppLanguage) =

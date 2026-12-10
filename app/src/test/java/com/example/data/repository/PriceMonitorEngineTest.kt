@@ -140,6 +140,47 @@ class PriceMonitorEngineTest {
     }
 
     @Test
+    fun `evaluateWatchAgainstResult reports priceDrop with old and new price and chain`() {
+        val watch = PriceWatchItem(
+            id = "w3",
+            userId = "u1",
+            itemCode = "MILK1",
+            productName = "維他奶豆奶 250ml",
+            searchKeyword = "維他奶豆奶",
+            lastWellcomePrice = 24.0,
+            lastParknshopPrice = 23.0,
+            lastLowestPrice = 23.0,
+            baselinePrice = 23.0
+        )
+
+        val droppedResult = ProductPriceResult(
+            itemCode = "MILK1",
+            productName = "維他奶豆奶 250ml",
+            brandName = "維他",
+            categoryName = "飲料",
+            wellcome = storeQuote("WELLCOME", "惠康", 20.0),
+            parknshop = storeQuote("PARKNSHOP", "百佳", 21.0),
+            lowestPrice = 20.0,
+            bestSupermarket = "惠康 Wellcome"
+        )
+
+        val eval = PriceMonitorEngine.evaluateWatchAgainstResult(watch, droppedResult, 9000L)
+        val drop = eval.priceDrop
+        assertNotNull(drop)
+        assertEquals(23.0, drop!!.oldPrice, 0.001)
+        assertEquals(20.0, drop.newPrice, 0.001)
+        assertEquals("惠康 Wellcome", drop.chain)
+
+        // 同一個價再查一次，唔再係下跌
+        val secondEval = PriceMonitorEngine.evaluateWatchAgainstResult(
+            eval.updatedItem,
+            droppedResult,
+            10000L
+        )
+        assertEquals(null, secondEval.priceDrop)
+    }
+
+    @Test
     fun `matchesListItemName matches keyword or product name bidirectionally`() {
         val watch = PriceWatchItem(
             productName = "維他奶 低糖檸檬茶 250毫升x6",

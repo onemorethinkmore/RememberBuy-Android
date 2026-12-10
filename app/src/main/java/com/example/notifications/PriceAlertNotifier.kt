@@ -15,8 +15,58 @@ import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.model.PriceWatchItem
+import com.example.data.repository.LocalShoppingStorage
+import com.example.data.repository.PriceDropEvent
 import com.example.util.Strings
 import com.example.util.AppLanguage
+import java.util.Calendar
+import java.util.Locale
+
+/**
+ * v54.44：價錢下跌去重（純邏輯，唔掂 Android，可單元測試）。
+ * 同一件貨同一個新價同一日最多通知一次。
+ */
+object PriceDropDedup {
+    /** 本地當日午夜（毫秒）。 */
+    fun dayStartMillis(nowMillis: Long): Long {
+        val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return cal.timeInMillis
+    }
+
+    /** 一次下跌嘅記錄值："新價|當日午夜毫秒|通知時間毫秒"。 */
+    fun recordValue(newPrice: Double, nowMillis: Long): String {
+        val priceText = String.format(Locale.US, "%.2f", newPrice)
+        return "$priceText|${dayStartMillis(nowMillis)}|$nowMillis"
+    }
+
+    /** 呢次下跌係咪新嘅（未喺同一日通知過同一個新價）。 */
+    fun shouldNotify(
+        existing: Map<String, String>,
+        watchKey: String,
+        newPrice: Double,
+        nowMillis: Long
+    ): Boolean {
+        val record = existing[watchKey] ?: return true
+        val parts = record.split("|")
+        if (parts.size < 2) return true
+        val recordedPrice = parts[0].toDoubleOrNull() ?: return true
+        val recordedDayStart = parts[1].toLongOrNull() ?: return true
+        if (recordedDayStart != dayStartMillis(nowMillis)) return true
+        return kotlin.math.abs(recordedPrice - newPrice) > 0.001
+    }
+
+    fun formatHkPrice(price: Double): String {
+        return if (price % 1.0 == 0.0) {
+            price.toInt().toString()
+        } else {
+            String.format(Locale.US, "%.2f", price).trimEnd('0').trimEnd('.')
+        }
+    }
+}
 
 object PriceAlertNotifier {
     private const val TAG = "PriceAlertNotifier"
@@ -134,6 +184,83 @@ object PriceAlertNotifier {
             Log.w(TAG, "Notification security exception", se)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to post deal notification", e)
+        }
+    }
+
+    /**
+     * v54.44：價錢跌咗即刻通知（每件貨獨立一個通知，撳入去開價格追蹤）。
+     * 用 LocalShoppingStorage 去重：同一件貨同一個新價同一日最多通知一次。
+     * 唔理係 6 小時 worker 定係用戶手動查價觸發，都經呢度，唔會重複。
+     * 回傳今次實際發出咗幾多個通知。
+     */
+    fun notifyPriceDropsIfNew(
+        context: Context,
+        drops: List<PriceDropEvent>,
+        lang: AppLanguage = AppLanguage.ZH
+    ): Int {
+        if (drops.isEmpty()) return 0
+        if (!hasNotificationPermission(context)) {
+            Log.d(TAG, "POST_NOTIFICATIONS permission not granted; skipping price-drop notification.")
+            return 0
+        }
+        val localStore = LocalShoppingStorage(context.applicationContext)
+        val existing = localStore.loadNotifiedPriceDrops().toMutableMap()
+        val now = System.currentTimeMillis()
+        var notified = 0
+        drops.forEach { drop ->
+            val watchKey = drop.watch.id.ifBlank {
+                "${drop.watch.itemCode}|${drop.watch.productName}"
+            }.ifBlank { return@forEach }
+            if (!PriceDropDedup.shouldNotify(existing, watchKey, drop.newPrice, now)) {
+                return@forEach
+            }
+            notifyPriceDrop(context, drop, lang)
+            existing[watchKey] = PriceDropDedup.recordValue(drop.newPrice, now)
+            notified++
+        }
+        if (notified > 0) {
+            localStore.saveNotifiedPriceDrops(existing)
+        }
+        return notified
+    }
+
+    private fun notifyPriceDrop(
+        context: Context,
+        drop: PriceDropEvent,
+        lang: AppLanguage = AppLanguage.ZH
+    ) {
+        ensureChannel(context, lang)
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_PRICE_MONITOR, true)
+        }
+        // 每件貨一個固定通知 id（唔同貨唔會互相覆蓋）。
+        val watchKey = drop.watch.id.ifBlank { "${drop.watch.itemCode}|${drop.watch.productName}" }
+        val notificationId = 4400 + (kotlin.math.abs(watchKey.hashCode()) % 500)
+        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val pendingIntent = PendingIntent.getActivity(context, notificationId, intent, pendingFlags)
+
+        val oldText = PriceDropDedup.formatHkPrice(drop.oldPrice)
+        val newText = PriceDropDedup.formatHkPrice(drop.newPrice)
+        val title = Strings.priceDropNotifyTitle(lang, drop.watch.productName)
+        val body = Strings.priceDropNotifyBody(lang, drop.chain, oldText, newText)
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_price_alert)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+
+        try {
+            NotificationManagerCompat.from(context).notify(notificationId, builder.build())
+        } catch (se: SecurityException) {
+            Log.w(TAG, "Notification security exception", se)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to post price-drop notification", e)
         }
     }
 

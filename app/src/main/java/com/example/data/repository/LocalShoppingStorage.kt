@@ -458,4 +458,73 @@ class LocalShoppingStorage(val context: Context) {
         val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
         prefs.edit().putString("keyword_special_notified_signatures", raw).apply()
     }
+
+    // v54.44：價錢下跌即刻通知去重（本地 only，唔同步）
+    // key = watch id（冇 id 就用 itemCode|productName）；value = "新價|當日午夜毫秒|通知時間毫秒"。
+    // 每行 "key|新價|當日午夜毫秒|通知時間毫秒"；讀寫時清走 90 日前嘅記錄，上限 200 條。
+    // 同一件貨同一個新價同一日最多通知一次。
+    fun loadNotifiedPriceDrops(): Map<String, String> {
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        val raw = prefs.getString("price_drop_notified", "") ?: ""
+        val cutoff = System.currentTimeMillis() - 90L * 24 * 60 * 60 * 1000
+        return raw.lineSequence()
+            .mapNotNull { line ->
+                val parts = line.split("|")
+                if (parts.size < 4) null
+                else {
+                    val notifiedAt = parts[3].toLongOrNull()
+                    val key = parts[0]
+                    val record = "${parts[1]}|${parts[2]}|${parts[3]}"
+                    if (notifiedAt == null || key.isBlank() || notifiedAt < cutoff) null
+                    else key to record
+                }
+            }
+            .toMap()
+    }
+
+    fun saveNotifiedPriceDrops(records: Map<String, String>) {
+        val cutoff = System.currentTimeMillis() - 90L * 24 * 60 * 60 * 1000
+        val kept = records.entries
+            .filter { (_, value) ->
+                (value.split("|").getOrNull(2)?.toLongOrNull() ?: 0L) >= cutoff
+            }
+            .sortedByDescending { (_, value) ->
+                value.split("|").getOrNull(2)?.toLongOrNull() ?: 0L
+            }
+            .take(200)
+        val raw = kept.joinToString("\n") { "${it.key}|${it.value}" }
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        prefs.edit().putString("price_drop_notified", raw).apply()
+    }
+
+    // v54.44：優惠券到期提醒去重（本地 only，唔同步）
+    // 每行 "通知時間毫秒|couponId|提醒種類(3d/today)"；讀寫時清走 60 日前嘅記錄，上限 500 條。
+    fun loadNotifiedCouponReminders(): Map<String, Long> {
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        val raw = prefs.getString("coupon_notified_reminders", "") ?: ""
+        val cutoff = System.currentTimeMillis() - 60L * 24 * 60 * 60 * 1000
+        return raw.lineSequence()
+            .mapNotNull { line ->
+                val sep = line.indexOf('|')
+                if (sep <= 0) null
+                else {
+                    val millis = line.substring(0, sep).toLongOrNull()
+                    val key = line.substring(sep + 1)
+                    if (millis == null || key.isBlank() || millis < cutoff) null
+                    else key to millis
+                }
+            }
+            .toMap()
+    }
+
+    fun saveNotifiedCouponReminders(records: Map<String, Long>) {
+        val cutoff = System.currentTimeMillis() - 60L * 24 * 60 * 60 * 1000
+        val kept = records.entries
+            .filter { it.value >= cutoff }
+            .sortedByDescending { it.value }
+            .take(500)
+        val raw = kept.joinToString("\n") { "${it.value}|${it.key}" }
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        prefs.edit().putString("coupon_notified_reminders", raw).apply()
+    }
 }

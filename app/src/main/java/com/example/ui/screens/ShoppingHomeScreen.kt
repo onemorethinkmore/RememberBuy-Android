@@ -113,6 +113,8 @@ import com.example.data.model.ShoppingItem
 import com.example.data.model.StorageItem
 import com.example.data.model.StoreTag
 import com.example.data.repository.daysUntilExpiryMillis
+import com.example.notifications.CouponNotifier
+import com.example.notifications.CouponReminderScheduler
 import com.example.notifications.PriceAlertNotifier
 import com.example.ui.components.CategoryAisleCard
 import com.example.ui.components.ExpiryReminderBanner
@@ -133,10 +135,13 @@ import com.example.ui.dialogs.ExpiryListDialog
 import com.example.ui.dialogs.LowStockBanner
 import com.example.ui.dialogs.LowStockDialog
 import com.example.ui.dialogs.AppearanceDialog
+import com.example.data.repository.CouponReminders
+import com.example.data.repository.CouponStore
 import com.example.data.repository.LocalShoppingStorage
 import com.example.ui.dialogs.KeywordSubscriptionsDialog
 import com.example.ui.dialogs.KeywordSubsBlue
 import com.example.ui.dialogs.LoyaltyWalletDialog
+import com.example.ui.dialogs.WalletTab
 import com.example.ui.dialogs.WalletPurple
 import com.example.ui.dialogs.TodaySpecialsDialog
 import com.example.ui.dialogs.TodaySpecialsEntryButton
@@ -225,6 +230,9 @@ fun ShoppingHomeScreen(
     // v54.42：由開支統計新視窗空狀態掃收據掣返嚟開收據掃描
     openReceiptScanSignal: Boolean = false,
     onConsumedOpenReceiptScan: () -> Unit = {},
+    // v54.44：由優惠券到期提醒通知撳入嚟開錢包優惠券分頁
+    openCouponsSignal: Boolean = false,
+    onConsumedOpenCoupons: () -> Unit = {},
     onOpenStorageInventory: () -> Unit = {},
     onSignOut: () -> Unit
 ) {
@@ -303,6 +311,8 @@ fun ShoppingHomeScreen(
     var showKeywordSubsDialog by remember { mutableStateOf(false) }
     // v54.32：會員卡錢包（入口係現有頂欄 icon 行新增嘅錢包 icon）
     var showWalletDialog by remember { mutableStateOf(false) }
+    // v54.44：錢包開邊個分頁（頂欄 icon 開會員卡；⋮ 選單／通知開優惠券）
+    var walletInitialTab by remember { mutableStateOf(WalletTab.CARDS) }
     var subscribedKeywords by remember {
         mutableStateOf(
             LocalShoppingStorage(context.applicationContext).loadSubscribedKeywords()
@@ -370,6 +380,27 @@ fun ShoppingHomeScreen(
             showPriceMonitorDialog = true
             viewModel.markPriceAlertsRead(context)
             onConsumedOpenPriceMonitor()
+        }
+    }
+
+    // v54.44：由優惠券到期提醒通知撳入嚟，開錢包優惠券分頁
+    LaunchedEffect(openCouponsSignal) {
+        if (openCouponsSignal) {
+            walletInitialTab = WalletTab.COUPONS
+            showWalletDialog = true
+            onConsumedOpenCoupons()
+        }
+    }
+
+    // v54.44：開 app 時即刻檢查一次優惠券到期提醒（去重後先發），
+    // 同步每日一次嘅背景提醒排程（有有效券先排）。
+    LaunchedEffect(Unit) {
+        runCatching {
+            CouponNotifier.checkAndNotifyNow(context.applicationContext)
+            val now = System.currentTimeMillis()
+            val hasActive = CouponStore(context.applicationContext).load()
+                .any { CouponReminders.isActive(it, now) }
+            CouponReminderScheduler.syncSchedule(context.applicationContext, hasActive)
         }
     }
 
@@ -1006,7 +1037,10 @@ fun ShoppingHomeScreen(
 
                             // 0d. Loyalty Card Wallet 會員卡錢包 (v54.32，新 icon 加入現有導覽列，訂閱鈴隔籬)
                             IconButton(
-                                onClick = { showWalletDialog = true },
+                                onClick = {
+                                    walletInitialTab = WalletTab.CARDS
+                                    showWalletDialog = true
+                                },
                                 modifier = Modifier
                                     .size(width = 31.dp, height = 48.dp)
                                     .testTag("action_wallet_btn")
@@ -1584,6 +1618,7 @@ fun ShoppingHomeScreen(
                                         text = { Text(Strings.walletTitle(currentLanguage)) },
                                         onClick = {
                                             showMenu = false
+                                            walletInitialTab = WalletTab.CARDS
                                             showWalletDialog = true
                                         },
                                         leadingIcon = {
@@ -1598,6 +1633,27 @@ fun ShoppingHomeScreen(
                                             }
                                         },
                                         modifier = Modifier.testTag("menu_wallet")
+                                    )
+                                    // 0f. 優惠券到期提醒 (v54.44，鏡像錢包優惠券分頁；Tag icon，同一紫色)
+                                    DropdownMenuItem(
+                                        text = { Text(Strings.couponTitle(currentLanguage)) },
+                                        onClick = {
+                                            showMenu = false
+                                            walletInitialTab = WalletTab.COUPONS
+                                            showWalletDialog = true
+                                        },
+                                        leadingIcon = {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .clip(CircleShape)
+                                                    .background(WalletPurple),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(LucideIcons.Tag, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("menu_coupons")
                                     )
                                     // 1. Storage Inventory (matches TopAppBar #1)
                                     DropdownMenuItem(
@@ -4062,7 +4118,8 @@ fun ShoppingHomeScreen(
     if (showWalletDialog) {
         LoyaltyWalletDialog(
             lang = currentLanguage,
-            onDismiss = { showWalletDialog = false }
+            onDismiss = { showWalletDialog = false },
+            initialTab = walletInitialTab
         )
     }
 
