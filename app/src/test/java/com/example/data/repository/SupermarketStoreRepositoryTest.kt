@@ -493,17 +493,71 @@ class SupermarketStoreRepositoryTest {
     }
 
     @Test
-    fun isCompleteStoreSet_requiresAllSevenChains() {
-        val six = SupermarketChain.values()
-            .filter { it != SupermarketChain.KAIBO }
+    fun isCompleteStoreSet_requiresAllTenChains() {
+        val nine = SupermarketChain.values()
+            .filter { it != SupermarketChain.LUNGFUNG }
             .mapIndexed { i, chain -> store(chain, "c$i", 22.30 + i * 0.01, 114.10) }
         assertEquals(
-            setOf(SupermarketChain.KAIBO),
-            SupermarketStoreRepository.missingChains(six)
+            setOf(SupermarketChain.LUNGFUNG),
+            SupermarketStoreRepository.missingChains(nine)
         )
-        assertTrue(!SupermarketStoreRepository.isCompleteStoreSet(six))
-        val seven = six + store(SupermarketChain.KAIBO, "k", 22.40, 114.10)
-        assertTrue(SupermarketStoreRepository.isCompleteStoreSet(seven))
+        assertTrue(!SupermarketStoreRepository.isCompleteStoreSet(nine))
+        val ten = nine + store(SupermarketChain.LUNGFUNG, "lf", 22.40, 114.10)
+        assertTrue(SupermarketStoreRepository.isCompleteStoreSet(ten))
         assertTrue(!SupermarketStoreRepository.isCompleteStoreSet(emptyList()))
+    }
+
+    // v54.41: bundled pharmacy snapshot (萬寧 / 屈臣氏 / 龍豐) parses like
+    // the 759/佳宝 one; unknown chain values are still skipped.
+    @Test
+    fun parseBundledFallbackJson_parsesPharmacies() {
+        val json = """
+            {"snapshotDate":"2026-12-10","stores":[
+              {"id":"osm_node_1","chain":"MANNINGS","nameZh":"萬寧","nameEn":"Mannings",
+               "address":"旺角彌敦道1號","latitude":22.32,"longitude":114.17,
+               "openingHours":"","phone":""},
+              {"id":"osm_node_2","chain":"WATSONS","nameZh":"屈臣氏","nameEn":"Watsons",
+               "address":"","latitude":22.33,"longitude":114.16,"openingHours":"","phone":""},
+              {"id":"osm_node_3","chain":"LUNGFUNG","nameZh":"龍豐","nameEn":"Lung Fung",
+               "address":"","latitude":22.31,"longitude":114.15,"openingHours":"","phone":""},
+              {"id":"x","chain":"WELLCOME","nameZh":"惠康","nameEn":"Wellcome",
+               "address":"","latitude":22.32,"longitude":114.17,"openingHours":"","phone":""}
+            ]}
+        """.trimIndent()
+        val parsed = SupermarketStoreRepository.parseBundledFallbackJson(json)
+        assertEquals(3, parsed.size)
+        assertEquals(
+            setOf(SupermarketChain.MANNINGS, SupermarketChain.WATSONS, SupermarketChain.LUNGFUNG),
+            parsed.map { it.chain }.toSet()
+        )
+        assertTrue(parsed.all { it.source == "osm_snapshot" })
+        assertTrue(parsed.all { it.district.isNotBlank() })
+    }
+
+    // v54.41: pharmacy top-up only kicks in below the per-chain live thresholds.
+    @Test
+    fun mergeBundledFallback_topsUpPharmaciesWhenLiveLow() {
+        val live = listOf(store(SupermarketChain.PARKNSHOP, "pns1", 22.32, 114.17))
+        val fallback = listOf(
+            store(SupermarketChain.MANNINGS, "osm_m1", 22.3201, 114.1701),
+            store(SupermarketChain.WATSONS, "osm_w1", 22.33, 114.16),
+            store(SupermarketChain.LUNGFUNG, "osm_l1", 22.31, 114.15)
+        )
+        val merged = SupermarketStoreRepository.mergeBundledFallback(live, fallback)
+        assertEquals(4, merged.size)
+        assertEquals(1, merged.count { it.chain == SupermarketChain.MANNINGS })
+        assertEquals(1, merged.count { it.chain == SupermarketChain.WATSONS })
+        assertEquals(1, merged.count { it.chain == SupermarketChain.LUNGFUNG })
+    }
+
+    @Test
+    fun mergeBundledFallback_skipsPharmacyTopUpWhenLiveHealthy() {
+        // 25 live Mannings (>= MIN_LIVE_MANNINGS 20): snapshot must not add any.
+        val live = (1..25).map {
+            store(SupermarketChain.MANNINGS, "m$it", 22.30 + it * 0.005, 114.10 + it * 0.005)
+        }
+        val fallback = listOf(store(SupermarketChain.MANNINGS, "snap", 22.32, 114.17))
+        val merged = SupermarketStoreRepository.mergeBundledFallback(live, fallback)
+        assertEquals(live.size, merged.size)
     }
 }

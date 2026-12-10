@@ -127,7 +127,7 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import java.io.File
 
-// v54.27: seven map chains, in filter/legend order.
+// v54.27: seven map chains, in filter/legend order; v54.41: + three pharmacies = ten.
 private val MAP_CHAINS = listOf(
     SupermarketChain.PARKNSHOP,
     SupermarketChain.WELLCOME,
@@ -135,7 +135,10 @@ private val MAP_CHAINS = listOf(
     SupermarketChain.STORE759,
     SupermarketChain.JHC,
     SupermarketChain.DS_GROCERIES,
-    SupermarketChain.KAIBO
+    SupermarketChain.KAIBO,
+    SupermarketChain.MANNINGS,
+    SupermarketChain.WATSONS,
+    SupermarketChain.LUNGFUNG
 )
 
 /** Store-tag colours per chain （百佳 blue / 惠康 red as before). */
@@ -147,6 +150,11 @@ private fun chainColor(chain: SupermarketChain): Color = when (chain) {
     SupermarketChain.JHC -> Color(0xFF1F8FEB)
     SupermarketChain.DS_GROCERIES -> Color(0xFF8B5CF6)
     SupermarketChain.KAIBO -> Color(0xFFE84C8E)
+    // v54.41 pharmacy brand colours: Mannings orange (site theme-color),
+    // Watsons teal, Lung Fung dark red (distinct from Wellcome #E31837).
+    SupermarketChain.MANNINGS -> Color(0xFFFF8300)
+    SupermarketChain.WATSONS -> Color(0xFF00A0B0)
+    SupermarketChain.LUNGFUNG -> Color(0xFFC8102E)
 }
 
 /** Single-glyph pin label per chain. */
@@ -160,6 +168,11 @@ private fun chainPinText(chain: SupermarketChain, lang: AppLanguage): String =
             SupermarketChain.JHC -> "J"
             SupermarketChain.DS_GROCERIES -> "D"
             SupermarketChain.KAIBO -> "K"
+            SupermarketChain.MANNINGS -> "M"
+            // "W" is already Wellcome's pin; use the 屈 glyph so the two
+            // are never confused at a glance (colour also differs: teal).
+            SupermarketChain.WATSONS -> "屈"
+            SupermarketChain.LUNGFUNG -> "L"
         }
     } else {
         when (chain) {
@@ -170,6 +183,9 @@ private fun chainPinText(chain: SupermarketChain, lang: AppLanguage): String =
             SupermarketChain.JHC -> "真"
             SupermarketChain.DS_GROCERIES -> "大"
             SupermarketChain.KAIBO -> "佳"
+            SupermarketChain.MANNINGS -> "萬"
+            SupermarketChain.WATSONS -> "屈"
+            SupermarketChain.LUNGFUNG -> "龍"
         }
     }
 

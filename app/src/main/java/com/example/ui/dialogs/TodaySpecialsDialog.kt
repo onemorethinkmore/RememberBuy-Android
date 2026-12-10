@@ -433,22 +433,24 @@ private fun ChainFilterPill(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    // 百佳／惠康 pill 永遠用各自牌色（未選時淡啲，選中全色突出）；全部 pill 維持原樣
+    // v54.41：百佳／惠康 pill 永遠全色（百佳 #005EB8、惠康 #E31837），唔再因未選而變淡；
+    // 選中／未選改用邊框區分（選中 2dp 白色粗邊，未選 1dp 同色邊）。全部 pill 維持原樣。
     val bg = when {
-        chainColor != null -> if (selected) chainColor else chainColor.copy(alpha = 0.55f)
+        chainColor != null -> chainColor
         selected -> CoralCTA
         else -> DarkCardSurface
     }
     val borderColor = when {
-        chainColor != null -> bg
+        chainColor != null -> if (selected) Color.White else chainColor
         selected -> CoralCTA
         else -> DarkWarmBorder
     }
+    val borderWidth = if (chainColor != null && selected) 2.dp else 1.dp
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(bg)
-            .border(1.dp, borderColor, RoundedCornerShape(50))
+            .border(borderWidth, borderColor, RoundedCornerShape(50))
             .clickable { onClick() }
             .padding(horizontal = 8.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center

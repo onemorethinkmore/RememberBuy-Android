@@ -15,7 +15,11 @@ enum class SupermarketChain {
     STORE759,
     JHC,
     DS_GROCERIES,
-    KAIBO
+    KAIBO,
+    // v54.41: map-only pharmacy chains (price comparison stays PARKNSHOP/WELLCOME)
+    MANNINGS,
+    WATSONS,
+    LUNGFUNG
 }
 
 data class SupermarketStore(
@@ -91,7 +95,7 @@ fun formatDistanceLabel(meters: Double, lang: AppLanguage): String {
     }
 }
 
-/** Display title for a chain (v54.27: seven map chains). */
+/** Display title for a chain (v54.27: seven map chains; v54.41: ten with pharmacies). */
 fun chainTitleOf(chain: SupermarketChain, lang: AppLanguage): String = when (chain) {
     SupermarketChain.PARKNSHOP -> if (lang == AppLanguage.EN) "PARKnSHOP" else "百佳"
     SupermarketChain.WELLCOME -> if (lang == AppLanguage.EN) "Wellcome" else "惠康"
@@ -100,4 +104,7 @@ fun chainTitleOf(chain: SupermarketChain, lang: AppLanguage): String = when (cha
     SupermarketChain.JHC -> if (lang == AppLanguage.EN) "JHC" else "真好城"
     SupermarketChain.DS_GROCERIES -> if (lang == AppLanguage.EN) "DS Groceries" else "大生"
     SupermarketChain.KAIBO -> if (lang == AppLanguage.EN) "Kai Bo" else "佳宝"
+    SupermarketChain.MANNINGS -> if (lang == AppLanguage.EN) "Mannings" else "萬寧"
+    SupermarketChain.WATSONS -> if (lang == AppLanguage.EN) "Watsons" else "屈臣氏"
+    SupermarketChain.LUNGFUNG -> if (lang == AppLanguage.EN) "Lung Fung" else "龍豐"
 }

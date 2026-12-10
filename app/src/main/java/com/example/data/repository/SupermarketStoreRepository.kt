@@ -180,9 +180,14 @@ class SupermarketStoreRepository(private val context: Context) {
         // so the next map open retries instead of serving a poisoned set.
         private const val INCOMPLETE_MEMORY_TTL_MS = 6L * 60 * 60 * 1000L
         private const val FALLBACK_ASSET_NAME = "osm_fallback_759_kaibo.json"
+        // v54.41: bundled OSM snapshot for the three pharmacy chains.
+        private const val PHARMACY_FALLBACK_ASSET_NAME = "osm_fallback_pharmacy.json"
         // Below these live counts the bundled OSM snapshot tops the chain up.
         private const val MIN_LIVE_759 = 10
         private const val MIN_LIVE_KAIBO = 5
+        private const val MIN_LIVE_MANNINGS = 20
+        private const val MIN_LIVE_WATSONS = 10
+        private const val MIN_LIVE_LUNGFUNG = 5
 
         private const val PNS_STORES_API_URL =
             "https://api.pns.hk/api/v2/pnshk/stores?fields=FULL&pageSize=1000&lang=zh_HK"
@@ -236,6 +241,19 @@ class SupermarketStoreRepository(private val context: Context) {
             (
               nwr["shop"]["name"~"759|阿信屋|佳宝食品|佳寶食品|Kai Bo",i](22.15,113.82,22.58,114.45);
               nwr["shop"]["brand"~"759|阿信屋|佳宝食品|佳寶食品|Kai Bo",i](22.15,113.82,22.58,114.45);
+            );
+            out center tags;
+        """
+        // v54.41: pharmacies (map only — no price comparison, see CHANGES-V54.41).
+        // Pharmacies are tagged shop=chemist as well as shop=supermarket,
+        // so this query accepts any shop=* like the 759/佳宝 one and
+        // classifyChain() filters precisely. Runs in parallel with the
+        // other two Overpass queries.
+        private const val OVERPASS_PHARMACY_QUERY = """
+            [out:json][timeout:45];
+            (
+              nwr["shop"]["name"~"萬寧|Mannings|屈臣氏|Watsons|龍豐|Lung Fung",i](22.15,113.82,22.58,114.45);
+              nwr["shop"]["brand"~"萬寧|Mannings|屈臣氏|Watsons|龍豐|Lung Fung",i](22.15,113.82,22.58,114.45);
             );
             out center tags;
         """
@@ -537,6 +555,11 @@ class SupermarketStoreRepository(private val context: Context) {
                     lower.contains("ds groceries") -> SupermarketChain.DS_GROCERIES
                 lower.contains("佳宝食品") || lower.contains("佳寶食品") ||
                     lower.contains("kai bo") -> SupermarketChain.KAIBO
+                // v54.41: pharmacies (map only). 萬寧/屈臣氏/龍豐 names are
+                // unambiguous; check before the generic PNS/Wellcome rules.
+                lower.contains("萬寧") || lower.contains("mannings") -> SupermarketChain.MANNINGS
+                lower.contains("屈臣氏") || lower.contains("watsons") -> SupermarketChain.WATSONS
+                lower.contains("龍豐") || lower.contains("lung fung") -> SupermarketChain.LUNGFUNG
                 lower.contains("百佳") ||
                     lower.contains("parknshop") ||
                     lower.contains("park n shop") ||
@@ -941,6 +964,9 @@ class SupermarketStoreRepository(private val context: Context) {
             SupermarketChain.JHC -> "真好城 JHC"
             SupermarketChain.DS_GROCERIES -> "大生生活超市 DS Groceries"
             SupermarketChain.KAIBO -> "佳宝食品超級市場 Kai Bo"
+            SupermarketChain.MANNINGS -> "萬寧 Mannings"
+            SupermarketChain.WATSONS -> "屈臣氏 Watsons"
+            SupermarketChain.LUNGFUNG -> "龍豐 Lung Fung"
         }
 
         internal fun defaultNameZh(chain: SupermarketChain): String = when (chain) {
@@ -951,6 +977,9 @@ class SupermarketStoreRepository(private val context: Context) {
             SupermarketChain.JHC -> "真好城"
             SupermarketChain.DS_GROCERIES -> "大生生活超市"
             SupermarketChain.KAIBO -> "佳宝食品超級市場"
+            SupermarketChain.MANNINGS -> "萬寧"
+            SupermarketChain.WATSONS -> "屈臣氏"
+            SupermarketChain.LUNGFUNG -> "龍豐"
         }
 
         internal fun defaultNameEn(chain: SupermarketChain): String = when (chain) {
@@ -961,6 +990,9 @@ class SupermarketStoreRepository(private val context: Context) {
             SupermarketChain.JHC -> "JHC"
             SupermarketChain.DS_GROCERIES -> "DS Groceries"
             SupermarketChain.KAIBO -> "Kai Bo Food Supermarket"
+            SupermarketChain.MANNINGS -> "Mannings"
+            SupermarketChain.WATSONS -> "Watsons"
+            SupermarketChain.LUNGFUNG -> "Lung Fung"
         }
 
         private fun isGenericStoreName(name: String): Boolean {
@@ -969,7 +1001,9 @@ class SupermarketStoreRepository(private val context: Context) {
                 "超級市場", "百佳", "惠康", "parknshop", "wellcome", "market place",
                 "優品360", "best mart 360", "759阿信屋", "759 store", "759",
                 "真好城", "jhc", "大生生活超市", "ds groceries",
-                "佳宝食品", "佳寶食品", "kai bo food supermarket", "kai bo"
+                "佳宝食品", "佳寶食品", "kai bo food supermarket", "kai bo",
+                "萬寧", "mannings", "屈臣氏", "watsons",
+                "龍豐", "lung fung", "龍豐mall", "lung fung mall"
             ).forEach { clean = clean.replace(it, "") }
             return clean.trim().isBlank()
         }
@@ -1050,15 +1084,19 @@ class SupermarketStoreRepository(private val context: Context) {
             return SupermarketChain.values().filter { it !in present }.toSet()
         }
 
-        /** Complete = every one of the 7 map chains has at least one store. */
+        /** Complete = every one of the 10 map chains has at least one store. */
         internal fun isCompleteStoreSet(stores: List<SupermarketStore>): Boolean =
             stores.isNotEmpty() && missingChains(stores).isEmpty()
 
         /**
-         * v54.30: bundled OSM snapshot for the two OSM-only chains
-         * (759阿信屋 / 佳宝， snapshot 2026-12-09, ODbL). Parsed from
-         * assets/osm_fallback_759_kaibo.json; district/subDistrict are
-         * inferred like live OSM pins.
+         * Bundled OSM snapshots for the OSM-only chains (ODbL):
+         * v54.30: 759阿信屋 / 佳宝 (snapshot 2026-12-09,
+         * assets/osm_fallback_759_kaibo.json);
+         * v54.41: 萬寧 / 屈臣氏 / 龍豐 (snapshot 2026-12-10,
+         * assets/osm_fallback_pharmacy.json, 185 stores).
+         * District/subDistrict are inferred like live OSM pins.
+         * Unknown chain values are skipped, so a snapshot for another
+         * chain can never leak into the map.
          */
         internal fun parseBundledFallbackJson(jsonText: String): List<SupermarketStore> {
             if (jsonText.isBlank()) return emptyList()
@@ -1069,6 +1107,9 @@ class SupermarketStoreRepository(private val context: Context) {
                 val chain = when (anyString(item["chain"])) {
                     "STORE759" -> SupermarketChain.STORE759
                     "KAIBO" -> SupermarketChain.KAIBO
+                    "MANNINGS" -> SupermarketChain.MANNINGS
+                    "WATSONS" -> SupermarketChain.WATSONS
+                    "LUNGFUNG" -> SupermarketChain.LUNGFUNG
                     else -> continue
                 }
                 val lat = anyDouble(item["latitude"]) ?: continue
@@ -1096,9 +1137,10 @@ class SupermarketStoreRepository(private val context: Context) {
         }
 
         /**
-         * Top up 759/佳宝 from the bundled snapshot when live Overpass
-         * returned none (or implausibly few). Live pins come first and
-         * deduplicateStores keeps the richer record per branch.
+         * Top up the OSM-only chains (759/佳宝, v54.41: + 萬寧/屈臣氏/龍豐)
+         * from the bundled snapshots when live Overpass returned none (or
+         * implausibly few). Live pins come first and deduplicateStores
+         * keeps the richer record per branch.
          */
         internal fun mergeBundledFallback(
             stores: List<SupermarketStore>,
@@ -1107,10 +1149,16 @@ class SupermarketStoreRepository(private val context: Context) {
             if (fallback.isEmpty()) return stores
             val need759 = stores.count { it.chain == SupermarketChain.STORE759 } < MIN_LIVE_759
             val needKaibo = stores.count { it.chain == SupermarketChain.KAIBO } < MIN_LIVE_KAIBO
-            if (!need759 && !needKaibo) return stores
+            val needMannings = stores.count { it.chain == SupermarketChain.MANNINGS } < MIN_LIVE_MANNINGS
+            val needWatsons = stores.count { it.chain == SupermarketChain.WATSONS } < MIN_LIVE_WATSONS
+            val needLungfung = stores.count { it.chain == SupermarketChain.LUNGFUNG } < MIN_LIVE_LUNGFUNG
+            if (!need759 && !needKaibo && !needMannings && !needWatsons && !needLungfung) return stores
             val topUp = fallback.filter {
                 (need759 && it.chain == SupermarketChain.STORE759) ||
-                    (needKaibo && it.chain == SupermarketChain.KAIBO)
+                    (needKaibo && it.chain == SupermarketChain.KAIBO) ||
+                    (needMannings && it.chain == SupermarketChain.MANNINGS) ||
+                    (needWatsons && it.chain == SupermarketChain.WATSONS) ||
+                    (needLungfung && it.chain == SupermarketChain.LUNGFUNG)
             }
             if (topUp.isEmpty()) return stores
             return deduplicateStores(stores + topUp)
@@ -1293,6 +1341,7 @@ class SupermarketStoreRepository(private val context: Context) {
         val dsDeferred = async { fetchFromDsGroceries() }
         val overpassMainDeferred = async { fetchFromOverpass(OVERPASS_MAIN_QUERY) }
         val overpass759KaiboDeferred = async { fetchFromOverpass(OVERPASS_759_KAIBO_QUERY) }
+        val overpassPharmacyDeferred = async { fetchFromOverpass(OVERPASS_PHARMACY_QUERY) }
         val pnsDeferred = async {
             val apiStores = fetchFromPnsApi()
             if (apiStores.isNotEmpty()) apiStores else fetchFromPnsWebView()
@@ -1305,19 +1354,23 @@ class SupermarketStoreRepository(private val context: Context) {
         val bestMartStores = bestMartDeferred.await()
         val dsStores = dsDeferred.await()
         // Cap the Overpass wait so a queued server cannot hang the map;
-        // the bundled snapshot covers 759/佳宝 if the small query loses.
+        // the bundled snapshots cover 759/佳宝 + pharmacies if a small
+        // query loses.
         val overpassStores = withTimeoutOrNull(35_000L) { overpassMainDeferred.await() }
             .orEmpty()
         val overpass759KaiboStores =
             withTimeoutOrNull(35_000L) { overpass759KaiboDeferred.await() }.orEmpty()
+        val overpassPharmacyStores =
+            withTimeoutOrNull(35_000L) { overpassPharmacyDeferred.await() }.orEmpty()
 
         // Official sources come first so their full addresses & phone
         // numbers take precedence; OSM supplements every chain and is the
-        // only pin source for 759阿信屋 / 佳宝 (see locator notes above).
+        // only pin source for 759阿信屋 / 佳宝 / 萬寧 / 屈臣氏 / 龍豐
+        // (see locator notes above).
         deduplicateStores(
             wellcomeStores + mpStores + pnsStores +
                 jhcStores + bestMartStores + dsStores +
-                overpass759KaiboStores + overpassStores
+                overpass759KaiboStores + overpassPharmacyStores + overpassStores
         )
     }
 
@@ -1571,12 +1624,19 @@ class SupermarketStoreRepository(private val context: Context) {
         return parsePnsStoresJson(jsonText)
     }
 
-    /** Bundled 759/佳宝 OSM snapshot from assets (v54.30), parsed once. */
+    /**
+     * Bundled OSM snapshots from assets, parsed once: 759/佳宝 (v54.30)
+     * plus the pharmacy snapshot (v54.41). Both share the same JSON
+     * shape, so one parser covers both files.
+     */
     private fun loadBundledFallback(): List<SupermarketStore> {
         bundledFallbackCache?.let { return it }
-        val parsed = runCatching {
-            context.assets.open(FALLBACK_ASSET_NAME).bufferedReader().use { it.readText() }
-        }.getOrNull()?.let { parseBundledFallbackJson(it) }.orEmpty()
+        val parsed = listOf(FALLBACK_ASSET_NAME, PHARMACY_FALLBACK_ASSET_NAME)
+            .flatMap { assetName ->
+                runCatching {
+                    context.assets.open(assetName).bufferedReader().use { it.readText() }
+                }.getOrNull()?.let { parseBundledFallbackJson(it) }.orEmpty()
+            }
         bundledFallbackCache = parsed
         return parsed
     }

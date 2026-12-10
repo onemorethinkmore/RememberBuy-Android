@@ -131,6 +131,9 @@ fun SupermarketPriceDialog(
     voiceController: VoiceSpeechController? = null,
     voiceLocaleTag: String? = null,
     onShowVoiceLanguagePicker: (() -> Unit)? = null,
+    // v54.41：格價頁語音辨識結果（主頁傳入）：填入搜尋框並即刻做格價搜尋，唔加入清單。
+    voiceSearchQuery: String? = null,
+    onVoiceSearchConsumed: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -223,6 +226,17 @@ fun SupermarketPriceDialog(
                 emptyList()
             }
             doSearch(initialQuery, fallbacks)
+        }
+    }
+
+    // v54.41：格價頁語音 = 搜尋。主頁喺格價頁開住嗰陣將辨識結果經 voiceSearchQuery 傳入，
+    // 呢度填入搜尋框並即刻搜尋；用完即刻通知主頁清走，唔會重複搜尋，亦唔會加入清單。
+    LaunchedEffect(voiceSearchQuery) {
+        val q = voiceSearchQuery?.trim().orEmpty()
+        if (q.isNotBlank()) {
+            searchInput = q
+            doSearch(q)
+            onVoiceSearchConsumed()
         }
     }
 
@@ -408,7 +422,7 @@ fun SupermarketPriceDialog(
             }
 
             // v54.39：語音輸入 pill（全闊），放喺「拍照上傳」／「掃碼搜尋」下面；
-            // 撳咪即用上次語言開始聆聽，撳語言牌開選擇。辨識結果經主頁現有流程加入清單。
+            // 撳咪即用上次語言開始聆聽，撳語言牌開選擇。辨識結果填入搜尋框做格價搜尋（v54.41），唔會加入清單。
             if (voiceController != null) {
                 Surface(
                     shape = RoundedCornerShape(22.dp),

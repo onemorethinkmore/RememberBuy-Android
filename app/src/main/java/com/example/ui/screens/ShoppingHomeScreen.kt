@@ -311,6 +311,8 @@ fun ShoppingHomeScreen(
     var showAboutDialog by remember { mutableStateOf(false) }
     var showSearchDialog by remember { mutableStateOf(false) }
     var priceCheckItemName by remember { mutableStateOf<String?>(null) }
+    // v54.41：格價頁語音辨識結果（只做格價搜尋，唔加入清單）；null = 冇待處理嘅語音搜尋
+    var priceVoiceQuery by remember { mutableStateOf<String?>(null) }
     var priceCheckTargetItem by remember { mutableStateOf<ShoppingItem?>(null) }
     var cheapestNearbySheetItem by remember { mutableStateOf<ShoppingItem?>(null) }
     var aiRecognizedProduct by remember { mutableStateOf<RecognizedProductResult?>(null) }
@@ -830,6 +832,12 @@ fun ShoppingHomeScreen(
         lang = currentLanguage,
         voiceLocaleTag = voiceLocaleTag,
         onResult = { spokenText ->
+            // v54.41：格價頁開住嗰陣，語音結果只係傳去格價頁做搜尋，絕對唔加入清單。
+            if (priceCheckItemName != null) {
+                val q = spokenText.trim()
+                if (q.isNotBlank()) priceVoiceQuery = q
+                return@rememberVoiceSpeechController
+            }
             if (allLists.isEmpty()) {
                 Toast.makeText(context, Strings.createListFirstPrompt(currentLanguage), Toast.LENGTH_LONG).show()
                 showAddListDialog = true
@@ -861,12 +869,17 @@ fun ShoppingHomeScreen(
         }
     )
 
-    SupermarketAisleBackdrop {
+    // v54.41：開支統計係獨立全屏頁，冚住成個 Scaffold（包括 bottom bar 同 FAB），
+    // 所以放喺 Backdrop 外面、呢個最頂層 Box（v54.35 起已有自己嘅頂欄＋返回）。
+    Box(modifier = Modifier.fillMaxSize()) {
+        SupermarketAisleBackdrop {
         Scaffold(
             containerColor = Color.Transparent,
             // v54.40：成行頂部導覽列移到底部做 bottom bar；icon 順序、顏色、badge、撳掣行為原封不動，只係位置變咗。
             // Scaffold 嘅 innerPadding 會自動包埋 bottom bar 高度，內容唔會俾條 bar 遮住；navigationBarsPadding 令條 bar 唔會跌入手勢操作列下面。
             bottomBar = {
+                // v54.41：開支統計全屏頁開住嗰陣唔畫 bottom bar（FAB 本身已有 !showExpenseStats 條件）。
+                if (!showExpenseStats) {
                 Column(modifier = Modifier.navigationBarsPadding()) {
                     HorizontalDivider(thickness = 1.dp, color = DarkWarmBorder.copy(alpha = 0.85f))
                     TopAppBar(
@@ -2025,6 +2038,7 @@ fun ShoppingHomeScreen(
                         )
                     )
                 }
+                }
             },
             floatingActionButton = {
                 if (!showExpenseStats) ExtendedFloatingActionButton(
@@ -2417,6 +2431,46 @@ fun ShoppingHomeScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                                 contentPadding = PaddingValues(top = 6.dp, bottom = 78.dp)
                             ) {
+                                item(key = "land_price_monitor") {
+                                    PriceMonitorBanner(
+                                        watches = priceWatches,
+                                        isChecking = isCheckingPriceWatches,
+                                        lang = currentLanguage,
+                                        onOpenMonitor = {
+                                            showPriceMonitorDialog = true
+                                            viewModel.markPriceAlertsRead(context)
+                                        },
+                                        onRefreshNow = {
+                                            viewModel.checkAllPriceWatchesNow(context) { checked, newDeals, totalDeals ->
+                                                val msg = if (currentLanguage == AppLanguage.EN) {
+                                                    "Checked $checked items: $totalDeals deal(s) ($newDeals new)"
+                                                } else {
+                                                    "已檢查 $checked 項追蹤商品：共有 $totalDeals 項特價（新觸發 $newDeals 項）"
+                                                }
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        onSelectWatch = { watch ->
+                                            // v54.20：撳追蹤商品開價錢走勢（舊嘅特價詳情喺走勢頁「查看詳情」入面）
+                                            selectedWatchForTrend = watch
+                                            viewModel.markPriceAlertsRead(context)
+                                        },
+                                        trendSummaries = priceTrendSummaries
+                                    )
+                                }
+
+                                if (expiredCount > 0 || expiringSoonCount > 0) {
+                                    item(key = "land_expiry_banner") {
+                                        ExpiryReminderBanner(
+                                            expiredCount = expiredCount,
+                                            expiringSoonCount = expiringSoonCount,
+                                            sampleNames = expiringSampleNames,
+                                            lang = currentLanguage,
+                                            onClick = { showExpiryListDialog = true }
+                                        )
+                                    }
+                                }
+
                                 item(key = "land_category_chips") {
                                     Row(
                                         modifier = Modifier
@@ -2496,46 +2550,6 @@ fun ShoppingHomeScreen(
                                                 borderWidth = 1.dp
                                             ),
                                             modifier = Modifier.testTag("add_custom_category_chip_land")
-                                        )
-                                    }
-                                }
-
-                                item(key = "land_price_monitor") {
-                                    PriceMonitorBanner(
-                                        watches = priceWatches,
-                                        isChecking = isCheckingPriceWatches,
-                                        lang = currentLanguage,
-                                        onOpenMonitor = {
-                                            showPriceMonitorDialog = true
-                                            viewModel.markPriceAlertsRead(context)
-                                        },
-                                        onRefreshNow = {
-                                            viewModel.checkAllPriceWatchesNow(context) { checked, newDeals, totalDeals ->
-                                                val msg = if (currentLanguage == AppLanguage.EN) {
-                                                    "Checked $checked items: $totalDeals deal(s) ($newDeals new)"
-                                                } else {
-                                                    "已檢查 $checked 項追蹤商品：共有 $totalDeals 項特價（新觸發 $newDeals 項）"
-                                                }
-                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                            }
-                                        },
-                                        onSelectWatch = { watch ->
-                                            // v54.20：撳追蹤商品開價錢走勢（舊嘅特價詳情喺走勢頁「查看詳情」入面）
-                                            selectedWatchForTrend = watch
-                                            viewModel.markPriceAlertsRead(context)
-                                        },
-                                        trendSummaries = priceTrendSummaries
-                                    )
-                                }
-
-                                if (expiredCount > 0 || expiringSoonCount > 0) {
-                                    item(key = "land_expiry_banner") {
-                                        ExpiryReminderBanner(
-                                            expiredCount = expiredCount,
-                                            expiringSoonCount = expiringSoonCount,
-                                            sampleNames = expiringSampleNames,
-                                            lang = currentLanguage,
-                                            onClick = { showExpiryListDialog = true }
                                         )
                                     }
                                 }
@@ -2657,7 +2671,51 @@ fun ShoppingHomeScreen(
                 ) {
                     // 1. （採購進度卡已移除）
 
-                    // 1. Inline Voice & Quick-Add Bar (moved above price banner)
+                    // v54.41：價格追蹤橫幅放最頂（Wong 2026-12-10 要求），到期橫幅第二
+                    item(key = "price_monitor_banner_item") {
+                        PriceMonitorBanner(
+                            watches = priceWatches,
+                            isChecking = isCheckingPriceWatches,
+                            lang = currentLanguage,
+                            onOpenMonitor = {
+                                showPriceMonitorDialog = true
+                                viewModel.markPriceAlertsRead(context)
+                            },
+                            onRefreshNow = {
+                                viewModel.checkAllPriceWatchesNow(context) { checked, newDeals, totalDeals ->
+                                    val msg = if (currentLanguage == AppLanguage.EN) {
+                                        "Checked $checked items: $totalDeals deal(s) ($newDeals new)"
+                                    } else {
+                                        "已檢查 $checked 項追蹤商品：共有 $totalDeals 項特價（新觸發 $newDeals 項）"
+                                    }
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            onSelectWatch = { watch ->
+                                // v54.20：撳追蹤商品開價錢走勢（舊嘅特價詳情喺走勢頁「查看詳情」入面）
+                                selectedWatchForTrend = watch
+                                viewModel.markPriceAlertsRead(context)
+                            },
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            trendSummaries = priceTrendSummaries
+                        )
+                    }
+
+                    // v54.20：就快到期橫幅（價格追蹤卡下面；v54.41 由中間移上嚟最頂第二位）
+                    if (expiredCount > 0 || expiringSoonCount > 0) {
+                        item(key = "expiry_reminder_banner_item") {
+                            ExpiryReminderBanner(
+                                expiredCount = expiredCount,
+                                expiringSoonCount = expiringSoonCount,
+                                sampleNames = expiringSampleNames,
+                                lang = currentLanguage,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                onClick = { showExpiryListDialog = true }
+                            )
+                        }
+                    }
+
+                    // 2. Inline Voice & Quick-Add Bar（v54.41：價格追蹤／到期橫幅移咗上最頂，呢條 bar 排第三）
                     item(key = "quick_add_bar") {
                         // v54.21：語音新增 bar 縮短，旁邊加「今日特價」掣；其他 layout 不變
                         Row(
@@ -2697,51 +2755,7 @@ fun ShoppingHomeScreen(
                         }
                     }
 
-                    // 2. Supermarket Price Monitor Deal Banner
-                    item(key = "price_monitor_banner_item") {
-                        PriceMonitorBanner(
-                            watches = priceWatches,
-                            isChecking = isCheckingPriceWatches,
-                            lang = currentLanguage,
-                            onOpenMonitor = {
-                                showPriceMonitorDialog = true
-                                viewModel.markPriceAlertsRead(context)
-                            },
-                            onRefreshNow = {
-                                viewModel.checkAllPriceWatchesNow(context) { checked, newDeals, totalDeals ->
-                                    val msg = if (currentLanguage == AppLanguage.EN) {
-                                        "Checked $checked items: $totalDeals deal(s) ($newDeals new)"
-                                    } else {
-                                        "已檢查 $checked 項追蹤商品：共有 $totalDeals 項特價（新觸發 $newDeals 項）"
-                                    }
-                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            onSelectWatch = { watch ->
-                                // v54.20：撳追蹤商品開價錢走勢（舊嘅特價詳情喺走勢頁「查看詳情」入面）
-                                selectedWatchForTrend = watch
-                                viewModel.markPriceAlertsRead(context)
-                            },
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            trendSummaries = priceTrendSummaries
-                        )
-                    }
-
-                    // 2b. v54.20：就快到期橫幅（直接喺價格追蹤卡下面，demo v8 嘅次序）
-                    if (expiredCount > 0 || expiringSoonCount > 0) {
-                        item(key = "expiry_reminder_banner_item") {
-                            ExpiryReminderBanner(
-                                expiredCount = expiredCount,
-                                expiringSoonCount = expiringSoonCount,
-                                sampleNames = expiringSampleNames,
-                                lang = currentLanguage,
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                onClick = { showExpiryListDialog = true }
-                            )
-                        }
-                    }
-
-                    // 2c. v54.22：存貨低水位橫幅（到期橫幅下面；冇低水位就唔出現）
+                    // v54.22：存貨低水位橫幅（位置不變；冇低水位就唔出現）
                     if (lowStockItems.isNotEmpty()) {
                         item(key = "low_stock_banner_item") {
                             LowStockBanner(
@@ -3166,7 +3180,9 @@ fun ShoppingHomeScreen(
                 }
             }
         }
-        // v54.35：每月開支統計開新一頁全屏顯示，冚住首頁（Wong 2026-12-09）
+        }
+
+        // v54.41：開支統計全屏頁由 Backdrop 入面搬出嚟，放喺最頂層 Box，冚住成個 Scaffold。
         if (showExpenseStats) {
             BackHandler { showExpenseStats = false }
             ExpenseStatsPage(
@@ -3179,7 +3195,6 @@ fun ShoppingHomeScreen(
                 onClose = { showExpenseStats = false }
             )
         }
-
     }
 
     // Dialog: Add Item
@@ -3623,6 +3638,9 @@ fun ShoppingHomeScreen(
             voiceController = voiceController,
             voiceLocaleTag = voiceLocaleTag,
             onShowVoiceLanguagePicker = { showVoiceLanguageDialog = true },
+            // v54.41：格價頁語音 = 搜尋，唔係加入清單
+            voiceSearchQuery = priceVoiceQuery,
+            onVoiceSearchConsumed = { priceVoiceQuery = null },
             adoptButtonLabel = if (priceCheckTargetItem != null) {
                 "套用此價"
             } else {
