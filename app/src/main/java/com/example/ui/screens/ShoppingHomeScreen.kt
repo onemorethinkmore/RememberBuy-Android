@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -863,10 +864,15 @@ fun ShoppingHomeScreen(
     SupermarketAisleBackdrop {
         Scaffold(
             containerColor = Color.Transparent,
-            topBar = {
-                Column {
+            // v54.40：成行頂部導覽列移到底部做 bottom bar；icon 順序、顏色、badge、撳掣行為原封不動，只係位置變咗。
+            // Scaffold 嘅 innerPadding 會自動包埋 bottom bar 高度，內容唔會俾條 bar 遮住；navigationBarsPadding 令條 bar 唔會跌入手勢操作列下面。
+            bottomBar = {
+                Column(modifier = Modifier.navigationBarsPadding()) {
+                    HorizontalDivider(thickness = 1.dp, color = DarkWarmBorder.copy(alpha = 0.85f))
                     TopAppBar(
                         expandedHeight = if (isLandscape) 48.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
+                        // 唔用預設 statusBars windowInsets：條 bar 依家喺底部，唔需要頂部狀態列留白
+                        windowInsets = WindowInsets(0, 0, 0, 0),
                         title = {
                             if (isLandscape) {
                                 Row(
@@ -1383,11 +1389,12 @@ fun ShoppingHomeScreen(
                                                     onClick = { showMenu = false }
                                                 )
                                                 .padding(
-                                                    top = if (isLandscape) 42.dp else 48.dp,
+                                                    // v54.40：選單跟住導覽列移到底部，改為喺 bottom bar 上面彈出（留位 = bar 高 + 少少空隙）
+                                                    bottom = if (isLandscape) 56.dp else 72.dp,
                                                     end = 10.dp,
-                                                    bottom = if (isLandscape) 16.dp else 52.dp
+                                                    top = if (isLandscape) 16.dp else 52.dp
                                                 ),
-                                            contentAlignment = Alignment.TopEnd
+                                            contentAlignment = Alignment.BottomEnd
                                         ) {
                                             val safeMenuMaxHeight = (maxHeight * 0.85f).coerceIn(220.dp, 540.dp)
                                             Surface(
@@ -2017,7 +2024,6 @@ fun ShoppingHomeScreen(
                             containerColor = LightPinkTopBar
                         )
                     )
-                    HorizontalDivider(thickness = 1.dp, color = DarkWarmBorder.copy(alpha = 0.85f))
                 }
             },
             floatingActionButton = {
@@ -3622,10 +3628,11 @@ fun ShoppingHomeScreen(
             } else {
                 Strings.applyAndAddToList(currentLanguage)
             },
-            onApplyPrice = { price, adoptedName ->
+            // v54.40：套用邊間超市嘅價，就將嗰間店舖名寫入商品 storeName（新加或更新都一樣；已有其他店舖牌就由新套用嘅一間取代，價錢嚟自嗰間店）
+            onApplyPrice = { price, adoptedName, storeName ->
                 val target = priceCheckTargetItem
                 if (target != null) {
-                    viewModel.updateItem(target.copy(price = price))
+                    viewModel.updateItem(target.copy(price = price, storeName = storeName))
                     Toast.makeText(context, "已更新「${target.name}」單價為 HK$ $price", Toast.LENGTH_SHORT).show()
                 } else {
                     if (allLists.isEmpty()) {
@@ -3650,7 +3657,8 @@ fun ShoppingHomeScreen(
                             quantity = 1,
                             unit = resolvedUnit,
                             price = price,
-                            notes = ""
+                            notes = "",
+                            storeName = storeName
                         )
                         val msg = if (currentLanguage == AppLanguage.EN) {
                             "Added \"$itemName\" (HK$$price) to list"

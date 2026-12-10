@@ -404,11 +404,15 @@ fun AddEditItemDialog(
                             barcodePriceInitialQuery = null
                             showBarcodeScannerDialog = true
                         },
-                        onApplyPrice = { adoptedPrice, adoptedName ->
+                        onApplyPrice = { adoptedPrice, adoptedName, adoptedStoreName ->
                             priceText = if (adoptedPrice % 1.0 == 0.0) adoptedPrice.toInt().toString() else String.format(Locale.US, "%.1f", adoptedPrice)
                             if (name.isBlank() && adoptedName.isNotBlank()) {
                                 name = adoptedName
                                 nameError = false
+                            }
+                            // v54.40：價錢嚟自邊間超市，表單店舖牌就跟邊間
+                            if (adoptedStoreName.isNotBlank()) {
+                                storeName = adoptedStoreName
                             }
                         },
                         onDismiss = {

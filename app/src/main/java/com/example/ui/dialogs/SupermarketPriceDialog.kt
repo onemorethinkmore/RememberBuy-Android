@@ -125,7 +125,8 @@ fun SupermarketPriceDialog(
     onTriggerImageScan: (() -> Unit)? = null,
     onTriggerBarcodeScan: (() -> Unit)? = null,
     adoptButtonLabel: String? = null,
-    onApplyPrice: ((Double, String) -> Unit)? = null,
+    // v54.40：第三個參數係價錢所屬超市嘅店舖名（「惠康」/「百佳」），套用時一併寫入商品 storeName，咁主頁商品卡先會顯示返對應店舖牌
+    onApplyPrice: ((Double, String, String) -> Unit)? = null,
     // v54.39：語音輸入（由主頁移過嚟；用返主頁同一個 voiceController + 語言設定，冇新 pipeline）
     voiceController: VoiceSpeechController? = null,
     voiceLocaleTag: String? = null,
@@ -908,9 +909,9 @@ fun SupermarketPriceDialog(
                                             dismissKeyboard()
                                             previewImageTarget = item to info
                                         },
-                                        onSelectPrice = { price, name ->
+                                        onSelectPrice = { price, name, storeName ->
                                             dismissKeyboard()
-                                            onApplyPrice?.invoke(price, name)
+                                            onApplyPrice?.invoke(price, name, storeName)
                                             onDismiss()
                                         }
                                     )
@@ -1001,9 +1002,9 @@ fun SupermarketPriceDialog(
                                         dismissKeyboard()
                                         previewImageTarget = item to info
                                     },
-                                    onSelectPrice = { price, name ->
+                                    onSelectPrice = { price, name, storeName ->
                                         dismissKeyboard()
-                                        onApplyPrice?.invoke(price, name)
+                                        onApplyPrice?.invoke(price, name, storeName)
                                         onDismiss()
                                     }
                                 )
@@ -1149,7 +1150,7 @@ private fun ProductPriceComparisonCard(
     isWatched: Boolean = false,
     onToggleWatch: (() -> Unit)? = null,
     onPreviewImage: (ProductImageInfo) -> Unit,
-    onSelectPrice: ((Double, String) -> Unit)? = null
+    onSelectPrice: ((Double, String, String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     var imageInfo by remember(item.itemCode, item.productName) { mutableStateOf(item.imageInfo) }
@@ -1380,7 +1381,7 @@ private fun ProductPriceComparisonCard(
                         item.wellcome?.let { w ->
                             {
                                 val p = w.promoPricePerUnit ?: w.currentPrice ?: 0.0
-                                cb(p, item.productName)
+                                cb(p, item.productName, "惠康")
                             }
                         }
                     }
@@ -1395,7 +1396,7 @@ private fun ProductPriceComparisonCard(
                         item.parknshop?.let { p ->
                             {
                                 val price = p.promoPricePerUnit ?: p.currentPrice ?: 0.0
-                                cb(price, item.productName)
+                                cb(price, item.productName, "百佳")
                             }
                         }
                     }
