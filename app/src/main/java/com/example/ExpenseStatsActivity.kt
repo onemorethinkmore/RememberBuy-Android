@@ -1,12 +1,14 @@
 package com.example
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
@@ -14,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.example.data.model.ScannedReceipt
 import com.example.data.repository.LocalShoppingStorage
 import com.example.data.repository.ReceiptStore
@@ -23,16 +26,20 @@ import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.ThemeSettings
 
 /**
- * v54.42：每月開支統計改為獨立新視窗（Wong 2026-12-10 更正）。
+ * v54.43：每月開支統計改為浮動細視窗（Wong 2026-12-10 澄清）。
  *
- * v54.41 將開支統計做成冚住主頁 Scaffold 嘅全屏 overlay（底欄＋FAB 都唔見），
- * Wong 話唔要全屏，要開新視窗。所以呢度係一個獨立 Activity：自己嘅視窗、
- * 自己嘅頂欄（ExpenseStatsPage 本身已有返回＋標題＋關閉），返回／關閉就
- * finish() 返主頁；主頁底欄＋FAB 喺下面原封不動。
+ * v54.42 係獨立新視窗，但係全屏 Activity；Wong 話要浮動細視窗，後面主頁
+ * 見得到。所以呢個 Activity 用浮動主題（Theme.MyApplication.ExpenseStatsFloating，
+ * windowIsFloating＋半透明遮罩），視窗大細由 applyFloatingWindowSize() 計：
+ * 直向闊 92%／高 84%，橫向闊 72%／高 88%（闊最多 600dp），置中；轉向會
+ * 重新計大細（onConfigurationChanged）。撳返回、關閉、系統返回掣，或者撳
+ * 視窗外面（setFinishOnTouchOutside），都 finish() 返主頁。
  *
- * 開支數據同 v54.29 一樣：本地 ReceiptStore（filesDir/receipts/），唔經 Firestore，
- * 冇分類拆分。空狀態嗰個「掃收據」掣：返主頁並開收據掃描（經 MainActivity
- * 嘅 EXTRA_OPEN_RECEIPT_SCAN），因為掃描流程喺主頁。
+ * 開支內容同 v54.29／v54.42 一樣：本地 ReceiptStore（filesDir/receipts/），
+ * 唔經 Firestore，冇分類拆分。空狀態嗰個「掃收據」掣：返主頁並開收據掃描
+ * （經 MainActivity 嘅 EXTRA_OPEN_RECEIPT_SCAN），因為掃描流程喺主頁。
+ * 外觀（暗黑模式＋主色）同語言同主頁一樣，由本地設定讀返；內容本身可以
+ * 捲動，所以橫向矮屏都睇得晒。
  */
 class ExpenseStatsActivity : ComponentActivity() {
 
@@ -54,20 +61,13 @@ class ExpenseStatsActivity : ComponentActivity() {
             ThemeSettings.accent = Color(store.loadAccentColorArgb())
         }
         receipts = runCatching { ReceiptStore(applicationContext).loadRecords() }.getOrDefault(emptyList())
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(
-                android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT
-            ),
-            navigationBarStyle = SystemBarStyle.light(
-                android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT
-            )
-        )
+        // 浮動視窗唔用 enableEdgeToEdge：視窗唔會畫到系統列下面，狀態列／導覽列
+        // 維持系統預設，喺變暗咗嘅主頁上面先睇得清楚。
         setContent {
             MyApplicationTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     val lang = runCatching {
@@ -91,6 +91,36 @@ class ExpenseStatsActivity : ComponentActivity() {
                 }
             }
         }
+        // 浮動視窗：撳外面就關閉返主頁；大細喺呢度計（浮動主題先至受 setLayout 控制）。
+        setFinishOnTouchOutside(true)
+        applyFloatingWindowSize()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // 直／橫向切換要重新計視窗大細，否則會留住轉向之前嘅闊高。
+        applyFloatingWindowSize()
+    }
+
+    /**
+     * 浮動視窗大細：直向闊 92%／高 84%，橫向闊 72%／高 88%（闊上限 600dp，
+     * 平板／大屏唔會拉到太闊），置中，四邊留空位，後面主頁見得到。
+     */
+    private fun applyFloatingWindowSize() {
+        val window = window ?: return
+        val metrics = resources.displayMetrics
+        val isLandscape =
+            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val widthFraction = if (isLandscape) 0.72f else 0.92f
+        val heightFraction = if (isLandscape) 0.88f else 0.84f
+        val maxWidthPx = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP, 600f, metrics
+        ).toInt()
+        val width = minOf((metrics.widthPixels * widthFraction).toInt(), maxWidthPx)
+        val height = (metrics.heightPixels * heightFraction).toInt()
+        window.setLayout(width, height)
+        window.setGravity(Gravity.CENTER)
+        window.setDimAmount(0.55f)
     }
 
     override fun onResume() {

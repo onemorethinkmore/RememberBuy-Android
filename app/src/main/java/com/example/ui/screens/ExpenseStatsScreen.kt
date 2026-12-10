@@ -467,6 +467,8 @@ fun ExpenseStatsContent(
  * 有自己嘅頂欄（返回＋標題＋關閉），唔再同首頁共用頂欄/內容區。
  * v54.42：呢頁改由獨立新視窗 ExpenseStatsActivity 承載（Wong 2026-12-10 更正：
  * 唔要冚住主頁嘅全屏 overlay，要開新視窗）。
+ * v54.43：ExpenseStatsActivity 改為浮動細視窗，呢頁加 20dp 圓角裁剪，等頁面
+ * 自己嘅底色唔會畫出圓角視窗外面；內容不變，依然可以捲動。
  */
 @Composable
 fun ExpenseStatsPage(
@@ -478,6 +480,7 @@ fun ExpenseStatsPage(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .clip(RoundedCornerShape(20.dp))
             .background(DarkEspressoBg)
             .testTag("expense_stats_full_page")
     ) {
