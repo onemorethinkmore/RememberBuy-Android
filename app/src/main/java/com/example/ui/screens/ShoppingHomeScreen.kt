@@ -315,6 +315,8 @@ fun ShoppingHomeScreen(
     var aiRecognizedProduct by remember { mutableStateOf<RecognizedProductResult?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var showImageSourcePickerDialog by remember { mutableStateOf(false) }
+    // v54.38 語音輸入語言選擇對話框（粵語／國語／英語）
+    var showVoiceLanguageDialog by remember { mutableStateOf(false) }
     var showBarcodeScannerDialog by remember { mutableStateOf(false) }
     var showImageUnrecognizedDialog by remember { mutableStateOf(false) }
     var imageErrorMessage by remember { mutableStateOf<String?>(null) }
@@ -815,7 +817,14 @@ fun ShoppingHomeScreen(
         }
     }
 
-    var voiceLocaleTag by rememberSaveable { mutableStateOf("zh-HK") }
+    // v54.38：語音輸入語言，記住上次選擇（本地 app_settings，粵語 zh-HK／國語 zh-TW／英語 en-US）
+    var voiceLocaleTag by rememberSaveable {
+        mutableStateOf(LocalShoppingStorage(context.applicationContext).loadVoiceLocaleTag())
+    }
+    fun setVoiceLocaleTag(tag: String) {
+        voiceLocaleTag = tag
+        LocalShoppingStorage(context.applicationContext).saveVoiceLocaleTag(tag)
+    }
     val voiceController = rememberVoiceSpeechController(
         lang = currentLanguage,
         voiceLocaleTag = voiceLocaleTag,
@@ -2008,6 +2017,119 @@ fun ShoppingHomeScreen(
                             containerColor = LightPinkTopBar
                         )
                     )
+                    // v54.38 語音輸入按鈕：直屏放喺導覽列 icon 行下面（拍照上傳／掃碼搜尋嗰行下面），
+                    // 橫屏左欄已有語音新增 bar，唔重複顯示。撳咪即用上次語言開始聆聽；撳語言牌開選擇。
+                    if (!isLandscape) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(LightPinkTopBar)
+                                .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(22.dp),
+                                color = if (voiceController.isListening) CrimsonSolid.copy(alpha = 0.92f) else DarkCardSurface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (voiceController.isListening) CrimsonSolid else DarkWarmBorder
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("voice_input_bar")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    // 咪掣：撳即開始／停止聆聽（重用現有語音辨識 + 新增流程）
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .clickable { voiceController.toggleListening() }
+                                            .testTag("voice_input_start_btn"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .background(if (voiceController.isListening) Color.White else OceanBlueSolid),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = if (voiceController.isListening) LucideIcons.SquareStop else LucideIcons.Mic,
+                                                contentDescription = if (voiceController.isListening) Strings.voiceStopDesc(currentLanguage) else Strings.voiceInputTitle(currentLanguage),
+                                                tint = if (voiceController.isListening) CrimsonSolid else Color.White,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { voiceController.toggleListening() }
+                                            .padding(start = 4.dp, end = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = Strings.voiceInputTitle(currentLanguage),
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (voiceController.isListening) {
+                                                voiceController.partialText.ifBlank { Strings.voiceListening(currentLanguage) }
+                                            } else {
+                                                Strings.voiceInputHint(currentLanguage)
+                                            },
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                            color = if (voiceController.isListening) Color.White.copy(alpha = 0.9f) else WarmSandSubtext,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    // 語言牌：撳開選擇（粵語／國語／英語）
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = OceanBlueSolid,
+                                        modifier = Modifier
+                                            .clickable { showVoiceLanguageDialog = true }
+                                            .testTag("voice_input_language_btn")
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            modifier = Modifier.padding(start = 8.dp, end = 6.dp, top = 5.dp, bottom = 5.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = LucideIcons.Globe,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Text(
+                                                text = Strings.voiceLocaleLabel(voiceLocaleTag, currentLanguage),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                                color = Color.White,
+                                                maxLines = 1
+                                            )
+                                            Icon(
+                                                imageVector = LucideIcons.ChevronDown,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     HorizontalDivider(thickness = 1.dp, color = DarkWarmBorder.copy(alpha = 0.85f))
                 }
             },
@@ -2287,7 +2409,7 @@ fun ShoppingHomeScreen(
                                     voicePartialText = voiceController.partialText,
                                     voiceRmsLevel = voiceController.rmsLevel,
                                     voiceLocaleTag = voiceLocaleTag,
-                                    onVoiceLocaleChange = { voiceLocaleTag = it },
+                                    onVoiceLocaleChange = { setVoiceLocaleTag(it) },
                                     onMicClick = { voiceController.toggleListening() },
                                     onBarcodeClick = { showBarcodeScannerDialog = true },
                                     onQuickAdd = { itemName ->
@@ -2656,7 +2778,7 @@ fun ShoppingHomeScreen(
                             voicePartialText = voiceController.partialText,
                             voiceRmsLevel = voiceController.rmsLevel,
                             voiceLocaleTag = voiceLocaleTag,
-                            onVoiceLocaleChange = { voiceLocaleTag = it },
+                            onVoiceLocaleChange = { setVoiceLocaleTag(it) },
                             onMicClick = { voiceController.toggleListening() },
                             onBarcodeClick = { showBarcodeScannerDialog = true },
                             onQuickAdd = { itemName ->
@@ -4232,6 +4354,128 @@ fun ShoppingHomeScreen(
             },
             onDismiss = { showBarcodeScannerDialog = false }
         )
+    }
+
+    // Dialog: Choose Voice Input Language（v54.38：粵語／國語／英語；揀完即用該語言開始聆聽）
+    if (showVoiceLanguageDialog) {
+        StandardNavDialog(
+            onDismissRequest = { showVoiceLanguageDialog = false },
+            containerColor = DarkCardSurface,
+            surfaceModifier = Modifier.testTag("voice_language_picker_dialog")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(OceanBlueSolid),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = LucideIcons.Mic,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Text(
+                        text = Strings.voiceLanguageTitle(currentLanguage),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = WarmIvoryText
+                    )
+                }
+                IconButton(
+                    onClick = { showVoiceLanguageDialog = false },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(CloseCancelButtonBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = LucideIcons.X,
+                            contentDescription = Strings.close(currentLanguage),
+                            tint = OnCloseCancelButton,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = DarkWarmBorder)
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+            ) {
+                listOf("zh-HK", "zh-TW", "en-US").forEach { tag ->
+                    val selected = voiceLocaleTag == tag
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) OceanBlueSolid.copy(alpha = 0.14f) else DarkCardElevated,
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) OceanBlueSolid else DarkWarmBorder
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                setVoiceLocaleTag(tag)
+                                showVoiceLanguageDialog = false
+                                voiceController.startListening()
+                            }
+                            .testTag("voice_language_option_$tag")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = Strings.voiceLocaleLabel(tag, currentLanguage),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                color = WarmIvoryText,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = tag,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = WarmSandSubtext
+                            )
+                            if (selected) {
+                                Icon(
+                                    imageVector = LucideIcons.Check,
+                                    contentDescription = null,
+                                    tint = OceanBlueSolid,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                Text(
+                    text = Strings.voiceLanguageNote(currentLanguage),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WarmSandSubtext
+                )
+            }
+        }
     }
 
     // Dialog: Choose Photo or Upload Image Source for AI Price Search

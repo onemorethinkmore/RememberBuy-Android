@@ -1258,13 +1258,9 @@ fun InlineQuickAddBar(
                 }
             }
 
-            // 語音語言切換：粵語 → 普通話 → 英文（撳一下轉下一種）
+            // 語音語言切換：粵語 → 國語 → 英語（撳一下轉下一種）；同 v54.38 語音輸入按鈕共用同一語言設定
             if (!isVoiceListening) {
-                val voiceLangLabel = when (voiceLocaleTag) {
-                    "zh-CN" -> if (lang == AppLanguage.EN) "Mandarin" else "普通話"
-                    "en-US" -> if (lang == AppLanguage.EN) "English" else "英文"
-                    else -> if (lang == AppLanguage.EN) "Cantonese" else "粵語"
-                }
+                val voiceLangLabel = Strings.voiceLocaleLabel(voiceLocaleTag, lang)
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = OceanBlueSolid,
@@ -1272,8 +1268,8 @@ fun InlineQuickAddBar(
                         .clickable {
                             onVoiceLocaleChange(
                                 when (voiceLocaleTag) {
-                                    "zh-HK" -> "zh-CN"
-                                    "zh-CN" -> "en-US"
+                                    "zh-HK" -> "zh-TW"
+                                    "zh-TW" -> "en-US"
                                     else -> "zh-HK"
                                 }
                             )

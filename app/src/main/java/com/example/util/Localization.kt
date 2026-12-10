@@ -112,6 +112,20 @@ object Strings {
         if (lang == AppLanguage.EN) "Added by voice: $summary" else "已語音新增：$summary"
     fun voiceDialogFilled(name: String, lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Voice recognized: $name" else "語音已填入：$name"
+    // v54.38 語音輸入按鈕 + 語言選擇（粵語 zh-HK／國語 zh-TW／英語 en-US）
+    fun voiceInputTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Voice input" else "語音輸入"
+    fun voiceInputHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Tap to speak" else "撳一下開始講嘢"
+    fun voiceLanguageTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Choose voice language" else "選擇語音語言"
+    fun voiceLanguageNote(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "If this device doesn't support the chosen language, recognition may fall back to the default language or report an error."
+        else "如裝置唔支援所選語言，辨識可能會用返預設語言，或者提示未能辨識。"
+    fun voiceLocaleLabel(tag: String, lang: AppLanguage): String = when (tag) {
+        "zh-TW" -> if (lang == AppLanguage.EN) "Mandarin" else "國語"
+        "en-US" -> if (lang == AppLanguage.EN) "English" else "英語"
+        else -> if (lang == AppLanguage.EN) "Cantonese" else "粵語"
+    }
 
     // Units
     fun unit(name: String, lang: AppLanguage): String {

@@ -295,6 +295,19 @@ class LocalShoppingStorage(val context: Context) {
         prefs.edit().putString("language_code", lang.code).apply()
     }
 
+    // v54.38 語音輸入語言（粵語 zh-HK／國語 zh-TW／英語 en-US，本地 only，記住上次選擇）
+    fun loadVoiceLocaleTag(): String {
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        val tag = prefs.getString("voice_locale_tag", "zh-HK") ?: "zh-HK"
+        return if (tag == "zh-TW" || tag == "en-US") tag else "zh-HK"
+    }
+
+    fun saveVoiceLocaleTag(tag: String) {
+        val valid = if (tag == "zh-TW" || tag == "en-US") tag else "zh-HK"
+        val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        prefs.edit().putString("voice_locale_tag", valid).apply()
+    }
+
     // v54.26 外觀設定（模式 + 主色，本地 only）
     fun loadThemeModeName(): String {
         val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
