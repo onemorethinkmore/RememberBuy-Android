@@ -129,7 +129,6 @@ import com.example.ui.components.InlineQuickAddBar
 import com.example.ui.components.PriceMonitorBanner
 import com.example.ui.components.StandardNavDialog
 import com.example.ui.components.StatusSegmentedPillBar
-import com.example.ui.components.StoreTagBadge
 import com.example.ui.dialogs.AddEditItemDialog
 import com.example.ui.dialogs.CheapestNearbyBottomSheet
 import com.example.ui.dialogs.AddEditListDialog
@@ -1157,13 +1156,9 @@ fun ShoppingHomeScreen(
                                     )
                                 }
 
-                                // 店舖篩選列（清單列上面）：撳店舖即出該店舖所有商品
+                                // 店舖篩選列（清單列上面）：「更多」開商店選擇視窗揀店舖
                                 StoreFilterRow(
-                                    storeTags = storeTags,
-                                    selectedStoreFilter = selectedStoreFilter,
                                     lang = currentLanguage,
-                                    onSelectStore = { viewModel.setStoreFilter(it) },
-                                    onManageStores = { showStoreManagerDialog = true },
                                     onShowStorePicker = { showStorePickerDialog = true },
                                     horizontalPadding = 0.dp
                                 )
@@ -1758,7 +1753,7 @@ fun ShoppingHomeScreen(
                                 }
                             }
 
-                            // v54.52：種類＋商店同一行（中間加分隔線；店舖列唔再係獨立一行）
+                            // v54.52：種類＋商店同一行（店舖列唔再係獨立一行）；v54.53：分隔線同「全部商店」chip 一齊取消
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1830,18 +1825,9 @@ fun ShoppingHomeScreen(
                                     ),
                                     modifier = Modifier.testTag("category_filter_more")
                                 )
-                                // v54.52：種類＋商店同一行，中間分隔線
-                                Box(
-                                    modifier = Modifier
-                                        .width(1.dp)
-                                        .height(24.dp)
-                                        .background(DarkWarmBorder)
-                                )
+                                // v54.53：「全部商店」chip 已取消，呢行只留種類 chip＋「更多」＋商店「更多」
                                 StoreFilterChips(
-                                    storeTags = storeTags,
-                                    selectedStoreFilter = selectedStoreFilter,
                                     lang = currentLanguage,
-                                    onSelectStore = { viewModel.setStoreFilter(it) },
                                     onShowStorePicker = { showStorePickerDialog = true }
                                 )
                             }
@@ -4808,68 +4794,14 @@ private fun DebugAppCheckTokenBanner(
     }
 }
 
-// 首頁店舖列：各店舖按鈕（撳落篩選出該店舖所有商品）＋建立／編輯／刪除店舖（開店舖管理）
+// 首頁店舖篩選：只留「更多」掣（開商店選擇視窗，入面顯示目前選擇 ✓＋「全部商店」＋管理店舖）。
+// v54.53：取消「全部商店」chip（未篩選嗰陣嗰粒）同已選商店牌；篩選照舊經「更多」視窗揀。
 // v54.52：店舖 chips 抽出做 RowScope 內容，等直向首頁可以將種類＋商店放喺同一行。
 @Composable
 private fun RowScope.StoreFilterChips(
-    storeTags: List<StoreTag>,
-    selectedStoreFilter: String?,
     lang: AppLanguage,
-    onSelectStore: (String?) -> Unit,
     onShowStorePicker: () -> Unit
 ) {
-    // 全部商店（未篩選嗰陣係選中狀態；撳佢清走商店篩選）
-    // v54.52：全部商店個底改做標籤底（DarkCardElevated＋邊框＋深色字，唔再係實色藍）。
-    // 選中嗰陣用 1.5dp 藍邊框表示啟用；未選中嗰陣係清走篩選掣（X＋深色字）。
-    // 同時修復淺色模式下嘅灰色空白 bug：之前未選中嗰陣係 DarkCardElevated 底＋白色字／白色 X，
-    // 淺色模式底色接近白色，字同 X 完全睇唔到，成粒 chip 睇落似一粒灰色空白。
-    val allSelected = selectedStoreFilter == null
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = DarkCardElevated,
-        border = BorderStroke(
-            width = if (allSelected) 1.5.dp else 1.dp,
-            color = if (allSelected) OceanBlueSolid else DarkWarmBorder
-        ),
-        modifier = Modifier
-            .clickable { onSelectStore(null) }
-            .testTag("store_filter_all")
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (!allSelected) {
-                Icon(LucideIcons.X, contentDescription = null, tint = WarmIvoryText, modifier = Modifier.size(13.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-            }
-            Text(
-                text = Strings.allStoresLabel(lang),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
-                color = WarmIvoryText
-            )
-        }
-    }
-
-    // 已選商店（有篩選嗰陣顯示，撳佢清走篩選）
-    if (selectedStoreFilter != null) {
-        val tagColor = try {
-            val tag = storeTags.find { it.name == selectedStoreFilter }
-            Color(android.graphics.Color.parseColor(tag?.displayColorHex() ?: "#868E96"))
-        } catch (_: Exception) {
-            PlumSolid
-        }
-        StoreTagBadge(
-            text = selectedStoreFilter,
-            backgroundColor = tagColor,
-            fontSize = 13.sp,
-            height = 30.dp,
-            selected = true,
-            onClick = { onSelectStore(null) },
-            modifier = Modifier.testTag("store_filter_${selectedStoreFilter}")
-        )
-    }
-
     Surface(
         shape = RoundedCornerShape(50),
         color = DarkCardElevated,
@@ -4893,12 +4825,8 @@ private fun RowScope.StoreFilterChips(
 
 @Composable
 private fun StoreFilterRow(
-    storeTags: List<StoreTag>,
-    selectedStoreFilter: String?,
     lang: AppLanguage,
-    onSelectStore: (String?) -> Unit,
-    onManageStores: () -> Unit,
-    // v54.51：商店列只顯示「全部商店」＋「更多」（其餘商店喺選擇視窗揀；建立／編輯／刪除店舖搬入選擇視窗）
+    // v54.53：商店列只留「更多」掣（「全部商店」chip 已取消；商店喺選擇視窗揀）
     onShowStorePicker: () -> Unit,
     horizontalPadding: Dp = 16.dp
 ) {
@@ -4911,10 +4839,7 @@ private fun StoreFilterRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         StoreFilterChips(
-            storeTags = storeTags,
-            selectedStoreFilter = selectedStoreFilter,
             lang = lang,
-            onSelectStore = onSelectStore,
             onShowStorePicker = onShowStorePicker
         )
     }
