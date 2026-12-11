@@ -81,6 +81,22 @@ fun ManageListsDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // v54.52：標題前加返個 icon（ShoppingBag 圓底，同「我的」頁入口 icon 一樣）
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(OceanBlueSolid),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.ShoppingBag,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = Strings.manageListsTitle(lang),
                     fontSize = 19.sp,

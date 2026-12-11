@@ -209,7 +209,7 @@ object Strings {
     fun clearPurchasedMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "Clear Purchased Items" else "清除已購買項目"
     fun deleteListMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "Delete List" else "刪除清單"
     fun aboutMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "About" else "關於"
-    fun signOutMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "Sign Out Google Account" else "登出 Google 帳號"
+    fun signOutMenu(lang: AppLanguage) = if (lang == AppLanguage.EN) "Sign Out" else "登出"
 
     // About Dialog
     fun aboutTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "About Remember To Buy" else "關於本應用程式"

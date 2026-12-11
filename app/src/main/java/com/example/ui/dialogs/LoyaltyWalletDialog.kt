@@ -158,12 +158,21 @@ fun LoyaltyWalletDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = LucideIcons.Wallet,
-                    contentDescription = null,
-                    tint = WalletPurple,
-                    modifier = Modifier.size(22.dp)
-                )
+                // v54.52：標題 icon 加返紫色圓底＋白色圖（同其他頁標題 icon 一樣）
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(WalletPurple),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.Wallet,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = Strings.walletTitle(lang),

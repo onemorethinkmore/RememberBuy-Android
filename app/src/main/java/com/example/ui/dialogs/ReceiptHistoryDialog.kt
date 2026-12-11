@@ -43,6 +43,7 @@ import com.example.ui.theme.CoralCTA
 import com.example.ui.theme.DarkCardSurface
 import com.example.ui.theme.DarkWarmBorder
 import com.example.ui.theme.OnCloseCancelButton
+import com.example.ui.theme.PlumSolid
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
 import com.example.ui.theme.LucideIcons
@@ -83,15 +84,16 @@ fun ReceiptHistoryDialog(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f)
             ) {
+                // v54.52：標題 icon 用返「我的」頁入口同款（History＋紫色 PlumSolid，唔再係橙色 Receipt）
                 Box(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(CoralCTA),
+                        .background(PlumSolid),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = LucideIcons.Receipt,
+                        imageVector = LucideIcons.History,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(20.dp)

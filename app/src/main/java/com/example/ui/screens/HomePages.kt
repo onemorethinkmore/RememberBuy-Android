@@ -50,6 +50,7 @@ import com.example.ui.theme.DarkWarmBorder
 import com.example.ui.theme.EmeraldSolid
 import com.example.ui.dialogs.KeywordSubsBlue
 import com.example.ui.dialogs.WalletPurple
+import com.example.ui.theme.LightPinkTopBar
 import com.example.ui.theme.LucideIcons
 import com.example.ui.theme.OceanBlueSolid
 import com.example.ui.theme.PlumSolid
@@ -78,6 +79,8 @@ fun HomePagerHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // v54.52：頂頭標題加條粉紅色底色（四頁共用）
+            .background(LightPinkTopBar)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
