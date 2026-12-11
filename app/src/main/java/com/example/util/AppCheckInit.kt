@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import com.example.BuildConfig
 import com.google.android.gms.common.ConnectionResult
@@ -50,6 +51,26 @@ private const val APP_CHECK_INIT_PREFS = "app_check_init_prefs"
 private const val KEY_HAS_INJECTED_DEBUG_TOKEN = "has_injected_debug_token"
 private const val DUMMY_APP_CHECK_TOKEN = "eyJlcnJvciI6IlVOS05PV05fRVJST1IifQ=="
 private const val RECAPTCHA_TIMEOUT_MS = 20_000L
+
+// v54.45：App Check 換 token 失敗後嘅冷卻期。未登記嘅 Debug token 每次換取都會失敗，
+// 而每開一次相機／上載選擇器（prewarm）同每次辨識都會再試一次——
+// 短時間內重複失敗只會撞正 Firebase 嘅 "Too many attempts" 限流。
+// 冷卻期內直接回傳上次失敗，唔再打去 Firebase；冷卻過後先再試一次。
+private const val APP_CHECK_FAILURE_COOLDOWN_MS = 30_000L
+@Volatile
+private var lastAppCheckFailureAtMs = 0L
+@Volatile
+private var lastAppCheckFailure: Throwable? = null
+
+/**
+ * Whether a fresh App Check token attempt should be skipped because the last
+ * attempt failed very recently. Pure decision logic, unit-tested.
+ */
+internal fun shouldSkipAppCheckRetry(
+    lastFailureAtMs: Long,
+    nowMs: Long,
+    cooldownMs: Long = APP_CHECK_FAILURE_COOLDOWN_MS
+): Boolean = lastFailureAtMs > 0L && nowMs - lastFailureAtMs < cooldownMs
 
 fun configureAppCheck(context: Context, intent: Intent?) {
     try {
@@ -166,14 +187,39 @@ private fun installRecaptchaProvider(context: Context): Boolean {
 
 /**
  * Ensures a valid, non-dummy Firebase App Check token can be obtained before calling Firebase AI.
- * Because RecaptchaAppCheckProviderFactory caches a single Provider instance per siteKey in
- * ProviderMultiResourceComponent (including any RetryManager backoff or failed startup Task),
- * re-installing RecaptchaAppCheckProviderFactory alone does not clear "Too many attempts.".
- * When standalone retrieval fails, this executes a fresh Recaptcha.getClient +
- * exchangeRecaptchaEnterpriseToken call directly and installs a fresh AppCheckProviderFactory
- * if successful, or surfaces the true underlying HTTP/reCAPTCHA error if not.
+ * Failed attempts are throttled (see APP_CHECK_FAILURE_COOLDOWN_MS): within the cooldown
+ * window the cached failure is returned without another network exchange, so repeated
+ * failures cannot pile up into Firebase's "Too many attempts" rate limiting.
  */
 suspend fun ensureValidAppCheckToken(context: Context): Result<String> {
+    val appContext = context.applicationContext ?: context
+    val cachedFailure = lastAppCheckFailure
+    if (cachedFailure != null &&
+        shouldSkipAppCheckRetry(lastAppCheckFailureAtMs, SystemClock.elapsedRealtime())
+    ) {
+        return Result.failure(
+            IllegalStateException(
+                formatAppCheckFailureMessage(
+                    appContext,
+                    cachedFailure,
+                    if (BuildConfig.DEBUG) getAppCheckDebugSecret(appContext) else null
+                ),
+                cachedFailure
+            )
+        )
+    }
+    val result = ensureValidAppCheckTokenUncached(context)
+    val failure = result.exceptionOrNull()
+    if (failure != null) {
+        lastAppCheckFailureAtMs = SystemClock.elapsedRealtime()
+        lastAppCheckFailure = failure
+    } else {
+        lastAppCheckFailure = null
+    }
+    return result
+}
+
+private suspend fun ensureValidAppCheckTokenUncached(context: Context): Result<String> {
     val appContext = context.applicationContext ?: context
     return try {
         if (FirebaseApp.getApps(appContext).isEmpty()) {

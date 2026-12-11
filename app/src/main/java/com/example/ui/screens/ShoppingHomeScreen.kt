@@ -7,6 +7,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
@@ -159,6 +160,7 @@ import com.example.ui.dialogs.SupermarketPriceDialog
 import com.example.ui.dialogs.WatchDealDetailDialog
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.example.data.model.ScannedReceipt
 import com.example.data.repository.ReceiptStore
@@ -334,6 +336,9 @@ fun ShoppingHomeScreen(
     var showBarcodeScannerDialog by remember { mutableStateOf(false) }
     var showImageUnrecognizedDialog by remember { mutableStateOf(false) }
     var imageErrorMessage by remember { mutableStateOf<String?>(null) }
+    // v54.45：辨識失敗對話框要識得分係圖片搜尋定收據掃描出錯，
+    // 「再試」先可以開返啱嗰個來源選擇器
+    var imageErrorIsReceipt by remember { mutableStateOf(false) }
 
     // v54.19 收據掃描入單
     var receiptScanResult by remember { mutableStateOf<ScannedReceipt?>(null) }
@@ -462,6 +467,20 @@ fun ShoppingHomeScreen(
         }
     }
 
+    // v54.45：相簿上載函數要放喺影相函數前面——Kotlin local function 唔可以喺聲明之前調用，
+    // 而家影相嘅 SecurityException 後備要調用佢哋。
+    fun launchImagePickerForPriceSearch() {
+        try {
+            pickImageLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, Strings.imagePickerUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(context, e.localizedMessage ?: Strings.imagePickerUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     fun launchCameraForPriceSearch() {
         val uri = ImageUploadHelper.createTempCameraUri(context)
         if (uri == null) {
@@ -474,21 +493,15 @@ fun ShoppingHomeScreen(
         } catch (_: ActivityNotFoundException) {
             pendingCameraUri = null
             Toast.makeText(context, Strings.cameraUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {
+        } catch (_: SecurityException) {
+            // v54.45：權限喺檢查同啟動之間被收回（或裝置強制要求權限）——
+            // 唔好將系統原文 toast 出嚟，改用相簿上載做後備
             pendingCameraUri = null
-            Toast.makeText(context, e.localizedMessage ?: Strings.cameraUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    fun launchImagePickerForPriceSearch() {
-        try {
-            pickImageLauncher.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-            )
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, Strings.imagePickerUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {
-            Toast.makeText(context, e.localizedMessage ?: Strings.imagePickerUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, Strings.cameraPermissionDeniedUseGalleryMsg(currentLanguage), Toast.LENGTH_LONG).show()
+            launchImagePickerForPriceSearch()
+        } catch (_: Exception) {
+            pendingCameraUri = null
+            Toast.makeText(context, Strings.cameraUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -559,6 +572,18 @@ fun ShoppingHomeScreen(
         }
     }
 
+    fun launchImagePickerForReceiptScan() {
+        try {
+            receiptPickImageLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, Strings.imagePickerUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(context, e.localizedMessage ?: Strings.imagePickerUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     fun launchCameraForReceiptScan() {
         val uri = ImageUploadHelper.createTempCameraUri(context)
         if (uri == null) {
@@ -571,21 +596,63 @@ fun ShoppingHomeScreen(
         } catch (_: ActivityNotFoundException) {
             pendingReceiptCameraUri = null
             Toast.makeText(context, Strings.cameraUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {
+        } catch (_: SecurityException) {
+            // v54.45：同 launchCameraForPriceSearch — 權限問題改用相簿上載做後備
             pendingReceiptCameraUri = null
-            Toast.makeText(context, e.localizedMessage ?: Strings.cameraUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, Strings.cameraPermissionDeniedUseGalleryMsg(currentLanguage), Toast.LENGTH_LONG).show()
+            launchImagePickerForReceiptScan()
+        } catch (_: Exception) {
+            pendingReceiptCameraUri = null
+            Toast.makeText(context, Strings.cameraUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
         }
     }
 
-    fun launchImagePickerForReceiptScan() {
-        try {
-            receiptPickImageLauncher.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-            )
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, Strings.imagePickerUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {
-            Toast.makeText(context, e.localizedMessage ?: Strings.imagePickerUnavailableMsg(currentLanguage), Toast.LENGTH_SHORT).show()
+    // v54.45：影相之前一定要先有 CAMERA 權限。
+    // TakePicture 合約本身唔會申請權限；Android 12+／ColorOS 會喺未授權嗰陣
+    // 直接擲 SecurityException「Permission Denial: starting Intent
+    // { act=android.media.action.IMAGE_CAPTURE ... }」。
+    // 拒絕權限就唔好死路一條——提示後自動改用相簿上載同一流程。
+    var pendingCameraFlow by remember { mutableStateOf<CameraFlow?>(null) }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val flow = pendingCameraFlow
+        pendingCameraFlow = null
+        if (flow == null) return@rememberLauncherForActivityResult
+        if (granted) {
+            when (flow) {
+                CameraFlow.PRICE_SEARCH -> launchCameraForPriceSearch()
+                CameraFlow.RECEIPT_SCAN -> launchCameraForReceiptScan()
+            }
+        } else {
+            Toast.makeText(context, Strings.cameraPermissionDeniedUseGalleryMsg(currentLanguage), Toast.LENGTH_LONG).show()
+            when (flow) {
+                CameraFlow.PRICE_SEARCH -> launchImagePickerForPriceSearch()
+                CameraFlow.RECEIPT_SCAN -> launchImagePickerForReceiptScan()
+            }
+        }
+    }
+
+    fun hasCameraPermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+
+    fun requestCameraForPriceSearch() {
+        if (hasCameraPermission()) {
+            launchCameraForPriceSearch()
+        } else {
+            pendingCameraFlow = CameraFlow.PRICE_SEARCH
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    fun requestCameraForReceiptScan() {
+        if (hasCameraPermission()) {
+            launchCameraForReceiptScan()
+        } else {
+            pendingCameraFlow = CameraFlow.RECEIPT_SCAN
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
@@ -615,6 +682,7 @@ fun ShoppingHomeScreen(
                 viewModel.clearImageScanState()
             }
             is ImageScanUiState.Error -> {
+                imageErrorIsReceipt = false
                 imageErrorMessage = state.message
                 viewModel.clearImageScanState()
             }
@@ -630,6 +698,7 @@ fun ShoppingHomeScreen(
                 viewModel.clearReceiptScanState()
             }
             is ReceiptScanUiState.Error -> {
+                imageErrorIsReceipt = true
                 imageErrorMessage = state.message
                 viewModel.clearReceiptScanState()
             }
@@ -4526,7 +4595,7 @@ fun ShoppingHomeScreen(
                 Button(
                     onClick = {
                         showImageSourcePickerDialog = false
-                        launchCameraForPriceSearch()
+                        requestCameraForPriceSearch()
                     },
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = StampRose, contentColor = Color.White),
@@ -4665,7 +4734,7 @@ fun ShoppingHomeScreen(
                 Button(
                     onClick = {
                         showReceiptSourcePickerDialog = false
-                        launchCameraForReceiptScan()
+                        requestCameraForReceiptScan()
                     },
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE64980), contentColor = Color.White),
@@ -4856,14 +4925,17 @@ fun ShoppingHomeScreen(
     }
 
     // Dialog: Image AI Recognition Error
+    // v54.45：收據掃描出錯都係用呢個對話框——標題、「再試」同關閉掣要跟返收據流程，
+    // 唔可以一律當圖片搜尋（之前收據失敗撳「再試」會錯開圖片搜尋選擇器）。
     imageErrorMessage?.let { errMsg ->
         AlertDialog(
-            onDismissRequest = { imageErrorMessage = null },
+            onDismissRequest = { imageErrorMessage = null; imageErrorIsReceipt = false },
             containerColor = DarkCardSurface,
             shape = RoundedCornerShape(24.dp),
             title = {
                 Text(
-                    text = Strings.imagePriceScanMenu(currentLanguage),
+                    text = if (imageErrorIsReceipt) Strings.receiptSourcePickerTitle(currentLanguage)
+                    else Strings.imagePriceScanMenu(currentLanguage),
                     fontWeight = FontWeight.Bold,
                     color = CrimsonSolid
                 )
@@ -4901,8 +4973,10 @@ fun ShoppingHomeScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        val wasReceipt = imageErrorIsReceipt
                         imageErrorMessage = null
-                        openImageSearchChooser()
+                        imageErrorIsReceipt = false
+                        if (wasReceipt) openReceiptScanChooser() else openImageSearchChooser()
                     },
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(containerColor = StampRose, contentColor = Color.White),
@@ -4914,16 +4988,24 @@ fun ShoppingHomeScreen(
             dismissButton = {
                 Button(
                     onClick = {
+                        val wasReceipt = imageErrorIsReceipt
                         imageErrorMessage = null
-                        aiRecognizedProduct = null
-                        priceCheckTargetItem = null
-                        priceCheckItemName = ""
+                        imageErrorIsReceipt = false
+                        if (!wasReceipt) {
+                            aiRecognizedProduct = null
+                            priceCheckTargetItem = null
+                            priceCheckItemName = ""
+                        }
                     },
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(containerColor = DarkButtonNeutral, contentColor = OnDarkButtonNeutral),
                     modifier = Modifier.testTag("image_error_manual_search_btn")
                 ) {
-                    Text(Strings.imageManualSearchBtn(currentLanguage), fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (imageErrorIsReceipt) Strings.close(currentLanguage)
+                        else Strings.imageManualSearchBtn(currentLanguage),
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         )
@@ -5760,6 +5842,9 @@ fun ShoppingHomeScreen(
         )
     }
 }
+
+// v54.45：影相申請 CAMERA 權限時，要記住批咗之後開邊個流程
+private enum class CameraFlow { PRICE_SEARCH, RECEIPT_SCAN }
 
 @Composable
 private fun DebugAppCheckTokenBanner(

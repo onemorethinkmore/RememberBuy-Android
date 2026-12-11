@@ -344,6 +344,8 @@ object Strings {
     fun takePhotoOption(lang: AppLanguage) = if (lang == AppLanguage.EN) "Take Photo" else "拍照搜尋"
     fun uploadImageOption(lang: AppLanguage) = if (lang == AppLanguage.EN) "Upload Image from Gallery" else "從相簿上載圖片"
     fun cameraUnavailableMsg(lang: AppLanguage) = if (lang == AppLanguage.EN) "No camera app available on this device" else "此裝置暫未偵測到相機應用程式"
+    // v54.45：影相要先有 CAMERA 權限；拒絕就改用相簿上載
+    fun cameraPermissionDeniedUseGalleryMsg(lang: AppLanguage) = if (lang == AppLanguage.EN) "Camera permission denied — please pick an image from your gallery instead" else "未允許相機權限，請改用「從相簿上載圖片」"
     fun imageCompressingTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Optimizing Image..." else "正在最佳化圖片..."
     fun imageCompressingHint(lang: AppLanguage) = if (lang == AppLanguage.EN) "Scaling & compressing photo locally while warming up price search" else "正在本地壓縮圖片並預載超市報價資料"
     fun imageAnalyzingTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "AI Identifying Product..." else "AI 正在快速辨識商品..."
