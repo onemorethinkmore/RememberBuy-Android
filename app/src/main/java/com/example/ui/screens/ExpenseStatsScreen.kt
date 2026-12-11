@@ -911,11 +911,13 @@ fun ExpenseStatsPage(
     ) {
         // v54.48：頂欄跟「掃描收據」頁樣式——冇粉紅底、冇返回箭嘴，
         // 右邊 X 用圓灰底（CloseCancelButtonBg 34dp 圓）；標題 icon 保留。
+        // v54.49：標題 icon 唔再貼邊——左邊距由 4dp 加到 16dp，對齊下面內容卡片（16dp），
+        // 同其他頁標題（今日特價 18dp）睇落一致；右邊 X 圓灰底本身已有 15dp 邊距，不變。
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {

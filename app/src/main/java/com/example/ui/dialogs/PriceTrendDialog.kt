@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -52,6 +54,8 @@ import com.example.data.model.PriceWatchItem
 import com.example.data.repository.OpwBackfillUiState
 import com.example.ui.components.StandardNavDialog
 import com.example.ui.theme.AmberSolid
+import com.example.ui.theme.CloseCancelButtonBg
+import com.example.ui.theme.OnCloseCancelButton
 import com.example.ui.theme.CoralCTA
 import com.example.ui.theme.CrimsonSolid
 import com.example.ui.theme.DarkWarmBorder
@@ -120,23 +124,13 @@ fun PriceTrendDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(scrollState)
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 18.dp, vertical = 14.dp)
         ) {
-            // 標題列
+            // v54.49：標題列跟「掃描收據」頁樣式——刪走返回箭嘴，右邊 X 改圓灰底
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        imageVector = LucideIcons.ArrowLeft,
-                        contentDescription = null,
-                        tint = WarmIvoryText,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
                 Text(
                     text = Strings.priceTrendTitle(lang),
                     fontSize = 19.sp,
@@ -144,15 +138,31 @@ fun PriceTrendDialog(
                     color = WarmIvoryText,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        imageVector = LucideIcons.X,
-                        contentDescription = null,
-                        tint = WarmSandSubtext,
-                        modifier = Modifier.size(20.dp)
-                    )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(CloseCancelButtonBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = LucideIcons.X,
+                            contentDescription = Strings.close(lang),
+                            tint = OnCloseCancelButton,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
+            // 內容區可捲；底部「取消」掣固定，唔跟住捲
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(scrollState)
+                    .padding(top = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
 
             // 商品頭
             Row(
@@ -427,6 +437,32 @@ fun PriceTrendDialog(
                     fontSize = 13.sp,
                     color = WarmSandSubtext
                 )
+            }
+            }
+            // v54.49：底部「取消」掣（跟「掃描收據」頁底部掣同款：分隔線＋圓角 50、深灰底白字、最右）
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = DarkWarmBorder.copy(alpha = 0.85f),
+                modifier = Modifier.padding(top = 12.dp)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CloseCancelButtonBg,
+                        contentColor = OnCloseCancelButton
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }

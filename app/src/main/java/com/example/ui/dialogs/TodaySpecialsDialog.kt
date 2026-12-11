@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -52,6 +54,8 @@ import com.example.widget.WidgetSnapshotStore
 import com.example.ui.components.StandardNavDialog
 import com.example.ui.components.StoreTagBadge
 import com.example.ui.theme.CoralCTA
+import com.example.ui.theme.CloseCancelButtonBg
+import com.example.ui.theme.OnCloseCancelButton
 import com.example.ui.theme.CrimsonSolid
 import com.example.ui.theme.DarkCardSurface
 import com.example.ui.theme.DarkWarmBorder
@@ -229,13 +233,22 @@ fun TodaySpecialsDialog(
                     fontSize = 12.sp,
                     color = WarmSandSubtext
                 )
-                IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        imageVector = LucideIcons.X,
-                        contentDescription = null,
-                        tint = WarmSandSubtext,
-                        modifier = Modifier.size(20.dp)
-                    )
+                // v54.49：右邊 X 改圓灰底（跟「掃描收據」頁同款）；呢頁本身冇粉紅底、冇返回箭嘴，唔使刪
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(CloseCancelButtonBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = LucideIcons.X,
+                            contentDescription = Strings.close(lang),
+                            tint = OnCloseCancelButton,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
@@ -421,6 +434,29 @@ fun TodaySpecialsDialog(
                 fontSize = 11.sp,
                 color = WarmSandSubtext
             )
+
+            // v54.49：底部「取消」掣（跟「掃描收據」頁底部掣同款：分隔線＋圓角 50、深灰底白字、最右）
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = DarkWarmBorder.copy(alpha = 0.85f)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CloseCancelButtonBg,
+                        contentColor = OnCloseCancelButton
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
