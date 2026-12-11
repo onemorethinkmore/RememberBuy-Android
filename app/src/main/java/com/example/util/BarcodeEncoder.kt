@@ -14,6 +14,8 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
  * （byte mode、UTF-8、容錯 M），俾易賞錢等 QR 會員卡儲分用。
  * 注意：QR 內容照存照畫；如果原 app 嘅 QR 係動態／會過期，
  * 呢度生成嘅靜態碼未必俾人掃到，要俾卡號收銀輸入（介面有提示）。
+ * v54.47：動態 QR 卡（LoyaltyCard.dynamicQr）用「<卡號>;<即時 epoch
+ * millis>」做內容，每次打開／撳刷新重新生成；靜態卡維持原本內容。
  *
  * encode() 回傳一維模組陣列（true = 黑條），唔包靜區（quiet zone），
  * 畫嗰陣要左右各留至少 10 個模組空白。QR 用 encodeQr()，

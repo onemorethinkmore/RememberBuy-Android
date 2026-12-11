@@ -644,6 +644,17 @@ object Strings {
     fun walletQrNote(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "A QR code is generated from the content above. Scan the QR in the membership app, or enter the member ID, then show the generated QR to the cashier."
         else "會按上面內容生成 QR 碼。可以掃描會員 app 入面嘅 QR，或者輸入會員編號，再俾收銀掃生成嘅 QR。"
+    // v54.47 動態二維碼（加即時時間戳）
+    fun walletDynamicQr(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Dynamic QR (with live timestamp)" else "動態二維碼（加即時時間戳）"
+    fun walletDynamicQrNote(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "When on, the fullscreen QR is regenerated each time it is opened, as \"<number>;<current time in ms>\". Only for QR cards. Whether a shop's scanner accepts it needs testing at the shop."
+        else "開咗之後，每次打開全屏二維碼都會重新生成，內容係「卡號;即時時間戳」。只適用於 QR 卡；間舖頭個掃碼器係咪接受，要喺舖頭實測。"
+    fun walletRefreshQr(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Refresh QR code" else "刷新二維碼"
+    fun walletDynamicQrLive(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "This QR is dynamic and changes over time. If it doesn't scan, tap Refresh and try again."
+        else "呢個二維碼係動態，會隨時間改變；掃唔到就撳「刷新二維碼」再試。"
     fun walletMoneyBackHint(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "MoneyBack: scan the QR in the MoneyBack app or enter your 11-digit member ID. If the app QR is dynamic it may expire — for earning points you can also give the cashier your member number/phone; redeeming points needs the MoneyBack app QR."
         else "易賞錢：掃描易賞錢 app 入面嘅 QR，或者輸入 11 位會員編號。如果 app 嘅 QR 係動態，可能會過期——儲分亦可以俾會員編號／電話收銀輸入；兌換積分要用返易賞錢 app 嘅 QR。"

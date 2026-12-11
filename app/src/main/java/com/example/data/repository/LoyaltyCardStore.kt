@@ -21,11 +21,28 @@ data class LoyaltyCard(
     val barcodeValue: String = "",
     /** LoyaltyBarcodeFormat.name */
     val format: String = LoyaltyBarcodeFormat.CODE128.name,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /**
+     * v54.47 動態二維碼：開咗而且格式係 QR 嗰陣，全屏顯示嘅 QR 內容係
+     *「<卡號>;<即時 epoch millis>」，每次打開／撳刷新都重新生成。
+     * 預設關——舊卡同靜態卡（例如 yuu）唔受影響；只存本地，唔經 Firestore。
+     */
+    val dynamicQr: Boolean = false
 ) {
     val barcodeFormat: LoyaltyBarcodeFormat
         get() = runCatching { LoyaltyBarcodeFormat.valueOf(format) }
             .getOrDefault(LoyaltyBarcodeFormat.CODE128)
+
+    /**
+     * v54.47：呢張卡而家要顯示嘅 QR 內容。動態 QR 卡回傳
+     *「<卡號>;<nowMillis>」；其他卡回傳原本卡號。
+     */
+    fun dynamicQrContent(nowMillis: Long = System.currentTimeMillis()): String =
+        if (dynamicQr && barcodeFormat == LoyaltyBarcodeFormat.QR) {
+            "${barcodeValue.trim()};$nowMillis"
+        } else {
+            barcodeValue
+        }
 
     companion object {
         const val DEFAULT_COLOR_HEX = "#8B5CF6"

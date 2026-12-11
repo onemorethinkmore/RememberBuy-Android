@@ -30,6 +30,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -129,6 +131,9 @@ private fun isYuu(card: LoyaltyCard): Boolean =
  * v54.44：加「優惠券」分頁 — 手動加入優惠券（商戶、名稱、到期日、備註），
  * 到期前 3 日同到期當日本地通知；已過期灰色顯示「已過期」，可以刪除；
  * 用咗可以標示「已使用」。優惠券同樣只存手機本地。
+ * v54.47：動態二維碼 — QR 卡可以開「動態二維碼（加即時時間戳）」，
+ * 全屏 QR 內容係「<卡號>;<即時 epoch millis>」，每次打開／撳「刷新二維碼」
+ * 重新生成；預設關，靜態卡唔受影響。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1099,6 +1104,37 @@ private fun CardEditSection(
             color = WarmSandSubtext
         )
     }
+    // v54.47 動態二維碼開關（只適用於 QR 卡；預設關，舊卡唔受影響）
+    if (card.barcodeFormat == LoyaltyBarcodeFormat.QR) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = Strings.walletDynamicQr(lang),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = WarmIvoryText
+                )
+                Text(
+                    text = Strings.walletDynamicQrNote(lang),
+                    fontSize = 12.sp,
+                    color = WarmSandSubtext
+                )
+            }
+            Switch(
+                checked = card.dynamicQr,
+                onCheckedChange = { onChange(card.copy(dynamicQr = it)) },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = WalletPurple
+                ),
+                modifier = Modifier.testTag("wallet_dynamic_qr_toggle")
+            )
+        }
+    }
     if (isMoneyBack(card)) {
         Text(
             text = Strings.walletMoneyBackHint(lang),
@@ -1151,10 +1187,14 @@ private fun CardEditSection(
         }
     }
 
-    // 預覽
+    // 預覽（動態 QR 卡顯示即時時間戳內容；卡號本身唔變）
     if (card.barcodeFormat == LoyaltyBarcodeFormat.QR) {
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            QrPreview(card = card, sizeDp = 190)
+            QrPreview(
+                card = card,
+                sizeDp = 190,
+                content = if (card.dynamicQr) card.dynamicQrContent() else null
+            )
         }
     } else {
         BarcodePreview(card = card, heightDp = 90)
@@ -1262,6 +1302,9 @@ private fun CardShowSection(
         }
     }
 
+    // v54.47：動態 QR 卡每次打開都用新時間戳生成；撳刷新再換一個
+    var qrContent by remember(card.id) { mutableStateOf(card.dynamicQrContent()) }
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1285,7 +1328,42 @@ private fun CardShowSection(
         }
 
         if (card.barcodeFormat == LoyaltyBarcodeFormat.QR) {
-            QrPreview(card = card, sizeDp = 280)
+            QrPreview(
+                card = card,
+                sizeDp = 280,
+                content = if (card.dynamicQr) qrContent else null
+            )
+            // v54.47 動態 QR：刷新二維碼掣（撳一下用新時間戳重新生成）
+            if (card.dynamicQr) {
+                Button(
+                    onClick = { qrContent = card.dynamicQrContent() },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = WalletPurple,
+                        contentColor = Color.White
+                    ),
+                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                    modifier = Modifier.testTag("wallet_refresh_qr_btn")
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.RefreshCw,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = Strings.walletRefreshQr(lang),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                }
+                Text(
+                    text = Strings.walletDynamicQrLive(lang),
+                    fontSize = 13.sp,
+                    color = WarmSandSubtext,
+                    textAlign = TextAlign.Center
+                )
+            }
             Text(
                 text = card.barcodeValue,
                 fontSize = 24.sp,
@@ -1363,11 +1441,12 @@ private fun displayNumber(card: LoyaltyCard): String =
         card.barcodeValue
     }
 
-/** 白底黑格 QR 圖（四邊各留 4 模組靜區）；內容唔合格式唔畫。 */
+/** 白底黑格 QR 圖（四邊各留 4 模組靜區）；內容唔合格式唔畫。content 指定嗰陣用佢，否則用卡號。 */
 @Composable
-private fun QrPreview(card: LoyaltyCard, sizeDp: Int) {
-    val modules = remember(card.barcodeValue) {
-        BarcodeEncoder.encodeQr(card.barcodeValue)
+private fun QrPreview(card: LoyaltyCard, sizeDp: Int, content: String? = null) {
+    val value = content ?: card.barcodeValue
+    val modules = remember(value) {
+        BarcodeEncoder.encodeQr(value)
     } ?: return
     Box(
         modifier = Modifier
