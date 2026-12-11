@@ -1825,125 +1825,118 @@ private fun GroceryAisleItemRow(
                     color = if (item.isPurchased) WarmSandSubtext.copy(alpha = 0.65f) else categoryDeep
                 )
             }
-        }
 
-        // v54.16 cheapest-nearby line (unchanged behaviour)
-        if (cheapestNearbyLine != null && !item.isPurchased) {
-            Row(
-                modifier = Modifier
-                    .padding(start = 48.dp)
-                    .clip(RoundedCornerShape(50))
-                    .clickable { onCheapestNearbyClick?.invoke() }
-                    .testTag("cheapest_nearby_${item.id}"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    imageVector = LucideIcons.MapPin,
-                    contentDescription = Strings.cheapestNearbyPrefix(lang),
-                    tint = EmeraldSolid,
-                    modifier = Modifier.size(12.dp)
-                )
-                Text(
-                    text = buildString {
-                        append(Strings.cheapestNearbyPrefix(lang))
-                        append("：")
-                        append(chainTitle(cheapestNearbyLine.chain, lang))
-                        append(" ")
-                        append(formatShortPrice(cheapestNearbyLine.price))
-                        cheapestNearbyLine.distanceMeters?.let {
-                            append(" · ")
-                            append(formatKmDistance(it))
-                        }
-                    },
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    color = EmeraldSolid,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            // v54.50：三層卡片——特價、附近最平、到期日都收埋入第二層（chips 行），唔再各佔一行。
+            if (matchedDeal != null && !item.isPurchased) {
+                val dealText = matchedDeal.alertSummary?.takeIf { it.isNotBlank() }
+                    ?: Strings.promoDealTag(lang)
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = StampApricot,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { onDealBadgeClick?.invoke(matchedDeal) }
+                        .testTag("item_promo_badge_${item.id}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = LucideIcons.Tag,
+                            contentDescription = Strings.promoDealTag(lang),
+                            tint = Color.White,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = dealText,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
-        }
 
-        val expiryLabel = item.formatExpiryLabel(isEnglish = lang == AppLanguage.EN)
-        if (expiryLabel != null) {
-            val expiryStatus = item.expiryStatus()
-            val isUrgent = !item.isPurchased && (expiryStatus == ExpiryStatus.EXPIRED || expiryStatus == ExpiryStatus.EXPIRING_SOON)
-            val badgeBg = when {
-                !item.isPurchased && expiryStatus == ExpiryStatus.EXPIRED -> CrimsonSolid
-                !item.isPurchased && expiryStatus == ExpiryStatus.EXPIRING_SOON -> AmberSolid
-                else -> DarkCardElevated
-            }
-            val badgeContentColor = if (isUrgent) Color.White else WarmSandSubtext
-
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = badgeBg,
-                border = if (!isUrgent) BorderStroke(0.8.dp, DarkWarmBorder) else null,
-                modifier = Modifier
-                    .padding(start = 48.dp)
-                    .testTag("item_expiry_badge_${item.id}")
-            ) {
+            if (cheapestNearbyLine != null && !item.isPurchased) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { onCheapestNearbyClick?.invoke() }
+                        .testTag("cheapest_nearby_${item.id}"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        imageVector = LucideIcons.Clock,
-                        contentDescription = null,
-                        tint = badgeContentColor,
-                        modifier = Modifier.size(11.dp)
+                        imageVector = LucideIcons.MapPin,
+                        contentDescription = Strings.cheapestNearbyPrefix(lang),
+                        tint = EmeraldSolid,
+                        modifier = Modifier.size(12.dp)
                     )
                     Text(
-                        text = expiryLabel,
+                        text = buildString {
+                            append(Strings.cheapestNearbyPrefix(lang))
+                            append("：")
+                            append(chainTitle(cheapestNearbyLine.chain, lang))
+                            append(" ")
+                            append(formatShortPrice(cheapestNearbyLine.price))
+                            cheapestNearbyLine.distanceMeters?.let {
+                                append(" · ")
+                                append(formatKmDistance(it))
+                            }
+                        },
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.5.sp,
-                            fontWeight = if (isUrgent) FontWeight.Bold else FontWeight.Medium
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold
                         ),
-                        color = badgeContentColor
+                        color = EmeraldSolid,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-        }
 
-        // Offer pill: full width, wraps to 2 lines, never cut mid-text (was 1 line)
-        if (matchedDeal != null && !item.isPurchased) {
-            val dealText = matchedDeal.alertSummary?.takeIf { it.isNotBlank() }
-                ?: Strings.promoDealTag(lang)
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = StampApricot,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 48.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { onDealBadgeClick?.invoke(matchedDeal) }
-                    .testTag("item_promo_badge_${item.id}")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+            val expiryLabel = item.formatExpiryLabel(isEnglish = lang == AppLanguage.EN)
+            if (expiryLabel != null) {
+                val expiryStatus = item.expiryStatus()
+                val isUrgent = !item.isPurchased && (expiryStatus == ExpiryStatus.EXPIRED || expiryStatus == ExpiryStatus.EXPIRING_SOON)
+                val badgeBg = when {
+                    !item.isPurchased && expiryStatus == ExpiryStatus.EXPIRED -> CrimsonSolid
+                    !item.isPurchased && expiryStatus == ExpiryStatus.EXPIRING_SOON -> AmberSolid
+                    else -> DarkCardElevated
+                }
+                val badgeContentColor = if (isUrgent) Color.White else WarmSandSubtext
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = badgeBg,
+                    border = if (!isUrgent) BorderStroke(0.8.dp, DarkWarmBorder) else null,
+                    modifier = Modifier.testTag("item_expiry_badge_${item.id}")
                 ) {
-                    Icon(
-                        imageVector = LucideIcons.Tag,
-                        contentDescription = Strings.promoDealTag(lang),
-                        tint = Color.White,
-                        modifier = Modifier.size(11.dp)
-                    )
-                    Text(
-                        text = dealText,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = Color.White,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = LucideIcons.Clock,
+                            contentDescription = null,
+                            tint = badgeContentColor,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = expiryLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isUrgent) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = badgeContentColor
+                        )
+                    }
                 }
             }
         }

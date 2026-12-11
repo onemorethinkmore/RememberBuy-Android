@@ -47,6 +47,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,6 +72,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -285,7 +290,6 @@ fun ShoppingHomeScreen(
     var showCollaborationDialog by remember { mutableStateOf(false) }
     var showDeleteListConfirm by remember { mutableStateOf(false) }
     var showClearPurchasedConfirm by remember { mutableStateOf(false) }
-    var showMenu by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
     var showManagePresetsDialog by remember { mutableStateOf(false) }
     var showQuickPresetsPickerDialog by remember { mutableStateOf(false) }
@@ -981,1200 +985,75 @@ fun ShoppingHomeScreen(
     // v54.42：開支統計已搬去獨立新視窗 ExpenseStatsActivity，主頁唔再有全屏 overlay。
     Box(modifier = Modifier.fillMaxSize()) {
         SupermarketAisleBackdrop {
+    // v54.50：四頁式 UI（0 清單 / 1 價格 / 2 工具 / 3 我的），左右撥動＋底部四入口同步。
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
+    // v54.50：本月慳到金額＝追蹤商品基線價減去目前最低價嘅正數總和（本地計算）。
+    val savedThisMonthAmount = remember(priceWatches) {
+        priceWatches.sumOf { watch ->
+            val base = watch.baselinePrice ?: 0.0
+            val low = watch.lastLowestPrice ?: base
+            maxOf(0.0, base - low)
+        }
+    }
+    val savedThisMonthText = remember(savedThisMonthAmount) {
+        "HK$" + if (savedThisMonthAmount % 1.0 == 0.0) savedThisMonthAmount.toInt().toString() else savedThisMonthAmount.toString()
+    }
         Scaffold(
             containerColor = Color.Transparent,
             // v54.40：成行頂部導覽列移到底部做 bottom bar；icon 順序、顏色、badge、撳掣行為原封不動，只係位置變咗。
             // Scaffold 嘅 innerPadding 會自動包埋 bottom bar 高度，內容唔會俾條 bar 遮住；navigationBarsPadding 令條 bar 唔會跌入手勢操作列下面。
             bottomBar = {
-                // v54.42：開支統計改為獨立新視窗，唔再冚住主頁，bottom bar 恆常顯示。
+                // v54.50：四頁式 UI——底部四入口（清單／價格／工具／我的），同 HorizontalPager 雙向同步；
+                // 舊嘅 18 個 icon＋⋮ 選單全部搬去四頁入面（入口對照見 CHANGES-V54.50.md）。
                 Column(modifier = Modifier.navigationBarsPadding()) {
                     HorizontalDivider(thickness = 1.dp, color = DarkWarmBorder.copy(alpha = 0.85f))
-                    TopAppBar(
-                        expandedHeight = if (isLandscape) 48.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
-                        // 唔用預設 statusBars windowInsets：條 bar 依家喺底部，唔需要頂部狀態列留白
-                        windowInsets = WindowInsets(0, 0, 0, 0),
-                        title = {
-                            if (isLandscape) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.app_icon_pink_basket_1794848062253),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(26.dp)
-                                            .clip(RoundedCornerShape(7.dp))
-                                    )
-                                    Text(
-                                        text = Strings.appName(currentLanguage),
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = WarmIvoryText,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        },
-                        actions = {
-                            val searchActionColor = if (searchQuery.isNotBlank()) CoralCTA else AmberSolid
-
-                            // 導覽列 icon 可左右滑動；最後嘅「3點」選單固定喺右邊
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .horizontalScroll(rememberScrollState()),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                            // 0. Receipt Scan 收據掃描入單 (v54.19)
-                            IconButton(
-                                onClick = { openReceiptScanChooser() },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_receipt_scan_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFE64980)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.Receipt,
-                                        contentDescription = Strings.receiptScanMenu(currentLanguage),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            // 0b. Expense Stats 開支統計 (v54.29，新 icon 加入現有導覽列，收據掃描隔籬；
-                            // v54.42：開獨立新視窗 ExpenseStatsActivity，唔再係主頁 overlay）
-                            IconButton(
-                                onClick = {
-                                    context.startActivity(
-                                        Intent(context, ExpenseStatsActivity::class.java)
-                                    )
-                                },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_expense_stats_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFE31837)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.ChartColumn,
-                                        contentDescription = Strings.expenseTitle(currentLanguage),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            // 0c. Keyword Special Alerts 關鍵字特價訂閱 (v54.31，新 icon 加入現有導覽列，開支統計隔籬)
-                            IconButton(
-                                onClick = { showKeywordSubsDialog = true },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_keyword_subs_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(KeywordSubsBlue),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.Bell,
-                                        contentDescription = Strings.keywordSubsTitle(currentLanguage),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            // 0d. Loyalty Card Wallet 會員卡錢包 (v54.32，新 icon 加入現有導覽列，訂閱鈴隔籬)
-                            IconButton(
-                                onClick = {
-                                    walletInitialTab = WalletTab.CARDS
-                                    showWalletDialog = true
-                                },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_wallet_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(WalletPurple),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.Wallet,
-                                        contentDescription = Strings.walletTitle(currentLanguage),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            // 1. Household Item Storage Inventory (Package)
-                            IconButton(
-                                onClick = {
-                                    showStorageInventoryDialog = true
-                                    onOpenStorageInventory()
-                                },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_storage_inventory_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(CatFrozenColors.accent),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.Package,
-                                        contentDescription = Strings.storageInventoryTitle(currentLanguage),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            // 2. Supermarket Price Comparison (Store)
-                            IconButton(
-                                onClick = {
-                                    aiRecognizedProduct = null
-                                    priceCheckTargetItem = null
-                                    priceCheckItemName = ""
-                                },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_supermarket_price_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(OceanBlueSolid),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.Store,
-                                        contentDescription = Strings.supermarketPriceCheck(currentLanguage),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            // 2b. Hong Kong PARKnSHOP & Wellcome Store Map (MapPin)
-                            IconButton(
-                                onClick = { showStoreMapDialog = true },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_store_map_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(EmeraldSolid),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.MapPin,
-                                        contentDescription = Strings.storeMapMenu(currentLanguage),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            // 2c. Browse by Store（按店舖睇商品）
-                            IconButton(
-                                onClick = {
-                                    showStoreBrowseDialog = true
-                                    viewModel.loadAllItemsForStoreBrowse { items -> storeBrowseItems = items }
-                                },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_store_browse_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFE31837)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.Tag,
-                                        contentDescription = if (currentLanguage == AppLanguage.EN) "Items by Store" else "各店舖的商品",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            // 3. Photo / Upload Image -> Auto PARKnSHOP & Wellcome AI Price Search
-                            IconButton(
-                                onClick = { openImageSearchChooser() },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_image_price_scan_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(StampRose),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.ImageUp,
-                                        contentDescription = Strings.imagePriceScanMenu(currentLanguage),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            // 4. Barcode Scanner (EAN / UPC / QR)
-                            IconButton(
-                                onClick = { showBarcodeScannerDialog = true },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_barcode_scan_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(StampIndigo),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.ScanBarcode,
-                                        contentDescription = Strings.barcodeScanMenu(currentLanguage),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            // 5. Supermarket Price Monitor (PARKnSHOP & Wellcome Deal Tracker)
-                            val topBarDealCount = priceWatches.count { it.hasDealAlert }
-                            IconButton(
-                                onClick = {
-                                    showPriceMonitorDialog = true
-                                    viewModel.markPriceAlertsRead(context)
-                                },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_price_monitor_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier.size(30.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(29.dp)
-                                            .clip(CircleShape)
-                                            .background(StampApricot),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = LucideIcons.Bell,
-                                            contentDescription = Strings.priceMonitorMenu(currentLanguage),
-                                            tint = Color.White,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    }
-                                    if (topBarDealCount > 0) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .align(Alignment.TopEnd)
-                                                .clip(CircleShape)
-                                                .background(CrimsonSolid)
-                                                .border(1.dp, Color.White, CircleShape)
-                                        )
-                                    }
-                                }
-                            }
-
-                            // 6. Backup & Restore (Cloud)
-                            IconButton(
-                                onClick = { showBackupDialog = true },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_google_drive_backup_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(EmeraldSolid),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.Cloud,
-                                        contentDescription = Strings.driveBackup(currentLanguage),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            // 7. Quick Presets Picker (Zap)
-                            IconButton(
-                                onClick = { showQuickPresetsPickerDialog = true },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_quick_presets_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(CatOtherColors.accent),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.Zap,
-                                        contentDescription = Strings.quickPresetsMenu(currentLanguage),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            // 8. Search Items (Search)
-                            IconButton(
-                                onClick = { showSearchDialog = true },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_search_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(searchActionColor),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.Search,
-                                        contentDescription = Strings.searchItemsMenu(currentLanguage),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            // 9. Share List (Share2)
-                            IconButton(
-                                onClick = {
-                                    if (currentList != null) {
-                                        showShareDialog = true
-                                    } else {
-                                        Toast.makeText(context, Strings.createListBeforeSharePrompt(currentLanguage), Toast.LENGTH_SHORT).show()
-                                    }
-                                },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_share_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(PlumSolid),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.Share2,
-                                        contentDescription = Strings.shareList(currentLanguage),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                            }
-
-                            // 10. Real-Time Collaboration (Users)
-                            IconButton(
-                                onClick = { showCollaborationDialog = true },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_collaborate_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(CoralCTA),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.Users,
-                                        contentDescription = Strings.collaborateMenu(currentLanguage),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            // 11. Language Switcher Icon (Globe only, no "EN" text)
-                            IconButton(
-                                onClick = {
-                                    val next = if (currentLanguage == AppLanguage.ZH) AppLanguage.EN else AppLanguage.ZH
-                                    viewModel.setLanguage(next)
-                                },
-                                modifier = Modifier
-                                    .size(width = 31.dp, height = 48.dp)
-                                    .testTag("action_language_toggle")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(29.dp)
-                                        .clip(CircleShape)
-                                        .background(BurntTerracotta),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LucideIcons.Globe,
-                                        contentDescription = Strings.currentLanguageLabel(currentLanguage),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            }
-
-                            // 12. More Menu (3-dots) - mirrors TopAppBar icons & order identically
-                            Box {
-                                IconButton(
-                                    onClick = { showMenu = true },
-                                    modifier = Modifier
-                                        .size(width = 31.dp, height = 48.dp)
-                                        .testTag("action_more_menu_btn")
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(29.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(0xFF868E96)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = LucideIcons.MoreVertical,
-                                            contentDescription = Strings.moreOptions(currentLanguage),
-                                            tint = Color.White,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    }
-                                }
-
-                                if (showMenu) {
-                                    Dialog(
-                                        onDismissRequest = { showMenu = false },
-                                        properties = DialogProperties(
-                                            usePlatformDefaultWidth = false,
-                                            decorFitsSystemWindows = false
-                                        )
-                                    ) {
-                                        val menuScrollState = rememberScrollState()
-                                        BoxWithConstraints(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .statusBarsPadding()
-                                                .navigationBarsPadding()
-                                                .clickable(
-                                                    interactionSource = remember { MutableInteractionSource() },
-                                                    indication = null,
-                                                    onClick = { showMenu = false }
-                                                )
-                                                .padding(
-                                                    // v54.40：選單跟住導覽列移到底部，改為喺 bottom bar 上面彈出（留位 = bar 高 + 少少空隙）
-                                                    bottom = if (isLandscape) 56.dp else 72.dp,
-                                                    end = 10.dp,
-                                                    top = if (isLandscape) 16.dp else 52.dp
-                                                ),
-                                            contentAlignment = Alignment.BottomEnd
-                                        ) {
-                                            val safeMenuMaxHeight = (maxHeight * 0.85f).coerceIn(220.dp, 540.dp)
-                                            Surface(
-                                                shape = RoundedCornerShape(16.dp),
-                                                color = DarkCardSurface,
-                                                border = BorderStroke(1.dp, DarkWarmBorder),
-                                                shadowElevation = 10.dp,
-                                                modifier = Modifier
-                                                    .widthIn(min = 250.dp, max = 310.dp)
-                                                    .heightIn(max = safeMenuMaxHeight)
-                                                    .clickable(
-                                                        interactionSource = remember { MutableInteractionSource() },
-                                                        indication = null,
-                                                        onClick = {}
-                                                    )
-                                            ) {
-                                                Column(modifier = Modifier.fillMaxWidth()) {
-                                                    // 帳戶列（固定置頂，唔會跟住捲走）：已登入顯示名稱，未登入顯示訪客模式
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                                                            .testTag("more_menu_account_header"),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                                    ) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(36.dp)
-                                                                .clip(CircleShape)
-                                                                .background(OceanBlueSolid),
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = LucideIcons.Users,
-                                                                contentDescription = null,
-                                                                tint = Color.White,
-                                                                modifier = Modifier.size(18.dp)
-                                                            )
-                                                        }
-                                                        Text(
-                                                            text = currentGoogleUser?.displayName?.takeIf { it.isNotBlank() }
-                                                                ?: currentGoogleUser?.email
-                                                                ?: Strings.guestMode(currentLanguage),
-                                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                            color = WarmIvoryText,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis,
-                                                            modifier = Modifier.weight(1f, fill = false)
-                                                        )
-                                                        // 未登入時，帳戶列最右邊加「登入」按鈕（撳落去即用 Google 登入）
-                                                        if (currentGoogleUser == null) {
-                                                            Button(
-                                                                onClick = {
-                                                                    showMenu = false
-                                                                    performGoogleSignIn { }
-                                                                },
-                                                                colors = ButtonDefaults.buttonColors(
-                                                                    containerColor = CoralCTA,
-                                                                    contentColor = OnCoralCTA
-                                                                ),
-                                                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                                                                shape = RoundedCornerShape(50),
-                                                                modifier = Modifier.testTag("more_menu_sign_in_btn")
-                                                            ) {
-                                                                Text(
-                                                                    text = Strings.signInShort(currentLanguage),
-                                                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                    HorizontalDivider(color = DarkWarmBorder)
-                                                    Column(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .weight(1f, fill = false)
-                                                            .verticalScroll(menuScrollState)
-                                                            .padding(vertical = 4.dp)
-                                                    ) {
-                                    // 0. Receipt Scan 收據掃描入單 (matches TopAppBar #0, v54.19)
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.receiptScanMenu(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            openReceiptScanChooser()
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(Color(0xFFE64980)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.Receipt, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_receipt_scan")
-                                    )
-                                    // 0b. Receipt History 收據記錄 (v54.19)
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.receiptHistoryTitle(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            viewModel.refreshReceiptHistory(context)
-                                            showReceiptHistoryDialog = true
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(PlumSolid),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.History, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_receipt_history")
-                                    )
-                                    // 0c. Expense Stats 開支統計 (v54.29，鏡像頂欄新 icon；v54.42 開新視窗）
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.expenseTitle(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            context.startActivity(
-                                                Intent(context, ExpenseStatsActivity::class.java)
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(Color(0xFFE31837)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.ChartColumn, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_expense_stats")
-                                    )
-                                    // 0d. Keyword Special Alerts 關鍵字特價訂閱 (v54.31，鏡像頂欄新 icon)
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.keywordSubsTitle(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            showKeywordSubsDialog = true
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(KeywordSubsBlue),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.Bell, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_keyword_subs")
-                                    )
-                                    // 0e. Loyalty Card Wallet 會員卡錢包 (v54.32，鏡像頂欄新 icon)
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.walletTitle(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            walletInitialTab = WalletTab.CARDS
-                                            showWalletDialog = true
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(WalletPurple),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.Wallet, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_wallet")
-                                    )
-                                    // 0f. 優惠券到期提醒 (v54.44，鏡像錢包優惠券分頁；Tag icon，同一紫色)
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.couponTitle(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            walletInitialTab = WalletTab.COUPONS
-                                            showWalletDialog = true
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(WalletPurple),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.Tag, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_coupons")
-                                    )
-                                    // 1. Storage Inventory (matches TopAppBar #1)
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.storageInventoryTitle(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            showStorageInventoryDialog = true
-                                            onOpenStorageInventory()
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(CatFrozenColors.accent),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.Package, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_storage_inventory")
-                                    )
-                                    // 2. Supermarket Price Comparison (matches TopAppBar #2)
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.supermarketPriceCheck(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            aiRecognizedProduct = null
-                                            priceCheckTargetItem = null
-                                            priceCheckItemName = ""
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(OceanBlueSolid),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.Store, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_supermarket_price")
-                                    )
-                                    // 2b. HK Store Map (matches TopAppBar #2b)
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.storeMapMenu(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            showStoreMapDialog = true
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(EmeraldSolid),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.MapPin, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_store_map")
-                                    )
-                                    // 3. Photo or Upload Image Price Search (matches TopAppBar #3)
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.imagePriceScanMenu(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            openImageSearchChooser()
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(StampRose),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.ImageUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_image_price_scan")
-                                    )
-                                    // 4. Barcode Scanner (matches TopAppBar #4)
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.barcodeScanMenu(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            showBarcodeScannerDialog = true
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(StampIndigo),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.ScanBarcode, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_barcode_scan")
-                                    )
-                                    // 3b. Price Monitor (PARKnSHOP & Wellcome Deal Tracker)
-                                    val dealBadgeCount = priceWatches.count { it.hasDealAlert }
-                                    DropdownMenuItem(
-                                        text = {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                Text(Strings.priceMonitorMenu(currentLanguage))
-                                                if (dealBadgeCount > 0) {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(50),
-                                                        color = StampApricot
-                                                    ) {
-                                                        Text(
-                                                            text = "$dealBadgeCount",
-                                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontWeight = FontWeight.Bold,
-                                                                fontSize = 10.5.sp
-                                                            ),
-                                                            color = Color.White,
-                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        onClick = {
-                                            showMenu = false
-                                            showPriceMonitorDialog = true
-                                            viewModel.markPriceAlertsRead(context)
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(StampApricot),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.Bell, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_price_monitor")
-                                    )
-                                    // 4. Backup & Restore (matches TopAppBar #4)
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.backupRestoreMenu(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            showBackupDialog = true
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(EmeraldSolid),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.Cloud, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_backup_restore")
-                                    )
-                                    // 5. Quick Presets Picker (matches TopAppBar #5)
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.quickPresetsMenu(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            showQuickPresetsPickerDialog = true
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(CatOtherColors.accent),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.Zap, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_quick_presets")
-                                    )
-                                    // 6. Search Items (matches TopAppBar #6)
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.searchItemsMenu(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            showSearchDialog = true
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(searchActionColor),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.Search, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_search_items")
-                                    )
-                                    // 7. Share List (matches TopAppBar #7)
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.shareList(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            if (currentList != null) {
-                                                showShareDialog = true
-                                            } else {
-                                                Toast.makeText(context, Strings.createListBeforeSharePrompt(currentLanguage), Toast.LENGTH_SHORT).show()
-                                            }
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(PlumSolid),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.Share2, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_share_list")
-                                    )
-                                    // 8. Real-Time Collaboration (matches TopAppBar #8)
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.collaborateMenu(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            showCollaborationDialog = true
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(CoralCTA),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.Users, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_collaborate")
-                                    )
-                                    // 9. Language Switcher (matches TopAppBar #9)
-                                    DropdownMenuItem(
-                                        text = { Text(if (currentLanguage == AppLanguage.ZH) "Switch to English (切換英文)" else "切換為繁體中文 (Chinese)") },
-                                        onClick = {
-                                            showMenu = false
-                                            val next = if (currentLanguage == AppLanguage.ZH) AppLanguage.EN else AppLanguage.ZH
-                                            viewModel.setLanguage(next)
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(BurntTerracotta),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.Globe, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_switch_language")
-                                    )
-                                    // v54.26 外觀設定（暗黑模式 + 自訂主色）
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.appearanceTitle(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            showAppearanceDialog = true
-                                        },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(CoralCTA),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(LucideIcons.Sparkles, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("menu_appearance")
-                                    )
-                                    HorizontalDivider(color = DarkWarmBorder, modifier = Modifier.padding(vertical = 2.dp))
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.manageCategoriesTitle(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            showCustomCategoryDialog = true
-                                        },
-                                        leadingIcon = {
-                                            Icon(LucideIcons.Bookmark, contentDescription = null, tint = PlumSolid, modifier = Modifier.size(18.dp))
-                                        },
-                                        modifier = Modifier.testTag("menu_custom_categories")
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(Strings.managePresetsTitle(currentLanguage)) },
-                                        onClick = {
-                                            showMenu = false
-                                            showManagePresetsDialog = true
-                                        },
-                                        leadingIcon = {
-                                            Icon(LucideIcons.SlidersHorizontal, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
-                                        },
-                                        modifier = Modifier.testTag("menu_manage_presets")
-                                    )
-                                    if (currentList != null) {
-                                        DropdownMenuItem(
-                                            text = { Text(Strings.editListMenu(currentLanguage)) },
-                                            onClick = {
-                                                showMenu = false
-                                                showEditListDialog = true
-                                            },
-                                            leadingIcon = {
-                                                Icon(LucideIcons.Pencil, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                                            },
-                                            modifier = Modifier.testTag("menu_edit_list")
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(Strings.clearPurchasedMenu(currentLanguage)) },
-                                            onClick = {
-                                                showMenu = false
-                                                showClearPurchasedConfirm = true
-                                            },
-                                            leadingIcon = {
-                                                Icon(LucideIcons.Eraser, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                                            },
-                                            modifier = Modifier.testTag("menu_clear_purchased")
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(Strings.deleteListMenu(currentLanguage), color = MaterialTheme.colorScheme.error) },
-                                            onClick = {
-                                                showMenu = false
-                                                showDeleteListConfirm = true
-                                            },
-                                            leadingIcon = {
-                                                Icon(LucideIcons.Trash2, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-                                            },
-                                            modifier = Modifier.testTag("menu_delete_list")
-                                        )
-                                    }
-                                                    }
-                                                    HorizontalDivider(color = DarkWarmBorder)
-                                                    val isSignedIn = currentGoogleUser != null || Firebase.auth.currentUser != null
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                    ) {
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                            modifier = Modifier
-                                                                .weight(1f)
-                                                                .heightIn(min = 48.dp)
-                                                                .clip(RoundedCornerShape(10.dp))
-                                                                .clickable {
-                                                                    showMenu = false
-                                                                    showAboutDialog = true
-                                                                }
-                                                                .padding(horizontal = 10.dp, vertical = 8.dp)
-                                                                .testTag("menu_about")
-                                                        ) {
-                                                            Icon(
-                                                                LucideIcons.Info,
-                                                                contentDescription = null,
-                                                                tint = CoralCTA,
-                                                                modifier = Modifier.size(18.dp)
-                                                            )
-                                                            Text(
-                                                                text = Strings.aboutMenu(currentLanguage),
-                                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                                    fontWeight = FontWeight.Medium
-                                                                ),
-                                                                color = WarmIvoryText,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
-                                                            )
-                                                            Surface(
-                                                                shape = RoundedCornerShape(50),
-                                                                color = CoralCTA.copy(alpha = 0.12f)
-                                                            ) {
-                                                                Text(
-                                                                    text = "v${BuildConfig.VERSION_NAME}",
-                                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                                        fontSize = 10.sp,
-                                                                        fontWeight = FontWeight.Bold
-                                                                    ),
-                                                                    color = CoralCTA,
-                                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                                                )
-                                                            }
-                                                        }
-                                                        if (isSignedIn) {
-                                                            Row(
-                                                                verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                                                modifier = Modifier
-                                                                    .heightIn(min = 48.dp)
-                                                                    .clip(RoundedCornerShape(10.dp))
-                                                                    .clickable {
-                                                                        showMenu = false
-                                                                        currentGoogleUser = null
-                                                                        onSignOut()
-                                                                    }
-                                                                    .padding(horizontal = 10.dp, vertical = 8.dp)
-                                                                    .testTag("menu_sign_out")
-                                                            ) {
-                                                                Icon(
-                                                                    LucideIcons.LogOut,
-                                                                    contentDescription = null,
-                                                                    tint = WarmSandSubtext,
-                                                                    modifier = Modifier.size(16.dp)
-                                                                )
-                                                                Text(
-                                                                    text = Strings.signOutMenu(currentLanguage),
-                                                                    style = MaterialTheme.typography.bodySmall.copy(
-                                                                        fontWeight = FontWeight.Medium
-                                                                    ),
-                                                                    color = WarmSandSubtext,
-                                                                    maxLines = 1
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = LightPinkTopBar
+                    NavigationBar(
+                        containerColor = DarkCardSurface,
+                        contentColor = WarmSandSubtext
+                    ) {
+                        val navItems = listOf(
+                            Triple(Strings.navList(currentLanguage), LucideIcons.ShoppingBag, "nav_list"),
+                            Triple(Strings.navDeals(currentLanguage), LucideIcons.Tag, "nav_deals"),
+                            Triple(Strings.navTools(currentLanguage), LucideIcons.Zap, "nav_tools"),
+                            Triple(Strings.navMy(currentLanguage), LucideIcons.UserCheck, "nav_my")
                         )
-                    )
+                        navItems.forEachIndexed { index, (label, icon, tag) ->
+                            val selected = pagerState.currentPage == index
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = label,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = CoralCTA,
+                                    selectedTextColor = CoralCTA,
+                                    unselectedIconColor = WarmSandSubtext,
+                                    unselectedTextColor = WarmSandSubtext,
+                                    indicatorColor = CoralCTA.copy(alpha = 0.12f)
+                                ),
+                                modifier = Modifier.testTag(tag)
+                            )
+                        }
+                    }
                 }
             },
             floatingActionButton = {
+                if (pagerState.currentPage == 0) {
                 ExtendedFloatingActionButton(
                     onClick = {
                         if (allLists.isEmpty()) {
@@ -2213,13 +1092,34 @@ fun ShoppingHomeScreen(
                         )
                         .testTag("fab_add_item")
                 )
+                }
             }
         ) { innerPadding ->
+            // v54.50：四頁式 UI——共用頂部標題區（頁面標題＋指示點），中間左右撥動切頁。
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                HomePagerHeader(
+                    currentPage = pagerState.currentPage,
+                    lang = currentLanguage,
+                    onSelectPage = { page ->
+                        coroutineScope.launch { pagerState.animateScrollToPage(page) }
+                    }
+                )
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) { page ->
+                    when (page) {
+                        0 -> {
             if (isLandscape) {
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
                         .displayCutoutPadding()
                 ) {
                     val leftPaneWidth = (maxWidth * 0.37f).coerceIn(250.dp, 336.dp)
@@ -2798,58 +1698,67 @@ fun ShoppingHomeScreen(
                 // Portrait Layout: Seamless Editorial Scrollable Grocery Canvas (Pinterest Grocery UI)
                 LazyColumn(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
+                        .fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp)
                 ) {
                     // 1. （採購進度卡已移除）
 
-                    // v54.41：價格追蹤橫幅放最頂（Wong 2026-12-10 要求），到期橫幅第二
-                    item(key = "price_monitor_banner_item") {
-                        PriceMonitorBanner(
+                    // v54.50：四頁式 UI——第 1 頁價格追蹤只佔一行摘要（完整追蹤卡搬去第 2 頁）。
+                    item(key = "price_monitor_summary_item") {
+                        PriceTrackingSummaryRow(
                             watches = priceWatches,
                             isChecking = isCheckingPriceWatches,
                             lang = currentLanguage,
-                            onOpenMonitor = {
-                                showPriceMonitorDialog = true
-                                viewModel.markPriceAlertsRead(context)
+                            onOpenDealsPage = {
+                                coroutineScope.launch { pagerState.animateScrollToPage(1) }
                             },
-                            onRefreshNow = {
-                                viewModel.checkAllPriceWatchesNow(context) { checked, newDeals, totalDeals ->
-                                    val msg = if (currentLanguage == AppLanguage.EN) {
-                                        "Checked $checked items: $totalDeals deal(s) ($newDeals new)"
-                                    } else {
-                                        "已檢查 $checked 項追蹤商品：共有 $totalDeals 項特價（新觸發 $newDeals 項）"
-                                    }
-                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            onSelectWatch = { watch ->
-                                // v54.20：撳追蹤商品開價錢走勢（舊嘅特價詳情喺走勢頁「查看詳情」入面）
-                                selectedWatchForTrend = watch
-                                viewModel.markPriceAlertsRead(context)
-                            },
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            trendSummaries = priceTrendSummaries
+                            modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
 
-                    // v54.20：就快到期橫幅（價格追蹤卡下面；v54.41 由中間移上嚟最頂第二位）
-                    if (expiredCount > 0 || expiringSoonCount > 0) {
-                        item(key = "expiry_reminder_banner_item") {
-                            ExpiryReminderBanner(
-                                expiredCount = expiredCount,
-                                expiringSoonCount = expiringSoonCount,
-                                sampleNames = expiringSampleNames,
-                                lang = currentLanguage,
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                onClick = { showExpiryListDialog = true }
+                    // v54.50：搜尋列（撳入開搜尋對話框）。
+                    item(key = "search_row_item") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(DarkCardSurface)
+                                .clickable { showSearchDialog = true }
+                                .padding(horizontal = 12.dp, vertical = 11.dp)
+                                .testTag("home_search_row"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = LucideIcons.Search,
+                                contentDescription = Strings.searchItemsMenu(currentLanguage),
+                                tint = WarmSandSubtext,
+                                modifier = Modifier.size(16.dp)
                             )
+                            Text(
+                                text = if (searchQuery.isNotBlank()) searchQuery else Strings.searchItemsHint(currentLanguage),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (searchQuery.isNotBlank()) WarmIvoryText else WarmSandSubtext,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (searchQuery.isNotBlank()) {
+                                Icon(
+                                    imageVector = LucideIcons.X,
+                                    contentDescription = Strings.clearSearch(currentLanguage),
+                                    tint = WarmSandSubtext,
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clickable { viewModel.setSearchQuery("") }
+                                )
+                            }
                         }
                     }
 
-                    // 2. Inline Voice & Quick-Add Bar（v54.41：價格追蹤／到期橫幅移咗上最頂，呢條 bar 排第三）
+                    // 2. Inline Voice & Quick-Add Bar（v54.50：今日特價掣搬去第 2 頁；到期／低水位橫幅搬去第 3 頁）
                     item(key = "quick_add_bar") {
                         // v54.21：語音新增 bar 縮短，旁邊加「今日特價」掣；其他 layout 不變
                         Row(
@@ -2885,19 +1794,6 @@ fun ShoppingHomeScreen(
                             },
                             modifier = Modifier.weight(1f)
                         )
-                        TodaySpecialsEntryButton(lang = currentLanguage) { showTodaySpecialsDialog = true }
-                        }
-                    }
-
-                    // v54.22：存貨低水位橫幅（位置不變；冇低水位就唔出現）
-                    if (lowStockItems.isNotEmpty()) {
-                        item(key = "low_stock_banner_item") {
-                            LowStockBanner(
-                                lowItems = lowStockItems,
-                                lang = currentLanguage,
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                onClick = { showLowStockDialog = true }
-                            )
                         }
                     }
 
@@ -3310,6 +2206,110 @@ fun ShoppingHomeScreen(
                                     .animateItem()
                             )
                         }
+                    }
+                }
+            }
+                        }
+                        1 -> DealsPage(
+                            lang = currentLanguage,
+                            watches = priceWatches,
+                            isChecking = isCheckingPriceWatches,
+                            trendSummaries = priceTrendSummaries,
+                            onOpenMonitor = {
+                                showPriceMonitorDialog = true
+                                viewModel.markPriceAlertsRead(context)
+                            },
+                            onRefreshNow = {
+                                viewModel.checkAllPriceWatchesNow(context) { checked, newDeals, totalDeals ->
+                                    val msg = if (currentLanguage == AppLanguage.EN) {
+                                        "Checked $checked items: $totalDeals deal(s) ($newDeals new)"
+                                    } else {
+                                        "已檢查 $checked 項追蹤商品：共有 $totalDeals 項特價（新觸發 $newDeals 項）"
+                                    }
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            onSelectWatch = { watch ->
+                                selectedWatchForTrend = watch
+                                viewModel.markPriceAlertsRead(context)
+                            },
+                            onOpenTodaySpecials = { showTodaySpecialsDialog = true },
+                            onOpenKeywordSubs = { showKeywordSubsDialog = true },
+                            onOpenCoupons = {
+                                walletInitialTab = WalletTab.COUPONS
+                                showWalletDialog = true
+                            },
+                            onOpenCheapestNearby = { showStoreMapDialog = true },
+                            onOpenPriceCheck = {
+                                aiRecognizedProduct = null
+                                priceCheckTargetItem = null
+                                priceCheckItemName = ""
+                            },
+                            onOpenStoreBrowse = {
+                                showStoreBrowseDialog = true
+                                viewModel.loadAllItemsForStoreBrowse { items -> storeBrowseItems = items }
+                            }
+                        )
+                        2 -> ToolsPage(
+                            lang = currentLanguage,
+                            expiredCount = expiredCount,
+                            expiringSoonCount = expiringSoonCount,
+                            expiringSampleNames = expiringSampleNames,
+                            lowStockItems = lowStockItems,
+                            recentReceipts = receiptHistory.take(5),
+                            onScanBarcode = { showBarcodeScannerDialog = true },
+                            onScanReceipt = { openReceiptScanChooser() },
+                            onImageSearch = { openImageSearchChooser() },
+                            onVoiceAdd = { showVoiceLanguageDialog = true },
+                            onQuickPresets = { showQuickPresetsPickerDialog = true },
+                            onOpenExpiry = { showExpiryListDialog = true },
+                            onOpenLowStock = { showLowStockDialog = true },
+                            onOpenReceiptHistory = {
+                                viewModel.refreshReceiptHistory(context)
+                                showReceiptHistoryDialog = true
+                            }
+                        )
+                        3 -> MyPage(
+                            lang = currentLanguage,
+                            accountName = currentGoogleUser?.displayName,
+                            accountEmail = currentGoogleUser?.email,
+                            isSignedIn = currentGoogleUser != null,
+                            listCount = allLists.size,
+                            trackedCount = priceWatches.size,
+                            savedAmountText = savedThisMonthText,
+                            onSignIn = { performGoogleSignIn {} },
+                            onSignOut = {
+                                currentGoogleUser = null
+                                onSignOut()
+                            },
+                            onOpenStorage = {
+                                showStorageInventoryDialog = true
+                                onOpenStorageInventory()
+                            },
+                            onOpenWallet = {
+                                walletInitialTab = WalletTab.CARDS
+                                showWalletDialog = true
+                            },
+                            onOpenExpenseStats = {
+                                context.startActivity(
+                                    Intent(context, ExpenseStatsActivity::class.java)
+                                )
+                            },
+                            onOpenReceiptHistory = {
+                                viewModel.refreshReceiptHistory(context)
+                                showReceiptHistoryDialog = true
+                            },
+                            onOpenCollaboration = { showCollaborationDialog = true },
+                            onOpenBackup = { showBackupDialog = true },
+                            onOpenAppearance = { showAppearanceDialog = true },
+                            onToggleLanguage = {
+                                val next = if (currentLanguage == AppLanguage.ZH) AppLanguage.EN else AppLanguage.ZH
+                                viewModel.setLanguage(next)
+                            },
+                            onOpenCategories = { showCustomCategoryDialog = true },
+                            onOpenManagePresets = { showManagePresetsDialog = true },
+                            onOpenAbout = { showAboutDialog = true }
+                        )
                     }
                 }
             }

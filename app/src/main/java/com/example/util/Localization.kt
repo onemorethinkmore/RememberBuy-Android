@@ -994,4 +994,65 @@ object Strings {
     fun expenseReceiptCategoryPicks(lang: AppLanguage): List<String> =
         if (lang == AppLanguage.EN) listOf("Groceries", "Household", "Personal care", "Medicine", "Other")
         else listOf("食品雜貨", "日用品", "個人護理", "藥品", "其他")
+
+    // v54.50：四頁式 UI——頁面標題＋底部四入口
+    fun pageListTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Shopping List" else "購物清單"
+    fun pageDealsTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Deals & Prices" else "優惠與價格"
+    fun pageToolsTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Scan & Tools" else "掃描與工具"
+    fun pageMyTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "My Profile" else "我的資料"
+    fun navList(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "List" else "清單"
+    fun navDeals(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Prices" else "價格"
+    fun navTools(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Tools" else "工具"
+    fun navMy(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Mine" else "我的"
+    fun dealsHighlightTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Today's Top Deal" else "今日優惠重點"
+    fun dealsNoDealHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No price drops right now — tap to check all tracked items."
+        else "暫時未有降價優惠，撳入去檢查全部追蹤商品。"
+    fun dealsDropPercent(pct: Int, lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "-$pct%" else "減 $pct%"
+    fun toolsSectionTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Common Tools" else "常用工具"
+    fun toolsRemindersTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Reminders" else "提醒"
+    fun recentUsageTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Recent Activity" else "最近使用紀錄"
+    fun recentUsageEmpty(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No recent scans yet." else "暫時未有最近使用紀錄。"
+    fun recentUsageMore(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "View all receipts" else "睇晒所有收據"
+    fun lowStockOkHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Stock levels look fine." else "存貨數量正常。"
+    fun myAccountTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Account & Sync" else "帳戶與同步"
+    fun myStatsTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "My Stats" else "我的數據"
+    fun myListsCount(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Lists" else "清單數"
+    fun myTrackedCount(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Tracking" else "追蹤數"
+    fun mySavedThisMonth(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Saved (tracked)" else "本月慳到"
+    fun myMenuTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "My Stuff" else "我的項目"
+    fun mySettingsTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Settings" else "設定"
+    fun priceSummaryTracking(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Price Tracker" else "價格追蹤"
+    fun priceSummaryNoWatches(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No items tracked yet" else "未追蹤任何商品"
+    fun searchItemsHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Search items…" else "搜尋商品…"
+    fun cheapestNearbyFullTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Cheapest Nearby" else "附近邊間最平"
+    fun itemsByStoreTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Items by Store" else "各店舖的商品"
 }
