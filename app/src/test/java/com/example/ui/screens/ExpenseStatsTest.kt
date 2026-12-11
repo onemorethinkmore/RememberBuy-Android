@@ -54,4 +54,81 @@ class ExpenseStatsTest {
         assertEquals(ExpenseStore.PARKNSHOP, expenseStoreOf("百佳超級市場"))
         assertEquals(ExpenseStore.OTHER, expenseStoreOf(""))
     }
+
+    // v54.46 收據修改：金額驗證
+    @Test
+    fun parseReceiptAmount_validation() {
+        assertEquals(300.0, parseReceiptAmount("300")!!, 0.001)
+        assertEquals(18.9, parseReceiptAmount("18.9")!!, 0.001)
+        assertEquals(50.0, parseReceiptAmount(" 50 ")!!, 0.001)
+        assertEquals(null, parseReceiptAmount("0"))
+        assertEquals(null, parseReceiptAmount("-5"))
+        assertEquals(null, parseReceiptAmount(""))
+        assertEquals(null, parseReceiptAmount("abc"))
+        assertEquals(null, parseReceiptAmount("NaN"))
+    }
+
+    // v54.46 收據修改：改日期會搬去另一個月，統計即刻跟住變
+    @Test
+    fun editReceiptDate_movesMonthTotal() {
+        val now = millis(2026, 12, 9)
+        val original = ScannedReceipt(
+            id = "1", storeName = "惠康", dateText = "2026-12-02", total = 300.0
+        )
+        val before = summarizeExpenses(listOf(original), nowMillis = now)
+        assertEquals(300.0, before.thisMonthTotal, 0.001)
+        assertEquals(0.0, before.lastMonthTotal, 0.001)
+
+        val edited = original.copy(dateText = "2026-11-20")
+        val after = summarizeExpenses(listOf(edited), nowMillis = now)
+        assertEquals(0.0, after.thisMonthTotal, 0.001)
+        assertEquals(300.0, after.lastMonthTotal, 0.001)
+    }
+
+    // v54.46 收據修改：改總額會改統計；改商戶會改超市比例
+    @Test
+    fun editReceiptAmountAndStore_updatesSummary() {
+        val now = millis(2026, 12, 9)
+        val original = ScannedReceipt(
+            id = "1", storeName = "惠康", dateText = "2026-12-02", total = 300.0
+        )
+        val edited = original.copy(total = 100.0, storeName = "百佳")
+        val s = summarizeExpenses(listOf(edited), nowMillis = now)
+        assertEquals(100.0, s.thisMonthTotal, 0.001)
+        assertEquals(0.0, s.wellcomeTotal, 0.001)
+        assertEquals(100.0, s.parknShopTotal, 0.001)
+    }
+
+    // v54.46 收據記錄分組：按月分組、由新到舊，超出 6 個月唔列出
+    @Test
+    fun groupReceiptsByMonth_groupsAndExcludesOld() {
+        val now = millis(2026, 12, 9)
+        val receipts = listOf(
+            ScannedReceipt(id = "1", storeName = "惠康", dateText = "2026-12-02", total = 300.0),
+            ScannedReceipt(id = "2", storeName = "百佳", dateText = "2026-12-05", total = 100.0),
+            ScannedReceipt(id = "3", storeName = "惠康", dateText = "2026-11-20", total = 250.0),
+            ScannedReceipt(id = "4", storeName = "惠康", dateText = "2026-01-10", total = 999.0)
+        )
+        val groups = groupReceiptsByMonth(receipts, nowMillis = now)
+        assertEquals(2, groups.size)
+        assertEquals(12, groups[0].month)
+        assertEquals(2, groups[0].receipts.size)
+        assertEquals(11, groups[1].month)
+        assertEquals(1, groups[1].receipts.size)
+    }
+
+    // v54.46 分類欄位：舊收據預設未分類，copy 改分類唔會郁其他欄位
+    @Test
+    fun receiptCategory_defaultAndCopy() {
+        val original = ScannedReceipt(
+            id = "1", storeName = "惠康", dateText = "2026-12-02", total = 300.0,
+            lines = listOf(ReceiptLineItem(name = "牛奶", quantity = 1, unitPrice = 30.0))
+        )
+        assertEquals("", original.category)
+        val edited = original.copy(category = "食品雜貨")
+        assertEquals("食品雜貨", edited.category)
+        assertEquals(300.0, edited.displayTotal()!!, 0.001)
+        assertEquals("惠康", edited.storeName)
+        assertEquals(1, edited.lines.size)
+    }
 }

@@ -86,6 +86,20 @@ class ExpenseStatsActivity : ComponentActivity() {
                             startActivity(intent)
                             finish()
                         },
+                        // v54.46：收據修改即刻寫返 ReceiptStore 並更新 state，
+                        // 統計（總額／柱圖／超市比例）即刻重新計。
+                        onSaveReceipt = { updated ->
+                            val saved = runCatching {
+                                ReceiptStore(applicationContext).saveRecord(updated)
+                            }.getOrDefault(false)
+                            if (saved) {
+                                receipts = receipts.map { if (it.id == updated.id) updated else it }
+                            }
+                        },
+                        onDeleteReceipt = { target ->
+                            runCatching { ReceiptStore(applicationContext).deleteRecord(target.id) }
+                            receipts = receipts.filterNot { it.id == target.id }
+                        },
                         onClose = { finish() }
                     )
                 }

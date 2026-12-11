@@ -951,4 +951,35 @@ object Strings {
             if (skipped > 0) "按手機入面 $counted 張已掃描收據統計；$skipped 張冇總額嘅收據未計入。"
             else "按手機入面 $counted 張已掃描收據統計。"
         }
+    // v54.46 開支統計修改收據（金額／日期／商戶／分類／刪除）
+    fun expenseReceiptRecordsTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Receipt Records" else "收據記錄"
+    fun expenseReceiptMonthTitle(year: Int, month: Int, lang: AppLanguage): String =
+        if (lang == AppLanguage.EN) "${expenseMonthLabel(month, lang)} $year" else "${year}年${month}月"
+    fun expenseEditReceiptTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Edit Receipt" else "修改收據"
+    fun expenseReceiptAmountLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Total" else "總額"
+    fun expenseReceiptDateLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Date" else "日期"
+    fun expenseReceiptStoreLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Store" else "商戶"
+    fun expenseReceiptCategoryLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Category" else "分類"
+    fun expenseReceiptCustomLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Custom" else "自訂"
+    fun expenseReceiptNoCategory(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Uncategorised" else "未分類"
+    fun expenseReceiptNoTotal(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No total" else "冇總額"
+    fun expenseReceiptAmountInvalid(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Enter an amount greater than 0" else "請輸入大過 0 嘅金額"
+    fun expenseReceiptDeleteTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Delete this receipt?" else "刪除呢張收據？"
+    fun expenseReceiptDeleteBody(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "The receipt and its photo will be deleted, and it will no longer count towards your spending."
+        else "刪除之後，呢張收據同收據相都會刪除，唔會再計入開支統計。"
+    fun expenseReceiptCategoryPicks(lang: AppLanguage): List<String> =
+        if (lang == AppLanguage.EN) listOf("Groceries", "Household", "Personal care", "Medicine", "Other")
+        else listOf("食品雜貨", "日用品", "個人護理", "藥品", "其他")
 }

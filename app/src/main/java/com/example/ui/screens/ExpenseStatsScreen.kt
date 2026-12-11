@@ -20,27 +20,39 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.ScannedReceipt
+import com.example.ui.dialogs.DarkCalendarDatePickerDialog
 import com.example.ui.theme.CoralCTA
 import com.example.ui.theme.DarkCardSurface
 import com.example.ui.theme.DarkEspressoBg
@@ -192,15 +204,95 @@ private fun moneyText(amount: Double): String =
     if (amount == amount.roundToInt().toDouble()) "$${amount.roundToInt()}"
     else "$${String.format(java.util.Locale.US, "%.1f", amount)}"
 
+// ---------- v54.46 收據記錄修改（金額／日期／商戶／分類／刪除） ----------
+
+/** 金額輸入驗證：一定要係有限、大過 0 嘅數字，否則 null。 */
+fun parseReceiptAmount(text: String): Double? {
+    val value = text.trim().toDoubleOrNull() ?: return null
+    return if (value.isFinite() && value > 0.0) value else null
+}
+
+/** 金額填入編輯框用嘅純數字（唔帶 $ 號）：整數唔寫小數點。 */
+fun formatAmountInput(total: Double?): String {
+    if (total == null) return ""
+    return if (total == total.roundToInt().toDouble()) total.roundToInt().toString()
+    else String.format(java.util.Locale.US, "%.2f", total)
+}
+
+private val receiptDateFormat =
+    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+
+/** 收據日期 YYYY-MM-DD 轉 Date（日期選擇器初始值用）；解唔到就用儲存時間，冇就今日。 */
+fun receiptDateOrFallback(receipt: ScannedReceipt): java.util.Date {
+    if (receipt.dateText.isNotBlank()) {
+        runCatching { receiptDateFormat.parse(receipt.dateText) }?.getOrNull()?.let { return it }
+    }
+    return if (receipt.createdAtMillis > 0L) java.util.Date(receipt.createdAtMillis)
+    else java.util.Date()
+}
+
+/** 收據行顯示嘅短日期（MM-DD）：優先用收據日期，否則用儲存時間。 */
+fun receiptShortDate(receipt: ScannedReceipt): String {
+    val dateText = receipt.dateText.trim()
+    if (dateText.length >= 10 && dateText[4] == '-' && dateText[7] == '-') return dateText.substring(5, 10)
+    if (receipt.createdAtMillis > 0L) {
+        return java.text.SimpleDateFormat("MM-dd", java.util.Locale.US)
+            .format(java.util.Date(receipt.createdAtMillis))
+    }
+    return ""
+}
+
+data class ReceiptMonthGroup(
+    val year: Int,
+    val month: Int, // 1-12
+    val receipts: List<ScannedReceipt>
+)
+
+/**
+ * 同統計圖一樣嘅最近 [monthCount] 個月範圍內嘅收據，按月分組（由新到舊），
+ * 每組入面按日期由新到舊。超出範圍嘅舊收據唔列出嚟（收據記錄頁先睇得晒）。
+ */
+fun groupReceiptsByMonth(
+    receipts: List<ScannedReceipt>,
+    monthCount: Int = 6,
+    nowMillis: Long = System.currentTimeMillis()
+): List<ReceiptMonthGroup> {
+    val cal = Calendar.getInstance()
+    cal.timeInMillis = nowMillis
+    val curYear = cal.get(Calendar.YEAR)
+    val curMonth = cal.get(Calendar.MONTH) + 1
+    val monthKeys = (0 until monthCount).map { back ->
+        var y = curYear
+        var m = curMonth - back
+        while (m <= 0) {
+            m += 12
+            y -= 1
+        }
+        y to m
+    }.toSet()
+    return monthKeys.mapNotNull { (y, m) ->
+        val inMonth = receipts.filter { receiptYearMonth(it) == (y to m) }
+            .sortedWith(
+                compareByDescending<ScannedReceipt> { it.dateText }
+                    .thenByDescending { it.createdAtMillis }
+            )
+        if (inMonth.isEmpty()) null else ReceiptMonthGroup(y, m, inMonth)
+    }
+}
+
 @Composable
 fun ExpenseStatsContent(
     receipts: List<ScannedReceipt>,
     lang: AppLanguage,
     onScanReceipt: () -> Unit,
+    onSaveReceipt: (ScannedReceipt) -> Unit = {},
+    onDeleteReceipt: (ScannedReceipt) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val summary = remember(receipts) { summarizeExpenses(receipts) }
     val hasData = summary.countedReceipts > 0
+    var editingReceipt by remember { mutableStateOf<ScannedReceipt?>(null) }
+    var deletingReceipt by remember { mutableStateOf<ScannedReceipt?>(null) }
 
     Column(
         modifier = modifier
@@ -453,12 +545,341 @@ fun ExpenseStatsContent(
             }
         }
 
+        // v54.46 收據記錄：最近 6 個月嘅收據，撳鉛筆改（金額／日期／商戶／分類），
+        // 撳垃圾桶刪除；改完／刪完即刻重新統計（上面總額、柱圖、超市比例）。
+        val monthGroups = remember(receipts) { groupReceiptsByMonth(receipts) }
+        if (monthGroups.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .techoCardStyle(
+                        cornerRadius = 18.dp,
+                        elevation = 4.dp,
+                        containerColor = DarkCardSurface.copy(alpha = 0.96f),
+                        borderColor = DarkWarmBorder
+                    )
+                    .padding(horizontal = 18.dp, vertical = 16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = Strings.expenseReceiptRecordsTitle(lang),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = WarmIvoryText
+                    )
+                    monthGroups.forEach { group ->
+                        val groupTotal = group.receipts.sumOf { it.displayTotal() ?: 0.0 }
+                        Text(
+                            text = "${Strings.expenseReceiptMonthTitle(group.year, group.month, lang)} · ${moneyText(groupTotal)} · ${group.receipts.size}張",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = WarmSandSubtext
+                        )
+                        group.receipts.forEach { receipt ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = receiptShortDate(receipt),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = WarmSandSubtext
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = receipt.storeName.ifBlank { Strings.expenseStoreOther(lang) },
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = WarmIvoryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (receipt.category.isNotBlank()) {
+                                        Text(
+                                            text = receipt.category,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = WarmSandSubtext,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                val total = receipt.displayTotal()
+                                Text(
+                                    text = if (total != null) moneyText(total) else Strings.expenseReceiptNoTotal(lang),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = if (total != null) WarmIvoryText else WarmMutedHint
+                                )
+                                IconButton(
+                                    onClick = { editingReceipt = receipt },
+                                    modifier = Modifier.size(36.dp).testTag("expense_edit_receipt_${receipt.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = LucideIcons.Pencil,
+                                        contentDescription = Strings.expenseEditReceiptTitle(lang),
+                                        tint = WarmSandSubtext,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { deletingReceipt = receipt },
+                                    modifier = Modifier.size(36.dp).testTag("expense_delete_receipt_${receipt.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = LucideIcons.Trash2,
+                                        contentDescription = Strings.delete(lang),
+                                        tint = WellcomeRed,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                            HorizontalDivider(thickness = 1.dp, color = DarkWarmBorder.copy(alpha = 0.6f))
+                        }
+                    }
+                }
+            }
+        }
+
         Text(
             text = Strings.expenseSourceNote(summary.countedReceipts, summary.skippedReceipts, lang),
             style = MaterialTheme.typography.bodySmall,
             color = WarmMutedHint
         )
         Spacer(modifier = Modifier.height(72.dp))
+
+        // v54.46 修改收據對話框（金額／日期／商戶／分類）
+        val toEdit = editingReceipt
+        if (toEdit != null) {
+            EditReceiptDialog(
+                receipt = toEdit,
+                lang = lang,
+                onDismiss = { editingReceipt = null },
+                onSave = { updated ->
+                    onSaveReceipt(updated)
+                    editingReceipt = null
+                }
+            )
+        }
+        // v54.46 刪除收據確認
+        val toDelete = deletingReceipt
+        if (toDelete != null) {
+            val deleteTotal = toDelete.displayTotal()
+            AlertDialog(
+                onDismissRequest = { deletingReceipt = null },
+                title = {
+                    Text(
+                        text = Strings.expenseReceiptDeleteTitle(lang),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "${toDelete.storeName.ifBlank { Strings.expenseStoreOther(lang) }} · ${receiptShortDate(toDelete)} · ${if (deleteTotal != null) moneyText(deleteTotal) else Strings.expenseReceiptNoTotal(lang)}",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Text(
+                            text = Strings.expenseReceiptDeleteBody(lang),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onDeleteReceipt(toDelete)
+                            deletingReceipt = null
+                        },
+                        modifier = Modifier.testTag("expense_confirm_delete_receipt")
+                    ) {
+                        Text(text = Strings.delete(lang), color = WellcomeRed, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { deletingReceipt = null }) {
+                        Text(text = Strings.close(lang))
+                    }
+                }
+            )
+        }
+    }
+}
+
+/**
+ * v54.46 修改收據對話框：總額（必填，大過 0）／日期（日曆選擇器）／
+ * 商戶（快選＋手打）／分類（快選＋手打）。改完儲存會寫返 ReceiptStore，
+ * 統計即刻重新計；總額會直接取代原本嘅總額（如果原本係由各行加出嚟嘅，
+ * 改完就以手動總額為準）。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun EditReceiptDialog(
+    receipt: ScannedReceipt,
+    lang: AppLanguage,
+    onDismiss: () -> Unit,
+    onSave: (ScannedReceipt) -> Unit
+) {
+    var amountText by remember(receipt.id) { mutableStateOf(formatAmountInput(receipt.displayTotal())) }
+    var dateText by remember(receipt.id) {
+        mutableStateOf(
+            receipt.dateText.ifBlank {
+                if (receipt.createdAtMillis > 0L) receiptDateFormat.format(java.util.Date(receipt.createdAtMillis)) else ""
+            }
+        )
+    }
+    var storeText by remember(receipt.id) { mutableStateOf(receipt.storeName) }
+    var categoryText by remember(receipt.id) { mutableStateOf(receipt.category) }
+    var amountError by remember(receipt.id) { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    val storePicks = listOf("惠康", "百佳", "萬寧", "屈臣氏", "759阿信屋")
+    val categoryPicks = Strings.expenseReceiptCategoryPicks(lang)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = Strings.expenseEditReceiptTitle(lang),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // 總額
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { amountText = it; amountError = false },
+                    label = { Text(Strings.expenseReceiptAmountLabel(lang)) },
+                    singleLine = true,
+                    isError = amountError,
+                    supportingText = if (amountError) {
+                        { Text(Strings.expenseReceiptAmountInvalid(lang), color = WellcomeRed) }
+                    } else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth().testTag("edit_receipt_amount")
+                )
+                // 日期（撳開日曆選擇器）
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showDatePicker = true }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.Calendar,
+                        contentDescription = null,
+                        tint = WarmSandSubtext,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = Strings.expenseReceiptDateLabel(lang),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = WarmSandSubtext
+                        )
+                        Text(
+                            text = dateText.ifBlank { receiptShortDate(receipt) },
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = WarmIvoryText
+                        )
+                    }
+                }
+                // 商戶（快選＋手打）
+                Text(
+                    text = Strings.expenseReceiptStoreLabel(lang),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = WarmIvoryText
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    storePicks.forEach { pick ->
+                        FilterChip(
+                            selected = storeText == pick,
+                            onClick = { storeText = pick },
+                            label = { Text(pick) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = storeText,
+                    onValueChange = { storeText = it },
+                    label = { Text(Strings.expenseReceiptStoreLabel(lang)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("edit_receipt_store")
+                )
+                // 分類（快選＋手打）
+                Text(
+                    text = Strings.expenseReceiptCategoryLabel(lang),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = WarmIvoryText
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    categoryPicks.forEach { pick ->
+                        FilterChip(
+                            selected = categoryText == pick,
+                            onClick = { categoryText = pick },
+                            label = { Text(pick) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = categoryText,
+                    onValueChange = { categoryText = it.take(20) },
+                    label = { Text(Strings.expenseReceiptCategoryLabel(lang)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("edit_receipt_category")
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val amount = parseReceiptAmount(amountText)
+                    if (amount == null) {
+                        amountError = true
+                        return@TextButton
+                    }
+                    onSave(
+                        receipt.copy(
+                            total = amount,
+                            dateText = dateText.trim(),
+                            storeName = storeText.trim(),
+                            category = categoryText.trim().take(20)
+                        )
+                    )
+                },
+                modifier = Modifier.testTag("edit_receipt_save")
+            ) {
+                Text(text = Strings.save(lang), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = Strings.close(lang))
+            }
+        }
+    )
+
+    if (showDatePicker) {
+        DarkCalendarDatePickerDialog(
+            initialDate = receiptDateOrFallback(receipt),
+            titleText = Strings.expenseReceiptDateLabel(lang),
+            lang = lang,
+            onDismiss = { showDatePicker = false },
+            onConfirm = { picked ->
+                dateText = receiptDateFormat.format(picked)
+                showDatePicker = false
+            }
+        )
     }
 }
 
@@ -475,6 +896,8 @@ fun ExpenseStatsPage(
     receipts: List<ScannedReceipt>,
     lang: AppLanguage,
     onScanReceipt: () -> Unit,
+    onSaveReceipt: (ScannedReceipt) -> Unit = {},
+    onDeleteReceipt: (ScannedReceipt) -> Unit = {},
     onClose: () -> Unit
 ) {
     Column(
@@ -535,6 +958,8 @@ fun ExpenseStatsPage(
             receipts = receipts,
             lang = lang,
             onScanReceipt = onScanReceipt,
+            onSaveReceipt = onSaveReceipt,
+            onDeleteReceipt = onDeleteReceipt,
             modifier = Modifier
                 .weight(1f)
                 .navigationBarsPadding()

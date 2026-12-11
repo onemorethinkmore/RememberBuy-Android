@@ -40,7 +40,13 @@ data class ScannedReceipt(
     val lines: List<ReceiptLineItem> = emptyList(),
     /** 收據相片檔名（filesDir/receipts/ 入面）；未儲存就 null。 */
     val imageFileName: String? = null,
-    val createdAtMillis: Long = 0L
+    val createdAtMillis: Long = 0L,
+    /**
+     * v54.46：收據分類（例如「食品雜貨」／「日用品」），由用家喺開支統計
+     * 手動改。本地 only（ReceiptStore JSON），唔經 Firestore；舊收據
+     * 檔案冇呢個欄位，Moshi 會用預設值 ""（未分類），唔會讀唔到。
+     */
+    val category: String = ""
 ) {
     /** 各行金額加總（只計有價錢嘅行）；收據本身無總額時用呢個。 */
     fun computedTotal(): Double? {
