@@ -145,9 +145,12 @@ import com.example.data.repository.CouponReminders
 import com.example.data.repository.CouponStore
 import com.example.data.repository.LocalShoppingStorage
 import com.example.ui.dialogs.KeywordSubscriptionsDialog
+import com.example.ui.dialogs.CategoryPickerDialog
+import com.example.ui.dialogs.CouponWalletDialog
 import com.example.ui.dialogs.KeywordSubsBlue
 import com.example.ui.dialogs.LoyaltyWalletDialog
-import com.example.ui.dialogs.WalletTab
+import com.example.ui.dialogs.ManageListsDialog
+import com.example.ui.dialogs.StorePickerDialog
 import com.example.ui.dialogs.WalletPurple
 import com.example.ui.dialogs.TodaySpecialsDialog
 import com.example.ui.dialogs.TodaySpecialsEntryButton
@@ -317,8 +320,12 @@ fun ShoppingHomeScreen(
     var showKeywordSubsDialog by remember { mutableStateOf(false) }
     // v54.32：會員卡錢包（入口係現有頂欄 icon 行新增嘅錢包 icon）
     var showWalletDialog by remember { mutableStateOf(false) }
-    // v54.44：錢包開邊個分頁（頂欄 icon 開會員卡；⋮ 選單／通知開優惠券）
-    var walletInitialTab by remember { mutableStateOf(WalletTab.CARDS) }
+    // v54.51：優惠券獨立新視窗（由錢包分拆出嚟；通知／第 2 頁開呢個）
+    var showCouponDialog by remember { mutableStateOf(false) }
+    // v54.51：首頁篩選器「更多」選擇視窗（商品種類／商店）、管理／新增清單
+    var showCategoryPickerDialog by remember { mutableStateOf(false) }
+    var showStorePickerDialog by remember { mutableStateOf(false) }
+    var showManageListsDialog by remember { mutableStateOf(false) }
     var subscribedKeywords by remember {
         mutableStateOf(
             LocalShoppingStorage(context.applicationContext).loadSubscribedKeywords()
@@ -392,11 +399,10 @@ fun ShoppingHomeScreen(
         }
     }
 
-    // v54.44：由優惠券到期提醒通知撳入嚟，開錢包優惠券分頁
+    // v54.44：由優惠券到期提醒通知撳入嚟，開優惠券新視窗（v54.51：由錢包分拆出嚟）
     LaunchedEffect(openCouponsSignal) {
         if (openCouponsSignal) {
-            walletInitialTab = WalletTab.COUPONS
-            showWalletDialog = true
+            showCouponDialog = true
             onConsumedOpenCoupons()
         }
     }
@@ -1018,6 +1024,37 @@ fun ShoppingHomeScreen(
                             Triple(Strings.navMy(currentLanguage), LucideIcons.UserCheck, "nav_my")
                         )
                         navItems.forEachIndexed { index, (label, icon, tag) ->
+                            // v54.51：中間加紅色圓底「＋」新增掣（清單／價格 | ＋ | 工具／我的）
+                            if (index == 2) {
+                                Box(
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(CircleShape)
+                                            .background(VividRedCTA)
+                                            .clickable {
+                                                if (allLists.isEmpty()) {
+                                                    Toast.makeText(context, Strings.createListFirstPrompt(currentLanguage), Toast.LENGTH_LONG).show()
+                                                    showAddListDialog = true
+                                                } else {
+                                                    showAddItemDialog = true
+                                                }
+                                            }
+                                            .testTag("nav_add_item"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = LucideIcons.Plus,
+                                            contentDescription = Strings.addNewItem(currentLanguage),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                    }
+                                }
+                            }
                             val selected = pagerState.currentPage == index
                             NavigationBarItem(
                                 selected = selected,
@@ -1050,48 +1087,6 @@ fun ShoppingHomeScreen(
                             )
                         }
                     }
-                }
-            },
-            floatingActionButton = {
-                if (pagerState.currentPage == 0) {
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        if (allLists.isEmpty()) {
-                            Toast.makeText(context, Strings.createListFirstPrompt(currentLanguage), Toast.LENGTH_LONG).show()
-                            showAddListDialog = true
-                        } else {
-                            showAddItemDialog = true
-                        }
-                    },
-                    icon = {
-                        Icon(
-                            imageVector = LucideIcons.Plus,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    },
-                    text = {
-                        Text(
-                            text = Strings.addNewItem(currentLanguage),
-                            fontWeight = FontWeight.Bold
-                        )
-                    },
-                    shape = RoundedCornerShape(50),
-                    containerColor = VividRedCTA,
-                    contentColor = Color.White,
-                    elevation = FloatingActionButtonDefaults.elevation(
-                        defaultElevation = 8.dp,
-                        pressedElevation = 12.dp
-                    ),
-                    modifier = Modifier
-                        .shadow(
-                            elevation = 12.dp,
-                            shape = RoundedCornerShape(50),
-                            ambientColor = WarmShadowColor.copy(alpha = 0.45f),
-                            spotColor = WarmShadowColor.copy(alpha = 0.35f)
-                        )
-                        .testTag("fab_add_item")
-                )
                 }
             }
         ) { innerPadding ->
@@ -1154,92 +1149,6 @@ fun ShoppingHomeScreen(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false)
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Surface(
-                                            shape = RoundedCornerShape(50),
-                                            color = CoralCTA,
-                                            modifier = Modifier
-                                                .clickable { showAddListDialog = true }
-                                                .testTag("chip_add_new_list")
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(LucideIcons.Plus, contentDescription = "新增清單", modifier = Modifier.size(12.dp), tint = OnCoralCTA)
-                                                Spacer(modifier = Modifier.width(3.dp))
-                                                Text(
-                                                    text = if (currentLanguage == AppLanguage.EN) "New" else "新增",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                                                    color = OnCoralCTA
-                                                )
-                                            }
-                                        }
-                                        if (currentList != null) {
-                                            Surface(
-                                                shape = RoundedCornerShape(50),
-                                                color = PlumSolid,
-                                                modifier = Modifier
-                                                    .clickable { showEditListDialog = true }
-                                                    .testTag("chip_edit_list_land")
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Icon(LucideIcons.Pencil, contentDescription = Strings.editListShort(currentLanguage), modifier = Modifier.size(12.dp), tint = Color.White)
-                                                    Spacer(modifier = Modifier.width(3.dp))
-                                                    Text(
-                                                        text = if (currentLanguage == AppLanguage.EN) "Edit" else "編輯",
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                                                        color = Color.White
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        if (currentList != null) {
-                                            Surface(
-                                                shape = RoundedCornerShape(50),
-                                                color = CrimsonSolid,
-                                                modifier = Modifier
-                                                    .clickable { showDeleteListConfirm = true }
-                                                    .testTag("chip_delete_list_land")
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Icon(LucideIcons.Trash2, contentDescription = Strings.deleteListShort(currentLanguage), modifier = Modifier.size(12.dp), tint = Color.White)
-                                                    Spacer(modifier = Modifier.width(3.dp))
-                                                    Text(
-                                                        text = Strings.delete(currentLanguage),
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                                                        color = Color.White
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        Surface(
-                                            shape = RoundedCornerShape(50),
-                                            color = OceanBlueSolid,
-                                            modifier = Modifier
-                                                .clickable { showCollaborationDialog = true }
-                                                .testTag("chip_collaborate_land")
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(LucideIcons.Users, contentDescription = Strings.collaborateShort(currentLanguage), modifier = Modifier.size(12.dp), tint = Color.White)
-                                                Spacer(modifier = Modifier.width(3.dp))
-                                                Text(
-                                                    text = if (currentLanguage == AppLanguage.EN) "Share" else "協作",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                                                    color = Color.White
-                                                )
-                                            }
-                                        }
-                                    }
                                 }
 
                                 // 店舖篩選列（清單列上面）：撳店舖即出該店舖所有商品
@@ -1249,6 +1158,7 @@ fun ShoppingHomeScreen(
                                     lang = currentLanguage,
                                     onSelectStore = { viewModel.setStoreFilter(it) },
                                     onManageStores = { showStoreManagerDialog = true },
+                                    onShowStorePicker = { showStorePickerDialog = true },
                                     horizontalPadding = 0.dp
                                 )
 
@@ -1353,6 +1263,8 @@ fun ShoppingHomeScreen(
                                     onVoiceLocaleChange = { setVoiceLocaleTag(it) },
                                     onMicClick = { voiceController.toggleListening() },
                                     onBarcodeClick = { showBarcodeScannerDialog = true },
+                                    // v54.51：語音欄加拍照 icon（連去拍照／圖片上傳搜尋）
+                                    onCameraClick = { openImageSearchChooser() },
                                     onQuickAdd = { itemName ->
                                         if (allLists.isEmpty()) {
                                             Toast.makeText(context, Strings.createListFirstPrompt(currentLanguage), Toast.LENGTH_LONG).show()
@@ -1512,61 +1424,51 @@ fun ShoppingHomeScreen(
                                             .horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        availableCategories.forEach { cat ->
-                                            val isSelected = selectedCategory == cat
-                                            val catColors = categoryColorScheme(cat)
-                                            FilterChip(
-                                                selected = isSelected,
-                                                onClick = { viewModel.setCategory(cat) },
-                                                leadingIcon = if (cat != "全部") {
-                                                    {
-                                                        Icon(
-                                                            imageVector = Strings.categoryIcon(cat, customCategoryIcons),
-                                                            contentDescription = null,
-                                                            tint = Color.White,
-                                                            modifier = Modifier.size(14.dp)
-                                                        )
-                                                    }
-                                                } else null,
-                                                label = {
-                                                    Text(
-                                                        text = Strings.category(cat, currentLanguage),
-                                                        fontSize = 13.sp,
-                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
-                                                    )
-                                                },
-                                                shape = RoundedCornerShape(50),
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    containerColor = catColors.solidDeep,
-                                                    labelColor = Color.White,
-                                                    selectedContainerColor = catColors.accent,
-                                                    selectedLabelColor = Color.White
-                                                ),
-                                                border = FilterChipDefaults.filterChipBorder(
-                                                    enabled = true,
-                                                    selected = isSelected,
-                                                    borderColor = Color.Transparent,
-                                                    selectedBorderColor = Color.White.copy(alpha = 0.85f),
-                                                    borderWidth = 0.dp,
-                                                    selectedBorderWidth = 1.5.dp
-                                                ),
-                                                modifier = Modifier.testTag("category_filter_$cat")
-                                            )
-                                        }
+                                        // v54.51：種類列只顯示目前選擇（預設「全部種類」）＋「更多」（其餘種類喺選擇視窗揀）
+                                        val currentCatColors = categoryColorScheme(selectedCategory)
                                         FilterChip(
-                                            selected = false,
-                                            onClick = { showCustomCategoryDialog = true },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = LucideIcons.Plus,
-                                                    contentDescription = null,
-                                                    tint = WarmIvoryText,
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                            },
+                                            selected = true,
+                                            onClick = { viewModel.setCategory("全部") },
+                                            leadingIcon = if (selectedCategory != "全部") {
+                                                {
+                                                    Icon(
+                                                        imageVector = Strings.categoryIcon(selectedCategory, customCategoryIcons),
+                                                        contentDescription = null,
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
+                                            } else null,
                                             label = {
                                                 Text(
-                                                    text = Strings.addCustomCategoryShort(currentLanguage),
+                                                    text = if (selectedCategory == "全部") Strings.allCategoriesLabel(currentLanguage) else Strings.category(selectedCategory, currentLanguage),
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            },
+                                            shape = RoundedCornerShape(50),
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                containerColor = currentCatColors.solidDeep,
+                                                labelColor = Color.White,
+                                                selectedContainerColor = currentCatColors.accent,
+                                                selectedLabelColor = Color.White
+                                            ),
+                                            border = FilterChipDefaults.filterChipBorder(
+                                                enabled = true,
+                                                selected = true,
+                                                borderColor = Color.Transparent,
+                                                selectedBorderColor = Color.White.copy(alpha = 0.85f),
+                                                borderWidth = 0.dp,
+                                                selectedBorderWidth = 1.5.dp
+                                            ),
+                                            modifier = Modifier.testTag("category_filter_current_land")
+                                        )
+                                        FilterChip(
+                                            selected = false,
+                                            onClick = { showCategoryPickerDialog = true },
+                                            label = {
+                                                Text(
+                                                    text = Strings.filterMore(currentLanguage),
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = WarmIvoryText
@@ -1583,7 +1485,7 @@ fun ShoppingHomeScreen(
                                                 borderColor = DarkWarmBorder,
                                                 borderWidth = 1.dp
                                             ),
-                                            modifier = Modifier.testTag("add_custom_category_chip_land")
+                                            modifier = Modifier.testTag("category_filter_more_land")
                                         )
                                     }
                                 }
@@ -1775,6 +1677,8 @@ fun ShoppingHomeScreen(
                             onVoiceLocaleChange = { setVoiceLocaleTag(it) },
                             onMicClick = { voiceController.toggleListening() },
                             onBarcodeClick = { showBarcodeScannerDialog = true },
+                            // v54.51：語音欄加拍照 icon（連去拍照／圖片上傳搜尋）
+                            onCameraClick = { openImageSearchChooser() },
                             onQuickAdd = { itemName ->
                                 if (allLists.isEmpty()) {
                                     Toast.makeText(context, Strings.createListFirstPrompt(currentLanguage), Toast.LENGTH_LONG).show()
@@ -1855,61 +1759,51 @@ fun ShoppingHomeScreen(
                                     .padding(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                availableCategories.forEach { cat ->
-                                    val isSelected = selectedCategory == cat
-                                    val catColors = categoryColorScheme(cat)
-                                    FilterChip(
-                                        selected = isSelected,
-                                        onClick = { viewModel.setCategory(cat) },
-                                        leadingIcon = if (cat != "全部") {
-                                            {
-                                                Icon(
-                                                    imageVector = Strings.categoryIcon(cat, customCategoryIcons),
-                                                    contentDescription = null,
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(15.dp)
-                                                )
-                                            }
-                                        } else null,
-                                        label = {
-                                            Text(
-                                                text = Strings.category(cat, currentLanguage),
-                                                fontSize = 14.sp,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
-                                            )
-                                        },
-                                        shape = RoundedCornerShape(50),
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            containerColor = catColors.solidDeep,
-                                            labelColor = Color.White,
-                                            selectedContainerColor = catColors.accent,
-                                            selectedLabelColor = Color.White
-                                        ),
-                                        border = FilterChipDefaults.filterChipBorder(
-                                            enabled = true,
-                                            selected = isSelected,
-                                            borderColor = Color.Transparent,
-                                            selectedBorderColor = Color.White.copy(alpha = 0.85f),
-                                            borderWidth = 0.dp,
-                                            selectedBorderWidth = 1.5.dp
-                                        ),
-                                        modifier = Modifier.testTag("category_filter_$cat")
-                                    )
-                                }
+                                // v54.51：種類列只顯示目前選擇（預設「全部種類」）＋「更多」（其餘種類喺選擇視窗揀）
+                                val currentCatColors = categoryColorScheme(selectedCategory)
                                 FilterChip(
-                                    selected = false,
-                                    onClick = { showCustomCategoryDialog = true },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = LucideIcons.Plus,
-                                            contentDescription = null,
-                                            tint = WarmIvoryText,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    },
+                                    selected = true,
+                                    onClick = { viewModel.setCategory("全部") },
+                                    leadingIcon = if (selectedCategory != "全部") {
+                                        {
+                                            Icon(
+                                                imageVector = Strings.categoryIcon(selectedCategory, customCategoryIcons),
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                    } else null,
                                     label = {
                                         Text(
-                                            text = Strings.addCustomCategoryShort(currentLanguage),
+                                            text = if (selectedCategory == "全部") Strings.allCategoriesLabel(currentLanguage) else Strings.category(selectedCategory, currentLanguage),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(50),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = currentCatColors.solidDeep,
+                                        labelColor = Color.White,
+                                        selectedContainerColor = currentCatColors.accent,
+                                        selectedLabelColor = Color.White
+                                    ),
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = true,
+                                        borderColor = Color.Transparent,
+                                        selectedBorderColor = Color.White.copy(alpha = 0.85f),
+                                        borderWidth = 0.dp,
+                                        selectedBorderWidth = 1.5.dp
+                                    ),
+                                    modifier = Modifier.testTag("category_filter_current")
+                                )
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { showCategoryPickerDialog = true },
+                                    label = {
+                                        Text(
+                                            text = Strings.filterMore(currentLanguage),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = WarmIvoryText
@@ -1926,7 +1820,7 @@ fun ShoppingHomeScreen(
                                         borderColor = DarkWarmBorder,
                                         borderWidth = 1.dp
                                     ),
-                                    modifier = Modifier.testTag("add_custom_category_chip")
+                                    modifier = Modifier.testTag("category_filter_more")
                                 )
                             }
                             // 店舖篩選列（第三行，同上面兩行共用 4.dp 間距）
@@ -1935,7 +1829,8 @@ fun ShoppingHomeScreen(
                                 selectedStoreFilter = selectedStoreFilter,
                                 lang = currentLanguage,
                                 onSelectStore = { viewModel.setStoreFilter(it) },
-                                onManageStores = { showStoreManagerDialog = true }
+                                onManageStores = { showStoreManagerDialog = true },
+                                onShowStorePicker = { showStorePickerDialog = true }
                             )
                         }
                     }
@@ -2029,93 +1924,7 @@ fun ShoppingHomeScreen(
                                     }
                                 }
 
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = CoralCTA,
-                                    modifier = Modifier
-                                        .clickable { showAddListDialog = true }
-                                        .testTag("chip_add_new_list")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(LucideIcons.Plus, contentDescription = "新增清單", modifier = Modifier.size(14.dp), tint = OnCoralCTA)
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = Strings.createNewList(currentLanguage),
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                            color = OnCoralCTA
-                                        )
-                                    }
-                                }
 
-                                if (currentList != null) {
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = PlumSolid,
-                                        modifier = Modifier
-                                            .clickable { showEditListDialog = true }
-                                            .testTag("chip_edit_list")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(LucideIcons.Pencil, contentDescription = Strings.editListShort(currentLanguage), modifier = Modifier.size(14.dp), tint = Color.White)
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = Strings.editListShort(currentLanguage),
-                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                                color = Color.White
-                                            )
-                                        }
-                                    }
-                                }
-
-                                if (currentList != null) {
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = CrimsonSolid,
-                                        modifier = Modifier
-                                            .clickable { showDeleteListConfirm = true }
-                                            .testTag("chip_delete_list")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(LucideIcons.Trash2, contentDescription = Strings.deleteListShort(currentLanguage), modifier = Modifier.size(14.dp), tint = Color.White)
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = Strings.deleteListShort(currentLanguage),
-                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                                color = Color.White
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = OceanBlueSolid,
-                                    modifier = Modifier
-                                        .clickable { showCollaborationDialog = true }
-                                        .testTag("chip_collaborate")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(LucideIcons.Users, contentDescription = Strings.collaborateShort(currentLanguage), modifier = Modifier.size(14.dp), tint = Color.White)
-                                        Spacer(modifier = Modifier.width(5.dp))
-                                        Text(
-                                            text = Strings.collaborateShort(currentLanguage),
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                            color = Color.White
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
@@ -2236,8 +2045,7 @@ fun ShoppingHomeScreen(
                             onOpenTodaySpecials = { showTodaySpecialsDialog = true },
                             onOpenKeywordSubs = { showKeywordSubsDialog = true },
                             onOpenCoupons = {
-                                walletInitialTab = WalletTab.COUPONS
-                                showWalletDialog = true
+                                showCouponDialog = true
                             },
                             onOpenCheapestNearby = { showStoreMapDialog = true },
                             onOpenPriceCheck = {
@@ -2287,7 +2095,6 @@ fun ShoppingHomeScreen(
                                 onOpenStorageInventory()
                             },
                             onOpenWallet = {
-                                walletInitialTab = WalletTab.CARDS
                                 showWalletDialog = true
                             },
                             onOpenExpenseStats = {
@@ -2307,6 +2114,8 @@ fun ShoppingHomeScreen(
                                 viewModel.setLanguage(next)
                             },
                             onOpenCategories = { showCustomCategoryDialog = true },
+                            // v54.51：管理／新增清單（由首頁搬入「我的」頁）
+                            onOpenManageLists = { showManageListsDialog = true },
                             onOpenManagePresets = { showManagePresetsDialog = true },
                             onOpenAbout = { showAboutDialog = true }
                         )
@@ -3187,8 +2996,78 @@ fun ShoppingHomeScreen(
     if (showWalletDialog) {
         LoyaltyWalletDialog(
             lang = currentLanguage,
-            onDismiss = { showWalletDialog = false },
-            initialTab = walletInitialTab
+            onDismiss = { showWalletDialog = false }
+        )
+    }
+
+    // v54.51 Dialog: 優惠券獨立新視窗（由錢包分拆出嚟）
+    if (showCouponDialog) {
+        CouponWalletDialog(
+            lang = currentLanguage,
+            onDismiss = { showCouponDialog = false }
+        )
+    }
+
+    // v54.51 Dialog: 首頁商品種類「更多」選擇視窗
+    if (showCategoryPickerDialog) {
+        CategoryPickerDialog(
+            categories = availableCategories,
+            selectedCategory = selectedCategory,
+            lang = currentLanguage,
+            onSelectCategory = { viewModel.setCategory(it) },
+            onAddCustomCategory = {
+                showCategoryPickerDialog = false
+                showCustomCategoryDialog = true
+            },
+            onDismiss = { showCategoryPickerDialog = false }
+        )
+    }
+
+    // v54.51 Dialog: 首頁商店「更多」選擇視窗
+    if (showStorePickerDialog) {
+        StorePickerDialog(
+            storeTags = storeTags,
+            selectedStoreFilter = selectedStoreFilter,
+            lang = currentLanguage,
+            onSelectStore = { viewModel.setStoreFilter(it) },
+            onManageStores = {
+                showStorePickerDialog = false
+                showStoreManagerDialog = true
+            },
+            onDismiss = { showStorePickerDialog = false }
+        )
+    }
+
+    // v54.51 Dialog: 管理／新增清單（「我的」頁入口）
+    if (showManageListsDialog) {
+        ManageListsDialog(
+            lists = allLists,
+            selectedListId = selectedListId,
+            lang = currentLanguage,
+            onSelectList = { id ->
+                viewModel.selectList(id)
+                showManageListsDialog = false
+            },
+            onCreateList = {
+                showManageListsDialog = false
+                showAddListDialog = true
+            },
+            onEditList = { list ->
+                viewModel.selectList(list.id)
+                showManageListsDialog = false
+                showEditListDialog = true
+            },
+            onDeleteList = { list ->
+                viewModel.selectList(list.id)
+                showManageListsDialog = false
+                showDeleteListConfirm = true
+            },
+            onCollaborateList = { list ->
+                viewModel.selectList(list.id)
+                showManageListsDialog = false
+                showCollaborationDialog = true
+            },
+            onDismiss = { showManageListsDialog = false }
         )
     }
 
@@ -4924,6 +4803,8 @@ private fun StoreFilterRow(
     lang: AppLanguage,
     onSelectStore: (String?) -> Unit,
     onManageStores: () -> Unit,
+    // v54.51：商店列只顯示「全部商店」＋「更多」（其餘商店喺選擇視窗揀；建立／編輯／刪除店舖搬入選擇視窗）
+    onShowStorePicker: () -> Unit,
     horizontalPadding: Dp = 16.dp
 ) {
     Row(
@@ -4934,106 +4815,70 @@ private fun StoreFilterRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (selectedStoreFilter != null) {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = WarmMutedHint,
-                modifier = Modifier
-                    .clickable { onSelectStore(null) }
-                    .testTag("store_filter_all")
+        // 全部商店（未篩選嗰陣係選中狀態；撳佢清走商店篩選）
+        val allSelected = selectedStoreFilter == null
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = if (allSelected) OceanBlueSolid else DarkCardElevated,
+            border = BorderStroke(
+                width = if (allSelected) 0.dp else 1.dp,
+                color = if (allSelected) Color.Transparent else DarkWarmBorder
+            ),
+            modifier = Modifier
+                .clickable { onSelectStore(null) }
+                .testTag("store_filter_all")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                if (!allSelected) {
                     Icon(LucideIcons.X, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = if (lang == AppLanguage.EN) "All Stores" else "全部店舖",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
-                        color = Color.White
-                    )
                 }
+                Text(
+                    text = Strings.allStoresLabel(lang),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
+                    color = Color.White
+                )
             }
         }
 
-        storeTags.forEach { tag ->
-            val isSelected = selectedStoreFilter == tag.name
+        // 已選商店（有篩選嗰陣顯示，撳佢清走篩選）
+        if (selectedStoreFilter != null) {
             val tagColor = try {
-                Color(android.graphics.Color.parseColor(tag.displayColorHex()))
+                val tag = storeTags.find { it.name == selectedStoreFilter }
+                Color(android.graphics.Color.parseColor(tag?.displayColorHex() ?: "#868E96"))
             } catch (_: Exception) {
                 PlumSolid
             }
             StoreTagBadge(
-                text = tag.name,
+                text = selectedStoreFilter,
                 backgroundColor = tagColor,
                 fontSize = 13.sp,
                 height = 30.dp,
-                selected = isSelected,
-                onClick = { onSelectStore(if (isSelected) null else tag.name) },
-                modifier = Modifier.testTag("store_filter_${tag.name}")
+                selected = true,
+                onClick = { onSelectStore(null) },
+                modifier = Modifier.testTag("store_filter_${selectedStoreFilter}")
             )
         }
 
         Surface(
             shape = RoundedCornerShape(50),
-            color = CoralCTA,
+            color = DarkCardElevated,
+            border = BorderStroke(1.dp, DarkWarmBorder),
             modifier = Modifier
-                .clickable { onManageStores() }
-                .testTag("store_create_btn")
+                .clickable { onShowStorePicker() }
+                .testTag("store_filter_more")
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(LucideIcons.Plus, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = if (lang == AppLanguage.EN) "New Store" else "建立店舖",
+                    text = Strings.filterMore(lang),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
-                    color = Color.White
-                )
-            }
-        }
-
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = PlumSolid,
-            modifier = Modifier
-                .clickable { onManageStores() }
-                .testTag("store_edit_btn")
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(LucideIcons.Pencil, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = if (lang == AppLanguage.EN) "Edit Store" else "編輯店舖",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
-                    color = Color.White
-                )
-            }
-        }
-
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = CrimsonSolid,
-            modifier = Modifier
-                .clickable { onManageStores() }
-                .testTag("store_delete_btn")
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(LucideIcons.Trash2, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = if (lang == AppLanguage.EN) "Delete Store" else "刪除店舖",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
-                    color = Color.White
+                    color = WarmIvoryText
                 )
             }
         }

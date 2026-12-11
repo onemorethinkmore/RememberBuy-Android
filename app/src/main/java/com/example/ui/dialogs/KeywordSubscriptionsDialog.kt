@@ -120,12 +120,21 @@ fun KeywordSubscriptionsDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = LucideIcons.Bell,
-                    contentDescription = null,
-                    tint = KeywordSubsBlue,
-                    modifier = Modifier.size(22.dp)
-                )
+                // v54.51：標題 bell icon 加返圓底（同其他頁標題 icon 一樣）
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(KeywordSubsBlue),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.Bell,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = Strings.keywordSubsTitle(lang),

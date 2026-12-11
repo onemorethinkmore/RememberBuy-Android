@@ -421,6 +421,16 @@ object Strings {
     fun addCustomCategoryShort(lang: AppLanguage) = if (lang == AppLanguage.EN) "Custom" else "自訂分類"
     fun addCategoryInlineShort(lang: AppLanguage) = if (lang == AppLanguage.EN) "New" else "自訂"
     fun manageCategoriesTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Custom Categories" else "管理／新增自訂分類"
+    // v54.51：篩選器「更多」選擇視窗、管理／新增清單
+    fun filterMore(lang: AppLanguage) = if (lang == AppLanguage.EN) "More" else "更多"
+    fun categoryPickerTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Choose Category" else "選擇商品種類"
+    fun storePickerTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Choose Store" else "選擇商店"
+    fun allCategoriesLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "All Categories" else "全部種類"
+    fun allStoresLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "All Stores" else "全部商店"
+    fun manageListsTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Manage Lists" else "管理／新增清單"
+    fun manageListsHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Tap a list to open it. Edit, delete or share it from here."
+        else "撳清單名打開佢；喺呢度可以改名、刪除或者多人協力。"
     fun manageCategoriesSubtitle(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Create custom categories with icons alongside built-in categories." else "除了系統預設分類外，可自訂專屬分類與圖示。"
     fun newCategoryInputLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "New category name" else "輸入新分類名稱"

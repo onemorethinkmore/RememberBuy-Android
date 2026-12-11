@@ -56,12 +56,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindowProvider
-import com.example.data.repository.Coupon
-import com.example.data.repository.CouponReminders
-import com.example.data.repository.CouponStore
 import com.example.data.repository.LoyaltyCard
 import com.example.data.repository.LoyaltyCardStore
-import com.example.notifications.CouponReminderScheduler
 import com.example.ui.components.StandardNavDialog
 import com.example.ui.theme.CloseCancelButtonBg
 import com.example.ui.theme.DarkCardElevated
@@ -74,12 +70,6 @@ import com.example.util.AppLanguage
 import com.example.util.BarcodeEncoder
 import com.example.util.LoyaltyBarcodeFormat
 import com.example.util.Strings
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-
-/** v54.44：錢包入面兩個分頁（會員卡／優惠券）。 */
-enum class WalletTab { CARDS, COUPONS }
 
 // 錢包紫（頂欄 icon 圓底，同其他功能 icon 一樣大細）
 val WalletPurple = Color(0xFF8B5CF6)
@@ -128,9 +118,7 @@ private fun isYuu(card: LoyaltyCard): Boolean =
  * 撳卡全屏顯示條碼俾收銀掃（顯示期間螢幕最光）。
  * v54.34：QR 卡生成真 QR（ZXing），易賞錢預設 QR 格式。
  * 卡資料只存手機本地，唔同步。
- * v54.44：加「優惠券」分頁 — 手動加入優惠券（商戶、名稱、到期日、備註），
- * 到期前 3 日同到期當日本地通知；已過期灰色顯示「已過期」，可以刪除；
- * 用咗可以標示「已使用」。優惠券同樣只存手機本地。
+ * v54.51：優惠券已分拆去獨立新視窗 CouponWalletDialog，呢度只係會員卡。
  * v54.47：動態二維碼 — QR 卡可以開「動態二維碼（加即時時間戳）」，
  * 全屏 QR 內容係「<卡號>;<即時 epoch millis>」，每次打開／撳「刷新二維碼」
  * 重新生成；預設關，靜態卡唔受影響。
@@ -139,8 +127,7 @@ private fun isYuu(card: LoyaltyCard): Boolean =
 @Composable
 fun LoyaltyWalletDialog(
     lang: AppLanguage,
-    onDismiss: () -> Unit,
-    initialTab: WalletTab = WalletTab.CARDS
+    onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val store = remember { LoyaltyCardStore(context.applicationContext) }
@@ -151,28 +138,10 @@ fun LoyaltyWalletDialog(
     var showing by remember { mutableStateOf<LoyaltyCard?>(null) }
     var deleting by remember { mutableStateOf<LoyaltyCard?>(null) }
     var showScanner by remember { mutableStateOf(false) }
-    // v54.44 優惠券
-    var tab by remember { mutableStateOf(initialTab) }
-    val couponStore = remember { CouponStore(context.applicationContext) }
-    var coupons by remember { mutableStateOf(couponStore.load()) }
-    var editingCoupon by remember { mutableStateOf<Coupon?>(null) }
-    var isNewCoupon by remember { mutableStateOf(false) }
-    var deletingCoupon by remember { mutableStateOf<Coupon?>(null) }
 
     fun persist(updated: List<LoyaltyCard>) {
         cards = updated
         store.save(updated)
-    }
-
-    fun persistCoupons(updated: List<Coupon>) {
-        coupons = updated
-        couponStore.save(updated)
-        // 改完券即刻同步每日提醒排程（有有效券先排，冇就取消）
-        val now = System.currentTimeMillis()
-        CouponReminderScheduler.syncSchedule(
-            context.applicationContext,
-            updated.any { CouponReminders.isActive(it, now) }
-        )
     }
 
     StandardNavDialog(onDismissRequest = onDismiss) {
@@ -222,160 +191,9 @@ fun LoyaltyWalletDialog(
                 }
             }
 
-            // v54.44 分頁：會員卡／優惠券
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(
-                    WalletTab.CARDS to Strings.couponTabCards(lang),
-                    WalletTab.COUPONS to Strings.couponTabCoupons(lang)
-                ).forEach { (walletTab, label) ->
-                    val selected = tab == walletTab
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (selected) WalletPurple else DarkCardElevated)
-                            .border(
-                                1.dp,
-                                if (selected) WalletPurple else DarkWarmBorder,
-                                RoundedCornerShape(50)
-                            )
-                            .clickable {
-                                tab = walletTab
-                                // 轉分頁時清走另一邊嘅編輯狀態，唔好撈埋
-                                if (walletTab == WalletTab.COUPONS) {
-                                    editing = null
-                                    showing = null
-                                } else {
-                                    editingCoupon = null
-                                }
-                            }
-                            .padding(horizontal = 18.dp, vertical = 8.dp)
-                            .testTag(if (walletTab == WalletTab.COUPONS) "wallet_tab_coupons" else "wallet_tab_cards")
-                    ) {
-                        Text(
-                            text = label,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selected) Color.White else WarmIvoryText,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-
             val showCard = showing
             val editCard = editing
-            val editCoupon = editingCoupon
             when {
-                tab == WalletTab.COUPONS && editCoupon != null -> {
-                    CouponEditSection(
-                        coupon = editCoupon,
-                        isNew = isNewCoupon,
-                        lang = lang,
-                        onChange = { editingCoupon = it },
-                        onSave = { saved ->
-                            val updated = if (coupons.any { it.id == saved.id }) {
-                                coupons.map { if (it.id == saved.id) saved else it }
-                            } else {
-                                coupons + saved
-                            }
-                            persistCoupons(updated)
-                            editingCoupon = null
-                        },
-                        onDelete = if (isNewCoupon) null else ({ deletingCoupon = editCoupon }),
-                        onBack = { editingCoupon = null }
-                    )
-                }
-                tab == WalletTab.COUPONS -> {
-                    Text(
-                        text = Strings.couponHint(lang),
-                        fontSize = 13.sp,
-                        color = WarmSandSubtext
-                    )
-                    if (coupons.isEmpty()) {
-                        Text(
-                            text = Strings.couponEmpty(lang),
-                            fontSize = 14.sp,
-                            color = WarmSandSubtext,
-                            modifier = Modifier.padding(vertical = 12.dp)
-                        )
-                    } else {
-                        val now = System.currentTimeMillis()
-                        val sorted = coupons.sortedWith(
-                            compareBy<Coupon> { it.used || CouponReminders.isExpired(it, now) }
-                                .thenBy { it.expiryDateMillis }
-                        )
-                        sorted.forEach { coupon ->
-                            CouponRow(
-                                coupon = coupon,
-                                lang = lang,
-                                nowMillis = now,
-                                onToggleUsed = {
-                                    persistCoupons(
-                                        coupons.map {
-                                            if (it.id == coupon.id) it.copy(used = !it.used) else it
-                                        }
-                                    )
-                                },
-                                onEdit = {
-                                    isNewCoupon = false
-                                    editingCoupon = coupon
-                                },
-                                onDelete = { deletingCoupon = coupon }
-                            )
-                        }
-                    }
-                    Button(
-                        onClick = {
-                            isNewCoupon = true
-                            editingCoupon = Coupon()
-                        },
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = WalletPurple,
-                            contentColor = Color.White
-                        ),
-                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("coupon_add_btn")
-                    ) {
-                        Icon(
-                            imageVector = LucideIcons.Plus,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = Strings.couponAdd(lang),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    }
-                    // 取消（最右）
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        Button(
-                            onClick = onDismiss,
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = CloseCancelButtonBg,
-                                contentColor = OnCloseCancelButton
-                            ),
-                            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp)
-                        ) {
-                            Text(
-                                text = Strings.cancel(lang),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
-                            )
-                        }
-                    }
-                }
                 showCard != null -> {
                     CardShowSection(
                         card = showCard,
@@ -525,36 +343,6 @@ fun LoyaltyWalletDialog(
         )
     }
 
-    // v54.44 刪除優惠券確認
-    deletingCoupon?.let { coupon ->
-        AlertDialog(
-            onDismissRequest = { deletingCoupon = null },
-            title = { Text(Strings.walletDelete(lang)) },
-            text = {
-                Text(
-                    Strings.couponDeleteConfirm(
-                        lang,
-                        listOf(coupon.store, coupon.title).filter { it.isNotBlank() }
-                            .joinToString(" ").ifBlank { coupon.title }
-                    )
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { deletingCoupon = null }) {
-                    Text(Strings.close(lang))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    persistCoupons(coupons.filter { it.id != coupon.id })
-                    deletingCoupon = null
-                    if (editingCoupon?.id == coupon.id) editingCoupon = null
-                }) {
-                    Text(Strings.walletDelete(lang), color = Color(0xFFE31837))
-                }
-            }
-        )
-    }
 }
 
 @Composable
@@ -608,355 +396,6 @@ private fun CardRow(
                 modifier = Modifier.size(18.dp)
             )
         }
-    }
-}
-
-/** v54.44：優惠券到期日顯示（例如 2026年12月20日）。 */
-private fun formatCouponDate(millis: Long, lang: AppLanguage): String {
-    if (millis <= 0L) return ""
-    val pattern = if (lang == AppLanguage.EN) "MMM d, yyyy" else "yyyy年MM月dd日"
-    val fmt = SimpleDateFormat(
-        pattern,
-        if (lang == AppLanguage.EN) Locale.ENGLISH else Locale.TRADITIONAL_CHINESE
-    )
-    return fmt.format(Date(millis))
-}
-
-/** v54.44：一張優惠券嘅行（已過期／已使用灰色顯示）。 */
-@Composable
-private fun CouponRow(
-    coupon: Coupon,
-    lang: AppLanguage,
-    nowMillis: Long,
-    onToggleUsed: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val expired = CouponReminders.isExpired(coupon, nowMillis)
-    val daysLeft = CouponReminders.daysUntilExpiry(coupon, nowMillis)
-    val dimmed = expired || coupon.used
-    val statusText = when {
-        coupon.used -> Strings.couponUsed(lang)
-        expired -> Strings.couponExpired(lang)
-        daysLeft != null -> Strings.couponDueText(lang, daysLeft)
-        else -> ""
-    }
-    val statusColor = when {
-        coupon.used -> WarmSandSubtext
-        expired -> Color(0xFFE31837)
-        daysLeft == 0 -> Color(0xFFE85D88)
-        daysLeft != null && daysLeft <= 3 -> Color(0xFFF08A17)
-        else -> Color.White
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (dimmed) DarkCardElevated else WalletPurple)
-            .border(
-                1.dp,
-                if (dimmed) DarkWarmBorder else WalletPurple,
-                RoundedCornerShape(16.dp)
-            )
-            .clickable { onEdit() }
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .testTag("wallet_coupon_${coupon.id}"),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = coupon.title,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (dimmed) WarmSandSubtext else Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            val sub = listOfNotNull(
-                coupon.store.takeIf { it.isNotBlank() },
-                formatCouponDate(coupon.expiryDateMillis, lang).takeIf { it.isNotBlank() }
-            ).joinToString(" • ")
-            if (sub.isNotBlank()) {
-                Text(
-                    text = sub,
-                    fontSize = 13.sp,
-                    color = if (dimmed) WarmSandSubtext else Color.White.copy(alpha = 0.85f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (coupon.notes.isNotBlank()) {
-                Text(
-                    text = coupon.notes,
-                    fontSize = 12.sp,
-                    color = if (dimmed) WarmSandSubtext else Color.White.copy(alpha = 0.7f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (statusText.isNotBlank()) {
-                Text(
-                    text = statusText,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = statusColor
-                )
-            }
-        }
-        IconButton(
-            onClick = onToggleUsed,
-            modifier = Modifier
-                .size(36.dp)
-                .testTag("coupon_used_${coupon.id}")
-        ) {
-            Icon(
-                imageVector = LucideIcons.Check,
-                contentDescription = Strings.couponMarkUsed(lang),
-                tint = if (coupon.used) Color(0xFF00A651) else Color.White.copy(alpha = 0.85f),
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
-            Icon(
-                imageVector = LucideIcons.Pencil,
-                contentDescription = null,
-                tint = if (dimmed) WarmSandSubtext else Color.White,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
-            Icon(
-                imageVector = LucideIcons.Trash2,
-                contentDescription = null,
-                tint = if (dimmed) WarmSandSubtext else Color.White,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
-
-/** v54.44：加入／編輯優惠券（商戶、名稱、到期日曆、備註）。 */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CouponEditSection(
-    coupon: Coupon,
-    isNew: Boolean,
-    lang: AppLanguage,
-    onChange: (Coupon) -> Unit,
-    onSave: (Coupon) -> Unit,
-    onDelete: (() -> Unit)?,
-    onBack: () -> Unit
-) {
-    val context = LocalContext.current
-    var showDatePicker by remember { mutableStateOf(false) }
-
-    Text(
-        text = if (isNew) Strings.couponAdd(lang) else Strings.couponEdit(lang),
-        fontSize = 16.sp,
-        fontWeight = FontWeight.Bold,
-        color = WarmIvoryText
-    )
-
-    // 常用商戶快選（撳一下填商戶）
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        listOf("百佳", "惠康", "萬寧", "屈臣氏", "759阿信屋", "易賞錢", "yuu").forEach { storeName ->
-            val selected = coupon.store == storeName
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (selected) WalletPurple else DarkCardElevated)
-                    .border(
-                        1.dp,
-                        if (selected) WalletPurple else DarkWarmBorder,
-                        RoundedCornerShape(50)
-                    )
-                    .clickable { onChange(coupon.copy(store = storeName)) }
-                    .padding(horizontal = 14.dp, vertical = 7.dp)
-            ) {
-                Text(
-                    text = storeName,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (selected) Color.White else WarmIvoryText,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-
-    OutlinedTextField(
-        value = coupon.store,
-        onValueChange = { onChange(coupon.copy(store = it)) },
-        label = { Text(Strings.couponStore(lang), fontSize = 13.sp) },
-        singleLine = true,
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("coupon_store_input")
-    )
-
-    OutlinedTextField(
-        value = coupon.title,
-        onValueChange = { onChange(coupon.copy(title = it)) },
-        label = { Text(Strings.couponTitleField(lang), fontSize = 13.sp) },
-        singleLine = true,
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("coupon_title_input")
-    )
-
-    // 到期日（撳開日曆）
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(DarkCardElevated)
-            .border(1.dp, DarkWarmBorder, RoundedCornerShape(14.dp))
-            .clickable { showDatePicker = true }
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-            .testTag("coupon_expiry_input"),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = LucideIcons.Calendar,
-            contentDescription = null,
-            tint = WalletPurple,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = formatCouponDate(coupon.expiryDateMillis, lang)
-                .takeIf { it.isNotBlank() } ?: Strings.couponSelectExpiry(lang),
-            fontSize = 15.sp,
-            color = if (coupon.expiryDateMillis > 0L) WarmIvoryText else WarmSandSubtext,
-            modifier = Modifier.weight(1f)
-        )
-        if (coupon.expiryDateMillis > 0L) {
-            val daysLeft = CouponReminders.daysUntilExpiry(coupon)
-            if (daysLeft != null) {
-                Text(
-                    text = if (daysLeft < 0) Strings.couponExpired(lang)
-                    else Strings.couponDueText(lang, daysLeft),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (daysLeft < 0) Color(0xFFE31837) else Color(0xFFF08A17)
-                )
-            }
-        }
-    }
-
-    OutlinedTextField(
-        value = coupon.notes,
-        onValueChange = { onChange(coupon.copy(notes = it)) },
-        label = { Text(Strings.couponNotes(lang), fontSize = 13.sp) },
-        shape = RoundedCornerShape(14.dp),
-        maxLines = 3,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("coupon_notes_input")
-    )
-
-    if (coupon.used) {
-        Text(
-            text = Strings.couponUsed(lang),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF00A651)
-        )
-    }
-
-    // 按鈕行：刪除（左）… 儲存、關閉（最右）
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        if (onDelete != null) {
-            Button(
-                onClick = onDelete,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFE31837),
-                    contentColor = Color.White
-                ),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
-            ) {
-                Text(
-                    text = Strings.walletDelete(lang),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
-                )
-            }
-        }
-        Spacer(modifier = Modifier.weight(1f))
-        Button(
-            onClick = {
-                when {
-                    coupon.title.isBlank() -> Toast.makeText(
-                        context, Strings.couponTitleRequired(lang), Toast.LENGTH_SHORT
-                    ).show()
-                    coupon.expiryDateMillis <= 0L -> Toast.makeText(
-                        context, Strings.couponExpiryRequired(lang), Toast.LENGTH_SHORT
-                    ).show()
-                    else -> onSave(
-                        coupon.copy(
-                            store = coupon.store.trim(),
-                            title = coupon.title.trim(),
-                            notes = coupon.notes.trim()
-                        )
-                    )
-                }
-            },
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = WalletPurple,
-                contentColor = Color.White
-            ),
-            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp),
-            modifier = Modifier.testTag("coupon_save_btn")
-        ) {
-            Text(
-                text = Strings.walletSave(lang),
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp
-            )
-        }
-        Button(
-            onClick = onBack,
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = CloseCancelButtonBg,
-                contentColor = OnCloseCancelButton
-            ),
-            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp)
-        ) {
-            Text(
-                text = Strings.close(lang),
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp
-            )
-        }
-    }
-
-    if (showDatePicker) {
-        DarkCalendarDatePickerDialog(
-            initialDate = if (coupon.expiryDateMillis > 0L) Date(coupon.expiryDateMillis) else Date(),
-            titleText = Strings.couponSelectExpiry(lang),
-            lang = lang,
-            onDismiss = { showDatePicker = false },
-            onConfirm = { picked ->
-                onChange(
-                    coupon.copy(
-                        expiryDateMillis = CouponReminders.startOfDayMillis(picked.time)
-                    )
-                )
-                showDatePicker = false
-            }
-        )
     }
 }
 

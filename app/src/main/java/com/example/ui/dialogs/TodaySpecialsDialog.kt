@@ -84,10 +84,14 @@ private val SpecialsButtonOrangeRed = Color(0xFFFF5722)
  * v54.21 主頁入口掣：放喺縮短咗嘅語音新增 bar 旁邊（同一行），橙紅色。
  */
 @Composable
-fun TodaySpecialsEntryButton(lang: AppLanguage, onClick: () -> Unit) {
+fun TodaySpecialsEntryButton(
+    lang: AppLanguage,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     Button(
         onClick = onClick,
-        modifier = Modifier.height(56.dp),
+        modifier = modifier.height(56.dp),
         shape = RoundedCornerShape(18.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = SpecialsButtonOrangeRed,

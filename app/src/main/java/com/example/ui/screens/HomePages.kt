@@ -85,7 +85,8 @@ fun HomePagerHeader(
         Text(
             text = titles.getOrElse(currentPage) { titles[0] },
             style = MaterialTheme.typography.titleLarge.copy(
-                fontSize = 20.sp,
+                // v54.51：共用頂部標題字體加大加粗
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold
             ),
             color = WarmIvoryText,
@@ -417,7 +418,8 @@ fun DealsPage(
 
         PageSectionTitle(Strings.todaySpecialsTitle(lang))
         Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-            TodaySpecialsEntryButton(lang = lang) { onOpenTodaySpecials() }
+            // v54.51：「今日特價」掣長度去盡
+            TodaySpecialsEntryButton(lang = lang, modifier = Modifier.fillMaxWidth()) { onOpenTodaySpecials() }
         }
 
         PageSectionTitle(Strings.priceSummaryTracking(lang))
@@ -699,6 +701,7 @@ fun MyPage(
     onOpenAppearance: () -> Unit,
     onToggleLanguage: () -> Unit,
     onOpenCategories: () -> Unit,
+    onOpenManageLists: () -> Unit,
     onOpenManagePresets: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
@@ -893,6 +896,14 @@ fun MyPage(
             label = Strings.manageCategoriesTitle(lang),
             onClick = onOpenCategories,
             testTag = "my_row_categories"
+        )
+        // v54.51：清單管理由首頁搬入「我的」頁（管理／新增自訂分類下面）
+        NavMenuRow(
+            icon = LucideIcons.ShoppingBag,
+            iconBg = OceanBlueSolid,
+            label = Strings.manageListsTitle(lang),
+            onClick = onOpenManageLists,
+            testTag = "my_row_manage_lists"
         )
         NavMenuRow(
             icon = LucideIcons.SlidersHorizontal,

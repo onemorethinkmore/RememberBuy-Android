@@ -1191,6 +1191,8 @@ fun InlineQuickAddBar(
     onVoiceLocaleChange: (String) -> Unit = {},
     onMicClick: () -> Unit = {},
     onBarcodeClick: (() -> Unit)? = null,
+    // v54.51：語音欄加拍照 icon（連去拍照／圖片上傳搜尋）
+    onCameraClick: (() -> Unit)? = null,
     onQuickAdd: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1305,6 +1307,33 @@ fun InlineQuickAddBar(
                         Icon(
                             imageVector = LucideIcons.ScanBarcode,
                             contentDescription = Strings.barcodeScanMenu(lang),
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            if (onCameraClick != null && !isVoiceListening) {
+                // v54.51：拍照／圖片上傳搜尋掣（同掃碼掣一樣大細）
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable { onCameraClick() }
+                        .testTag("inline_camera_search_btn"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(StampRose),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = LucideIcons.Camera,
+                            contentDescription = Strings.imagePriceScanMenu(lang),
                             tint = Color.White,
                             modifier = Modifier.size(18.dp)
                         )
