@@ -603,6 +603,9 @@ private fun TodaySpecialRow(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }
+            // v54.48：優惠牌拎走後面 Spacer(weight 1f)——之前佢同牌爭剩餘闊度，
+            // 牌得返一半闊，maxLines=1 + Ellipsis 截到得「買…」；而家牌獨佔剩餘闊度，
+            // 最多兩行，長優惠（例如「買2件$14.00」）完整顯示。
             Box(
                 modifier = Modifier
                     .weight(1f, fill = false)
@@ -615,11 +618,10 @@ private fun TodaySpecialRow(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = CrimsonSolid,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(modifier = Modifier.weight(1f))
             Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier

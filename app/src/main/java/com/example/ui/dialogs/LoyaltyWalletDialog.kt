@@ -203,13 +203,22 @@ fun LoyaltyWalletDialog(
                     color = WarmIvoryText,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        imageVector = LucideIcons.X,
-                        contentDescription = null,
-                        tint = WarmSandSubtext,
-                        modifier = Modifier.size(20.dp)
-                    )
+                // v54.48：右邊 X 跟「掃描收據」頁一樣用圓灰底（34dp 圓，CloseCancelButtonBg）
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(CloseCancelButtonBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = LucideIcons.X,
+                            contentDescription = null,
+                            tint = OnCloseCancelButton,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
@@ -345,7 +354,7 @@ fun LoyaltyWalletDialog(
                             fontSize = 15.sp
                         )
                     }
-                    // 關閉（最右）
+                    // 取消（最右）
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
@@ -360,7 +369,7 @@ fun LoyaltyWalletDialog(
                             contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp)
                         ) {
                             Text(
-                                text = Strings.close(lang),
+                                text = Strings.cancel(lang),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )
@@ -447,7 +456,7 @@ fun LoyaltyWalletDialog(
                             fontSize = 15.sp
                         )
                     }
-                    // 關閉（最右）
+                    // 取消（最右）
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
@@ -462,7 +471,7 @@ fun LoyaltyWalletDialog(
                             contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp)
                         ) {
                             Text(
-                                text = Strings.close(lang),
+                                text = Strings.cancel(lang),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )

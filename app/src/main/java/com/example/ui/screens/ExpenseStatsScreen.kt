@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -54,10 +55,11 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.ScannedReceipt
 import com.example.ui.dialogs.DarkCalendarDatePickerDialog
 import com.example.ui.theme.CoralCTA
+import com.example.ui.theme.CloseCancelButtonBg
 import com.example.ui.theme.DarkCardSurface
 import com.example.ui.theme.DarkEspressoBg
-import com.example.ui.theme.LightPinkTopBar
 import com.example.ui.theme.DarkWarmBorder
+import com.example.ui.theme.OnCloseCancelButton
 import com.example.ui.theme.EmptyIconBg
 import com.example.ui.theme.LucideIcons
 import com.example.ui.theme.OnCoralCTA
@@ -907,23 +909,16 @@ fun ExpenseStatsPage(
             .background(DarkEspressoBg)
             .testTag("expense_stats_full_page")
     ) {
+        // v54.48：頂欄跟「掃描收據」頁樣式——冇粉紅底、冇返回箭嘴，
+        // 右邊 X 用圓灰底（CloseCancelButtonBg 34dp 圓）；標題 icon 保留。
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(LightPinkTopBar)
                 .statusBarsPadding()
                 .padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            IconButton(onClick = onClose, modifier = Modifier.size(48.dp).testTag("expense_page_back_btn")) {
-                Icon(
-                    imageVector = LucideIcons.ArrowLeft,
-                    contentDescription = Strings.close(lang),
-                    tint = WarmIvoryText,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
             Box(
                 modifier = Modifier
                     .size(36.dp)
@@ -945,12 +940,20 @@ fun ExpenseStatsPage(
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = onClose, modifier = Modifier.size(48.dp).testTag("expense_page_close_btn")) {
-                Icon(
-                    imageVector = LucideIcons.X,
-                    contentDescription = Strings.close(lang),
-                    tint = WarmSandSubtext,
-                    modifier = Modifier.size(20.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(CloseCancelButtonBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.X,
+                        contentDescription = Strings.close(lang),
+                        tint = OnCloseCancelButton,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
         HorizontalDivider(thickness = 1.dp, color = DarkWarmBorder.copy(alpha = 0.85f))
@@ -964,5 +967,26 @@ fun ExpenseStatsPage(
                 .weight(1f)
                 .navigationBarsPadding()
         )
+        // v54.48：底部「取消」掣（跟「掃描收據」頁底部掣同款：圓角 50、深灰底白字、最右）
+        HorizontalDivider(thickness = 1.dp, color = DarkWarmBorder.copy(alpha = 0.85f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = onClose,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CloseCancelButtonBg,
+                    contentColor = OnCloseCancelButton
+                ),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
 }

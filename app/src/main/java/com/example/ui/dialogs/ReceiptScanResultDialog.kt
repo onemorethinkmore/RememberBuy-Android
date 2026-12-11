@@ -110,8 +110,7 @@ fun ReceiptScanResultDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.45f))
-                .navigationBarsPadding(),
+                .background(Color.Black.copy(alpha = 0.45f)),
             contentAlignment = Alignment.BottomCenter
         ) {
             Surface(
@@ -120,13 +119,22 @@ fun ReceiptScanResultDialog(
                 color = Color.White,
                 border = BorderStroke(1.dp, DarkWarmBorder)
             ) {
+                // v54.48：底部兩個掣固定喺可捲區外面——之前佢哋喺 verticalScroll
+                // 內容最底，收據行數多嗰陣要捲到底先見到，開頭只係見到一半，
+                // 俾畫面底邊截咗。宜家內容區捲，掣永遠完整可見、可撳。
+                // 外層 Box 嘅 navigationBarsPadding 喺 Dialog 入面唔生效（掣貼住
+                // 屏幕底邊），改為底部掣行自己加 navigationBarsPadding。
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 640.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 18.dp, vertical = 14.dp)
                 ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 18.dp, vertical = 14.dp)
+                    ) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
@@ -264,11 +272,14 @@ fun ReceiptScanResultDialog(
                             color = CoralCTA
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(14.dp))
+                    }
+                    // 固定底部掣（唔捲動）：全部加入清單／關閉
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(start = 18.dp, top = 4.dp, end = 18.dp, bottom = 14.dp)
                     ) {
                         Button(
                             onClick = { onAddToList(currentReceipt(checkedOnly = true)) },
@@ -295,7 +306,6 @@ fun ReceiptScanResultDialog(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
                 }
             }
         }

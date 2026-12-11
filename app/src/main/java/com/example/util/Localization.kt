@@ -250,6 +250,7 @@ object Strings {
     fun delete(lang: AppLanguage) = if (lang == AppLanguage.EN) "Delete" else "刪除"
     fun reset(lang: AppLanguage) = if (lang == AppLanguage.EN) "Reset" else "重設"
     fun close(lang: AppLanguage) = if (lang == AppLanguage.EN) "Close" else "關閉"
+    fun cancel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Cancel" else "取消"
 
     // Presets Management
     fun managePresetsTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Custom Quick Presets" else "自訂常備快捷商品"
