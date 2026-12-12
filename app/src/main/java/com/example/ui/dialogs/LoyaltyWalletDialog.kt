@@ -900,7 +900,7 @@ private fun displayNumber(card: LoyaltyCard): String =
 
 /** 白底黑格 QR 圖（四邊各留 4 模組靜區）；內容唔合格式唔畫。content 指定嗰陣用佢，否則用卡號。 */
 @Composable
-private fun QrPreview(card: LoyaltyCard, sizeDp: Int, content: String? = null) {
+internal fun QrPreview(card: LoyaltyCard, sizeDp: Int, content: String? = null) {
     val value = content ?: card.barcodeValue
     val modules = remember(value) {
         BarcodeEncoder.encodeQr(value)
@@ -940,7 +940,7 @@ private fun QrPreview(card: LoyaltyCard, sizeDp: Int, content: String? = null) {
 
 /** 白底黑條條碼圖（左右各留 10 模組靜區）；QR／唔合格式唔畫。 */
 @Composable
-private fun BarcodePreview(card: LoyaltyCard, heightDp: Int) {
+internal fun BarcodePreview(card: LoyaltyCard, heightDp: Int) {
     val modules = remember(card.barcodeValue, card.format) {
         BarcodeEncoder.encode(card.barcodeValue, card.barcodeFormat)
     } ?: return

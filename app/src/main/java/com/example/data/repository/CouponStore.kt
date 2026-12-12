@@ -23,7 +23,15 @@ data class Coupon(
     val expiryDateMillis: Long = 0L,
     val notes: String = "",
     val used: Boolean = false,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /**
+     * v54.58 優惠券掃碼加入：券上面條碼／二維碼嘅內容（掃描或手打）。
+     * 空 = 冇碼，行為同以前一樣。舊 coupons.json 冇呢個欄位，
+     * Moshi 會用預設值 ""，唔會讀唔到。
+     */
+    val codeValue: String = "",
+    /** LoyaltyBarcodeFormat.name（CODE128／EAN13／QR）；空 = 按內容自動估。 */
+    val codeFormat: String = ""
 )
 
 class CouponStore(private val context: Context) {

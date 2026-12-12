@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -78,8 +80,12 @@ fun ReceiptScanResultDialog(
     onExportPdf: (ScannedReceipt) -> Unit,
     onShare: (ScannedReceipt) -> Unit,
     onAddToList: (ScannedReceipt) -> Unit,
+    // v54.58：開咗「同時加入存貨」開關嗰陣，撳「全部加入清單」／
+    // 「儲存到手機」會另外叫呢度，將已打勾嘅行加入家居存貨。
+    onAddToStorage: (ScannedReceipt) -> Unit = {},
     onDismissRequest: () -> Unit
 ) {
+    var alsoAddToStorage by remember(receipt.id) { mutableStateOf(false) }
     val editableLines = remember(receipt.id) {
         mutableStateListOf<EditableReceiptLine>().apply {
             addAll(receipt.lines.map { EditableReceiptLine.from(it) })
@@ -217,7 +223,12 @@ fun ReceiptScanResultDialog(
                         ReceiptActionButton(
                             icon = LucideIcons.Download,
                             label = Strings.receiptSaveToPhone(lang),
-                            onClick = { onSaveToPhone(currentReceipt()) },
+                            onClick = {
+                                if (alsoAddToStorage) {
+                                    onAddToStorage(currentReceipt(checkedOnly = true))
+                                }
+                                onSaveToPhone(currentReceipt())
+                            },
                             modifier = Modifier.weight(1f)
                         )
                         ReceiptActionButton(
@@ -254,6 +265,38 @@ fun ReceiptScanResultDialog(
                             color = CoralCTA
                         )
                     }
+
+                    // v54.58：同時加入存貨開關（到期日係按分類估計，寫明俾用家知）
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(DarkCardElevated)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = Strings.receiptAlsoAddToStorage(lang),
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = WarmIvoryText
+                            )
+                            Text(
+                                text = Strings.receiptAlsoAddToStorageHint(lang),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = WarmSandSubtext
+                            )
+                        }
+                        Switch(
+                            checked = alsoAddToStorage,
+                            onCheckedChange = { alsoAddToStorage = it },
+                            modifier = Modifier.testTag("receipt_also_storage_switch")
+                        )
+                    }
                     }
                     // 固定底部掣（唔捲動）：全部加入清單／關閉。
                     // 手勢區安全距離由 ModalBottomSheet 處理，呢度只留返本身邊距。
@@ -264,7 +307,12 @@ fun ReceiptScanResultDialog(
                             .padding(start = 18.dp, top = 4.dp, end = 18.dp, bottom = 18.dp)
                     ) {
                         Button(
-                            onClick = { onAddToList(currentReceipt(checkedOnly = true)) },
+                            onClick = {
+                                if (alsoAddToStorage) {
+                                    onAddToStorage(currentReceipt(checkedOnly = true))
+                                }
+                                onAddToList(currentReceipt(checkedOnly = true))
+                            },
                             colors = ButtonDefaults.buttonColors(containerColor = CoralCTA),
                             shape = RoundedCornerShape(50),
                             modifier = Modifier.weight(2f)

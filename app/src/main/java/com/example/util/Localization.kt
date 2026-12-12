@@ -1066,4 +1066,104 @@ object Strings {
         if (lang == AppLanguage.EN) "Cheapest Nearby" else "附近邊間最平"
     fun itemsByStoreTitle(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Items by Store" else "各店舖的商品"
+
+    // v54.58 每月預算上限
+    fun budgetTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Monthly Budget" else "每月預算"
+    fun budgetSetEntry(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Set a monthly budget" else "設定每月預算"
+    fun budgetSetHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Set a monthly cap and we'll warn you at 80% and when you go over."
+        else "設定每月上限，去到 80% 同超支嗰陣會提醒你。"
+    fun budgetUsedOf(lang: AppLanguage, spent: String, budget: String) =
+        if (lang == AppLanguage.EN) "Spent HK$$spent of HK$$budget" else "已使 HK$$spent／預算 HK$$budget"
+    fun budgetRemaining(lang: AppLanguage, remaining: String) =
+        if (lang == AppLanguage.EN) "HK$$remaining left this month" else "今個月仲剩 HK$$remaining"
+    fun budgetOverBy(lang: AppLanguage, over: String) =
+        if (lang == AppLanguage.EN) "HK$$over over budget" else "已超支 HK$$over"
+    fun budgetEdit(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Edit budget" else "修改預算"
+    fun budgetClear(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Clear budget" else "清除預算"
+    fun budgetAmountLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Monthly budget (HK$)" else "每月預算（HK$）"
+    fun budgetAmountInvalid(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Enter an amount greater than 0" else "請輸入大過 0 嘅金額"
+    fun budgetNotifyNearTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Budget 80% used" else "每月預算用咗 80%"
+    fun budgetNotifyOverTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Over your monthly budget" else "已超出每月預算"
+    fun budgetNotifyBody(lang: AppLanguage, spent: String, budget: String) =
+        if (lang == AppLanguage.EN) "This month you've spent HK$$spent of your HK$$budget budget."
+        else "今個月已使 HK$$spent，預算係 HK$$budget。"
+
+    // v54.58 清單範本
+    fun templatesTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "List Templates" else "清單範本"
+    fun templatesHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "One tap adds the whole set to a list. Items already on the list won't be duplicated."
+        else "一撳成套加入清單；清單已經有嘅未買商品唔會重複加入。"
+    fun templatesPresetSection(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Preset templates" else "預設範本"
+    fun templatesCustomSection(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "My templates" else "我的範本"
+    fun templatesCustomEmpty(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "No custom templates yet. Save your current list as one below."
+        else "未有自訂範本，可以喺下面將目前清單儲存做範本。"
+    fun templateItemCount(lang: AppLanguage, count: Int) =
+        if (lang == AppLanguage.EN) "$count items" else "$count 項商品"
+    fun templateApply(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Add to list" else "加入清單"
+    fun templateChooseList(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Add to which list?" else "加入邊個清單？"
+    fun templateAppliedMsg(lang: AppLanguage, added: Int, skipped: Int, listName: String) =
+        if (lang == AppLanguage.EN) {
+            if (skipped > 0) "Added $added item(s) to \"$listName\" ($skipped already there)"
+            else "Added $added item(s) to \"$listName\""
+        } else {
+            if (skipped > 0) "已加入 $added 項去「$listName」（$skipped 項已經喺清單）"
+            else "已加入 $added 項去「$listName」"
+        }
+    fun templateSaveCurrent(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Save current list as template" else "將目前清單儲存做範本"
+    fun templateNameLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Template name" else "範本名稱"
+    fun templateNameRequired(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Please enter a template name" else "請輸入範本名稱"
+    fun templateCurrentEmpty(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "The current list is empty, nothing to save."
+        else "目前清單係空嘅，冇嘢可以儲存。"
+    fun templateSavedMsg(lang: AppLanguage, name: String) =
+        if (lang == AppLanguage.EN) "Template \"$name\" saved" else "範本「$name」已儲存"
+    fun templateDeleteConfirm(lang: AppLanguage, name: String) =
+        if (lang == AppLanguage.EN) "Delete template \"$name\"?" else "確定刪除範本「$name」？"
+    fun templateNoLists(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Create a list first, then apply a template."
+        else "請先建立至少一個清單，先至可以套用範本。"
+
+    // v54.58 掃收據自動入存貨
+    fun receiptAlsoAddToStorage(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Also add to storage" else "同時加入存貨"
+    fun receiptAlsoAddToStorageHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Checked items go into household storage. Expiry dates are estimates by category — you can edit them in storage."
+        else "已打勾嘅貨會加入家居存貨；到期日係按分類估計，之後可以喺存貨入面改。"
+    fun receiptAddedToStorageMsg(lang: AppLanguage, added: Int, updated: Int) =
+        if (lang == AppLanguage.EN) "Storage: $added new, $updated topped up (expiry dates are estimates)"
+        else "存貨：新增 $added 項、補充 $updated 項（到期日係估計）"
+    fun receiptAlreadyAddedToStorageMsg(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "This receipt was already added to storage."
+        else "呢張收據已經加入過存貨，唔會重複加入。"
+
+    // v54.58 優惠券掃碼加入
+    fun couponCodeLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Coupon barcode / QR (optional)" else "優惠券條碼／二維碼（可唔填）"
+    fun couponScanCode(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Scan code" else "掃描條碼"
+    fun couponShowCode(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Show code" else "出示條碼"
+    fun couponShowCodeHint(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Show this to the cashier to scan."
+        else "俾收銀員掃呢個碼就得。"
+    fun couponHasCode(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Has barcode" else "有條碼"
 }

@@ -31,6 +31,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,7 +41,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,7 +53,10 @@ import androidx.compose.ui.unit.sp
 import com.example.data.repository.Coupon
 import com.example.data.repository.CouponReminders
 import com.example.data.repository.CouponStore
+import com.example.data.repository.LoyaltyCard
 import com.example.notifications.CouponReminderScheduler
+import com.example.util.BarcodeEncoder
+import com.example.util.LoyaltyBarcodeFormat
 import com.example.ui.components.StandardNavDialog
 import com.example.ui.theme.CloseCancelButtonBg
 import com.example.ui.theme.DarkCardElevated
@@ -79,6 +87,9 @@ fun CouponWalletDialog(
     var editingCoupon by remember { mutableStateOf<Coupon?>(null) }
     var isNewCoupon by remember { mutableStateOf(false) }
     var deletingCoupon by remember { mutableStateOf<Coupon?>(null) }
+    // v54.58：出示優惠券條碼／掃描優惠券條碼
+    var showingCoupon by remember { mutableStateOf<Coupon?>(null) }
+    var showCodeScanner by remember { mutableStateOf(false) }
 
     fun persistCoupons(updated: List<Coupon>) {
         coupons = updated
@@ -148,7 +159,15 @@ fun CouponWalletDialog(
             }
 
             val editCoupon = editingCoupon
+            val showCoupon = showingCoupon
             when {
+                showCoupon != null -> {
+                    CouponShowSection(
+                        coupon = showCoupon,
+                        lang = lang,
+                        onBack = { showingCoupon = null }
+                    )
+                }
                 editCoupon != null -> {
                     CouponEditSection(
                         coupon = editCoupon,
@@ -165,6 +184,7 @@ fun CouponWalletDialog(
                             editingCoupon = null
                         },
                         onDelete = if (isNewCoupon) null else ({ deletingCoupon = editCoupon }),
+                        onScanCode = { showCodeScanner = true },
                         onBack = { editingCoupon = null }
                     )
                 }
@@ -203,6 +223,9 @@ fun CouponWalletDialog(
                                     isNewCoupon = false
                                     editingCoupon = coupon
                                 },
+                                onShowCode = if (coupon.codeValue.isNotBlank()) {
+                                    { showingCoupon = coupon }
+                                } else null,
                                 onDelete = { deletingCoupon = coupon }
                             )
                         }
@@ -261,6 +284,25 @@ fun CouponWalletDialog(
         }
     }
 
+    // v54.58：掃描優惠券條碼／二維碼（原始掃描模式，同會員卡一樣）
+    if (showCodeScanner) {
+        BarcodeScannerDialog(
+            lang = lang,
+            onRawBarcodeScanned = { value, formatLabel ->
+                showCodeScanner = false
+                editingCoupon = (editingCoupon ?: Coupon()).copy(
+                    codeValue = value,
+                    codeFormat = if (formatLabel == "手動輸入") {
+                        BarcodeEncoder.detectFormat(value).name
+                    } else {
+                        BarcodeEncoder.formatFromScanLabel(formatLabel).name
+                    }
+                )
+            },
+            onDismiss = { showCodeScanner = false }
+        )
+    }
+
     // v54.44 刪除優惠券確認
     deletingCoupon?.let { coupon ->
         AlertDialog(
@@ -312,6 +354,7 @@ private fun CouponRow(
     nowMillis: Long,
     onToggleUsed: () -> Unit,
     onEdit: () -> Unit,
+    onShowCode: (() -> Unit)? = null,
     onDelete: () -> Unit
 ) {
     val expired = CouponReminders.isExpired(coupon, nowMillis)
@@ -356,7 +399,8 @@ private fun CouponRow(
             )
             val sub = listOfNotNull(
                 coupon.store.takeIf { it.isNotBlank() },
-                formatCouponDate(coupon.expiryDateMillis, lang).takeIf { it.isNotBlank() }
+                formatCouponDate(coupon.expiryDateMillis, lang).takeIf { it.isNotBlank() },
+                if (coupon.codeValue.isNotBlank()) Strings.couponHasCode(lang) else null
             ).joinToString(" • ")
             if (sub.isNotBlank()) {
                 Text(
@@ -382,6 +426,21 @@ private fun CouponRow(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = statusColor
+                )
+            }
+        }
+        if (onShowCode != null) {
+            IconButton(
+                onClick = onShowCode,
+                modifier = Modifier
+                    .size(36.dp)
+                    .testTag("coupon_show_code_${coupon.id}")
+            ) {
+                Icon(
+                    imageVector = LucideIcons.ScanBarcode,
+                    contentDescription = Strings.couponShowCode(lang),
+                    tint = if (dimmed) WarmSandSubtext else Color.White,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -427,6 +486,7 @@ private fun CouponEditSection(
     onChange: (Coupon) -> Unit,
     onSave: (Coupon) -> Unit,
     onDelete: (() -> Unit)?,
+    onScanCode: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -531,6 +591,48 @@ private fun CouponEditSection(
         }
     }
 
+    // v54.58：優惠券條碼／二維碼（掃描或手打，可唔填）
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        OutlinedTextField(
+            value = coupon.codeValue,
+            onValueChange = {
+                onChange(coupon.copy(codeValue = it, codeFormat = ""))
+            },
+            label = { Text(Strings.couponCodeLabel(lang), fontSize = 13.sp) },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .weight(1f)
+                .testTag("coupon_code_input")
+        )
+        Button(
+            onClick = onScanCode,
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = WalletPurple,
+                contentColor = Color.White
+            ),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.testTag("coupon_scan_code_btn")
+        ) {
+            Icon(
+                imageVector = LucideIcons.ScanBarcode,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = Strings.couponScanCode(lang),
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+        }
+    }
+
     OutlinedTextField(
         value = coupon.notes,
         onValueChange = { onChange(coupon.copy(notes = it)) },
@@ -588,7 +690,13 @@ private fun CouponEditSection(
                         coupon.copy(
                             store = coupon.store.trim(),
                             title = coupon.title.trim(),
-                            notes = coupon.notes.trim()
+                            notes = coupon.notes.trim(),
+                            codeValue = coupon.codeValue.trim(),
+                            // 手打碼冇掃描格式就按內容估（同會員卡一樣）
+                            codeFormat = coupon.codeFormat.ifBlank {
+                                if (coupon.codeValue.isBlank()) ""
+                                else BarcodeEncoder.detectFormat(coupon.codeValue).name
+                            }
                         )
                     )
                 }
@@ -639,5 +747,117 @@ private fun CouponEditSection(
                 showDatePicker = false
             }
         )
+    }
+}
+
+/**
+ * v54.58：出示優惠券條碼／二維碼俾收銀掃（顯示期間螢幕最光，
+ * 重用會員卡錢包嘅 QrPreview／BarcodePreview 繪製，格式自動估）。
+ */
+@Composable
+private fun CouponShowSection(
+    coupon: Coupon,
+    lang: AppLanguage,
+    onBack: () -> Unit
+) {
+    val view = LocalView.current
+    DisposableEffect(Unit) {
+        val window = (view.parent as? DialogWindowProvider)?.window
+        val original = window?.attributes?.screenBrightness
+        window?.let {
+            val attrs = it.attributes
+            attrs.screenBrightness = 1f
+            it.attributes = attrs
+        }
+        onDispose {
+            window?.let {
+                val attrs = it.attributes
+                attrs.screenBrightness = original ?: -1f
+                it.attributes = attrs
+            }
+        }
+    }
+
+    val format = runCatching { LoyaltyBarcodeFormat.valueOf(coupon.codeFormat) }
+        .getOrDefault(BarcodeEncoder.detectFormat(coupon.codeValue))
+    val asCard = LoyaltyCard(
+        name = coupon.title,
+        barcodeValue = coupon.codeValue,
+        format = format.name
+    )
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(WalletPurple)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Column {
+                Text(
+                    text = coupon.title,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (coupon.store.isNotBlank()) {
+                    Text(
+                        text = coupon.store,
+                        fontSize = 13.sp,
+                        color = Color.White.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        if (format == LoyaltyBarcodeFormat.QR) {
+            QrPreview(card = asCard, sizeDp = 280)
+        } else {
+            BarcodePreview(card = asCard, heightDp = 190)
+        }
+        Text(
+            text = coupon.codeValue,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            color = WarmIvoryText,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = Strings.couponShowCodeHint(lang),
+            fontSize = 13.sp,
+            color = WarmSandSubtext,
+            textAlign = TextAlign.Center
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            Button(
+                onClick = onBack,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CloseCancelButtonBg,
+                    contentColor = OnCloseCancelButton
+                ),
+                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = Strings.close(lang),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp
+                )
+            }
+        }
     }
 }

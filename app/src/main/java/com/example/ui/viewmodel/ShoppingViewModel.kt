@@ -126,6 +126,9 @@ sealed interface ReceiptScanUiState {
 
 val CATEGORIES = CategoryCatalog.ALL_CATEGORIES
 
+// v54.58：已加入存貨嘅收據 id（app_settings），防同一張收據入兩次存貨
+private const val KEY_RECEIPT_STORAGE_DONE = "receipt_storage_added_ids"
+
 val LIST_COLORS = listOf(
     "#1BCBF2", // 鮮明電光天藍 Vivid Sky Cyan
     "#FF6B4A", // 鮮明珊瑚橘 Vivid Coral
@@ -421,9 +424,121 @@ class ShoppingViewModel(
         }
     }
 
-    /** 收據記錄存入手機（JSON）。相片喺辨識成功嗰陣已經存咗。 */
+    /**
+     * 收據記錄存入手機（JSON）。相片喺辨識成功嗰陣已經存咗。
+     * v54.58：儲存前後比較今個月總額，跨過每月預算 80%／100% 就通知
+     * （每個門檻每個月最多一次，BudgetNotifier 去重）。
+     */
     fun saveReceiptRecord(context: Context, receipt: ScannedReceipt): Boolean {
-        return ReceiptStore(context).saveRecord(receipt)
+        val store = ReceiptStore(context)
+        val before = runCatching { store.loadRecords() }.getOrDefault(emptyList())
+        val saved = store.saveRecord(receipt)
+        if (saved) {
+            val after = runCatching { store.loadRecords() }.getOrDefault(before)
+            runCatching {
+                com.example.notifications.BudgetNotifier.checkAfterReceiptChange(
+                    context, before, after, _currentLanguage.value
+                )
+            }
+        }
+        return saved
+    }
+
+    /**
+     * v54.58 清單範本：成套範本加入揀好嘅清單。
+     * 同目標清單已有嘅未買商品同名就唔重複加入（計入 skipped）。
+     */
+    fun applyListTemplate(
+        template: com.example.data.repository.ListTemplate,
+        targetListId: String,
+        onFinished: (added: Int, skipped: Int) -> Unit
+    ) {
+        loadAllItemsForStoreBrowse { allItems ->
+            val existingNames = allItems
+                .filter { it.listId == targetListId && !it.isPurchased }
+                .map { it.name }
+            val plan = com.example.data.repository.TemplateApplyPlanner.plan(
+                template.items, existingNames
+            )
+            plan.toAdd.forEach { item ->
+                addItemToLists(
+                    targetListIds = listOf(targetListId),
+                    name = item.name,
+                    category = item.category,
+                    quantity = item.quantity,
+                    unit = item.unit,
+                    price = null,
+                    notes = ""
+                )
+            }
+            onFinished(plan.toAdd.size, plan.skippedCount)
+        }
+    }
+
+    /**
+     * v54.58 掃收據自動入存貨：已打勾嘅收據行加入家居存貨。
+     * 同名存貨數量相加（補充），冇就新增；到期日按分類估計
+     * （ReceiptToStorageLogic，介面已寫明係估計、可改）。
+     * 同一張收據只入一次（本地記錄已入嘅收據 id，防重複撳掣加兩次）。
+     */
+    fun addReceiptLinesToStorage(
+        context: Context,
+        receipt: ScannedReceipt,
+        onFinished: (added: Int, updated: Int, alreadyDone: Boolean) -> Unit
+    ) {
+        val appCtx = context.applicationContext ?: context
+        val prefs = appCtx.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+        val doneIds = prefs.getStringSet(KEY_RECEIPT_STORAGE_DONE, emptySet())
+            .orEmpty().toMutableSet()
+        if (receipt.id.isNotBlank() && receipt.id in doneIds) {
+            onFinished(0, 0, true)
+            return
+        }
+        // 同名行先合併數量（同 addReceiptItemsToCurrentList 一樣）
+        val merged = receipt.lines.filter { it.name.isNotBlank() }
+            .groupBy { it.name.trim().lowercase() }
+            .values.map { group ->
+                group.first() to group.sumOf { it.quantity.coerceAtLeast(1) }
+            }
+        if (merged.isEmpty()) {
+            onFinished(0, 0, false)
+            return
+        }
+        val currentStorage =
+            (storageItemsState.value as? UiState.Success)?.data.orEmpty()
+        var added = 0
+        var updated = 0
+        for ((line, qty) in merged) {
+            val normalized = line.name.trim().lowercase()
+            val existing = currentStorage.firstOrNull {
+                it.name.trim().lowercase() == normalized
+            }
+            if (existing != null) {
+                updateStorageItem(existing.copy(quantity = existing.quantity + qty))
+                updated++
+            } else {
+                val category = com.example.data.repository.ReceiptToStorageLogic
+                    .guessCategory(line.name)
+                addStorageItem(
+                    name = line.name.trim(),
+                    category = category,
+                    quantity = qty,
+                    unit = "個",
+                    notes = "",
+                    expiryDateMillis = com.example.data.repository.ReceiptToStorageLogic
+                        .estimatedExpiryMillis(category),
+                    context = appCtx
+                )
+                added++
+            }
+        }
+        if (receipt.id.isNotBlank()) {
+            doneIds += receipt.id
+            // 只保留最近 200 張，唔會無限咁大
+            val trimmed = doneIds.toList().takeLast(200).toSet()
+            prefs.edit().putStringSet(KEY_RECEIPT_STORAGE_DONE, trimmed).apply()
+        }
+        onFinished(added, updated, false)
     }
 
     fun refreshReceiptHistory(context: Context) {

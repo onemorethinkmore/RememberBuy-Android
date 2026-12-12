@@ -150,6 +150,7 @@ import com.example.data.repository.LocalShoppingStorage
 import com.example.ui.dialogs.KeywordSubscriptionsDialog
 import com.example.ui.dialogs.CategoryPickerDialog
 import com.example.ui.dialogs.CouponWalletDialog
+import com.example.ui.dialogs.ListTemplatesDialog
 import com.example.ui.dialogs.KeywordSubsBlue
 import com.example.ui.dialogs.LoyaltyWalletDialog
 import com.example.ui.dialogs.ManageListsDialog
@@ -326,6 +327,8 @@ fun ShoppingHomeScreen(
     var showWalletDialog by remember { mutableStateOf(false) }
     // v54.51：優惠券獨立新視窗（由錢包分拆出嚟；通知／第 2 頁開呢個）
     var showCouponDialog by remember { mutableStateOf(false) }
+    // v54.58：清單範本（第 3 頁工具格入口）
+    var showListTemplatesDialog by remember { mutableStateOf(false) }
     // v54.51：首頁篩選器「更多」選擇視窗（商品種類／商店）、管理／新增清單
     var showCategoryPickerDialog by remember { mutableStateOf(false) }
     var showStorePickerDialog by remember { mutableStateOf(false) }
@@ -2102,6 +2105,7 @@ fun ShoppingHomeScreen(
                             onImageSearch = { openImageSearchChooser() },
                             onVoiceAdd = { showVoiceLanguageDialog = true },
                             onQuickPresets = { showQuickPresetsPickerDialog = true },
+                            onOpenTemplates = { showListTemplatesDialog = true },
                             onOpenExpiry = { showExpiryListDialog = true },
                             onOpenLowStock = { showLowStockDialog = true },
                             onOpenReceiptHistory = {
@@ -2791,6 +2795,20 @@ fun ShoppingHomeScreen(
                     }
                 }
             },
+            // v54.58：同時加入存貨（開關開咗先會叫到呢度；同一張收據只入一次）
+            onAddToStorage = { edited ->
+                viewModel.addReceiptLinesToStorage(context, edited) { added, updated, alreadyDone ->
+                    Toast.makeText(
+                        context,
+                        if (alreadyDone) {
+                            Strings.receiptAlreadyAddedToStorageMsg(currentLanguage)
+                        } else {
+                            Strings.receiptAddedToStorageMsg(currentLanguage, added, updated)
+                        },
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            },
             onDismissRequest = {
                 val dismissed = receiptScanResult
                 receiptScanResult = null
@@ -3037,6 +3055,28 @@ fun ShoppingHomeScreen(
         CouponWalletDialog(
             lang = currentLanguage,
             onDismiss = { showCouponDialog = false }
+        )
+    }
+
+    // v54.58 Dialog: 清單範本（預設＋自訂，一撳成套加入揀好嘅清單）
+    if (showListTemplatesDialog) {
+        ListTemplatesDialog(
+            lang = currentLanguage,
+            lists = allLists,
+            selectedListId = currentList?.id ?: selectedListId,
+            currentListName = currentList?.name.orEmpty(),
+            currentListItems = allItemsForList,
+            onApply = { template, targetListId ->
+                viewModel.applyListTemplate(template, targetListId) { added, skipped ->
+                    val listName = allLists.find { it.id == targetListId }?.name.orEmpty()
+                    Toast.makeText(
+                        context,
+                        Strings.templateAppliedMsg(currentLanguage, added, skipped, listName),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            },
+            onDismiss = { showListTemplatesDialog = false }
         )
     }
 

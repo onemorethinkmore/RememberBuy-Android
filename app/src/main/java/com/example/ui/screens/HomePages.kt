@@ -486,6 +486,7 @@ fun ToolsPage(
     onImageSearch: () -> Unit,
     onVoiceAdd: () -> Unit,
     onQuickPresets: () -> Unit,
+    onOpenTemplates: () -> Unit,
     onOpenExpiry: () -> Unit,
     onOpenLowStock: () -> Unit,
     onOpenReceiptHistory: () -> Unit
@@ -498,7 +499,7 @@ fun ToolsPage(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         PageSectionTitle(Strings.toolsSectionTitle(lang))
-        // 六個常用工具（2 列 × 3 行）
+        // 常用工具（2 列；v54.58 加「清單範本」做第 7 格）
         val tools = listOf(
             Triple(LucideIcons.ScanBarcode, StampIndigo, Strings.barcodeScanMenu(lang)) to onScanBarcode,
             Triple(LucideIcons.Receipt, Color(0xFFE64980), Strings.receiptScanMenu(lang)) to onScanReceipt,
@@ -506,9 +507,10 @@ fun ToolsPage(
             // v54.54：語音輸入 icon 圓底轉紫色（全 app 一致）
             Triple(LucideIcons.Mic, PlumSolid, Strings.voiceInputTitle(lang)) to onVoiceAdd,
             Triple(LucideIcons.Zap, CatOtherColors.accent, Strings.quickPresetsMenu(lang)) to onQuickPresets,
-            Triple(LucideIcons.Clock, AmberSolid, Strings.expiryListTitle(lang)) to onOpenExpiry
+            Triple(LucideIcons.Clock, AmberSolid, Strings.expiryListTitle(lang)) to onOpenExpiry,
+            Triple(LucideIcons.Bookmark, EmeraldSolid, Strings.templatesTitle(lang)) to onOpenTemplates
         )
-        for (row in 0 until 3) {
+        for (row in 0 until (tools.size + 1) / 2) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -516,7 +518,12 @@ fun ToolsPage(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 for (col in 0 until 2) {
-                    val (tool, onClick) = tools[row * 2 + col]
+                    val index = row * 2 + col
+                    if (index >= tools.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        continue
+                    }
+                    val (tool, onClick) = tools[index]
                     val (icon, bg, label) = tool
                     Surface(
                         shape = RoundedCornerShape(16.dp),

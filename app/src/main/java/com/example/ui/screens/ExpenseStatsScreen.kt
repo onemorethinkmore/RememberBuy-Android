@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,6 +54,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.ScannedReceipt
+import com.example.data.repository.MonthlyBudgetLogic
+import com.example.data.repository.MonthlyBudgetStore
 import com.example.ui.dialogs.DarkCalendarDatePickerDialog
 import com.example.ui.theme.CoralCTA
 import com.example.ui.theme.CloseCancelButtonBg
@@ -304,6 +307,9 @@ fun ExpenseStatsContent(
             .testTag("expense_stats_page"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // v54.58 每月預算上限（未設定就只顯示設定入口，唔阻住下面統計）
+        MonthlyBudgetCard(spentThisMonth = summary.thisMonthTotal, lang = lang)
+
         if (!hasData) {
             Box(
                 modifier = Modifier
@@ -880,6 +886,177 @@ fun EditReceiptDialog(
             onConfirm = { picked ->
                 dateText = receiptDateFormat.format(picked)
                 showDatePicker = false
+            }
+        )
+    }
+}
+
+/**
+ * v54.58 每月預算卡：未設定就顯示「設定每月預算」入口；
+ * 設定咗就顯示已使／預算、進度條（80% 轉琥珀色、超支轉紅色）、
+ * 仲剩幾多／超支幾多，可以修改或者清除。預算只存本地。
+ */
+@Composable
+private fun MonthlyBudgetCard(spentThisMonth: Double, lang: AppLanguage) {
+    val context = LocalContext.current
+    val store = remember { MonthlyBudgetStore(context.applicationContext) }
+    var budget by remember { mutableStateOf(store.loadBudget()) }
+    var showEdit by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .techoCardStyle(
+                cornerRadius = 18.dp,
+                elevation = 4.dp,
+                containerColor = DarkCardSurface.copy(alpha = 0.96f),
+                borderColor = DarkWarmBorder
+            )
+            .padding(horizontal = 18.dp, vertical = 16.dp)
+            .testTag("monthly_budget_card")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = Strings.budgetTitle(lang),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = WarmIvoryText,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    onClick = { showEdit = true },
+                    modifier = Modifier.testTag("monthly_budget_edit_btn")
+                ) {
+                    Text(
+                        text = if (budget == null) Strings.budgetSetEntry(lang)
+                        else Strings.budgetEdit(lang),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            val currentBudget = budget
+            if (currentBudget == null) {
+                Text(
+                    text = Strings.budgetSetHint(lang),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = WarmSandSubtext
+                )
+            } else {
+                val level = MonthlyBudgetLogic.level(spentThisMonth, currentBudget)
+                val barColor = when (level) {
+                    MonthlyBudgetLogic.Level.OVER -> WellcomeRed
+                    MonthlyBudgetLogic.Level.NEAR -> Color(0xFFF08A17)
+                    else -> Color(0xFF18B26B)
+                }
+                Text(
+                    text = Strings.budgetUsedOf(
+                        lang,
+                        moneyText(spentThisMonth).removePrefix("$"),
+                        moneyText(currentBudget).removePrefix("$")
+                    ),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                    color = WarmIvoryText
+                )
+                // 進度條
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(DarkWarmBorder.copy(alpha = 0.5f))
+                ) {
+                    val fraction = MonthlyBudgetLogic
+                        .progressFraction(spentThisMonth, currentBudget)
+                        .coerceIn(0f, 1f)
+                    if (fraction > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(fraction)
+                                .height(12.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(barColor)
+                        )
+                    }
+                }
+                val remaining = currentBudget - spentThisMonth
+                Text(
+                    text = if (remaining >= 0) {
+                        Strings.budgetRemaining(lang, moneyText(remaining).removePrefix("$"))
+                    } else {
+                        Strings.budgetOverBy(lang, moneyText(-remaining).removePrefix("$"))
+                    },
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    color = barColor
+                )
+            }
+        }
+    }
+
+    if (showEdit) {
+        var amountText by remember {
+            mutableStateOf(budget?.let { formatAmountInput(it) } ?: "")
+        }
+        var amountError by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { showEdit = false },
+            title = {
+                Text(
+                    text = Strings.budgetTitle(lang),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = amountText,
+                        onValueChange = { amountText = it; amountError = false },
+                        label = { Text(Strings.budgetAmountLabel(lang)) },
+                        singleLine = true,
+                        isError = amountError,
+                        supportingText = if (amountError) {
+                            { Text(Strings.budgetAmountInvalid(lang), color = WellcomeRed) }
+                        } else null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth().testTag("monthly_budget_amount")
+                    )
+                    if (budget != null) {
+                        TextButton(
+                            onClick = {
+                                store.saveBudget(null)
+                                budget = null
+                                showEdit = false
+                            },
+                            modifier = Modifier.testTag("monthly_budget_clear_btn")
+                        ) {
+                            Text(text = Strings.budgetClear(lang), color = WellcomeRed)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val amount = parseReceiptAmount(amountText)
+                        if (amount == null) {
+                            amountError = true
+                            return@TextButton
+                        }
+                        store.saveBudget(amount)
+                        budget = amount
+                        showEdit = false
+                    },
+                    modifier = Modifier.testTag("monthly_budget_save_btn")
+                ) {
+                    Text(text = Strings.save(lang), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEdit = false }) {
+                    Text(text = Strings.close(lang))
+                }
             }
         )
     }

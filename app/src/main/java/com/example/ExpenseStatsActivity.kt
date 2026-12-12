@@ -89,11 +89,19 @@ class ExpenseStatsActivity : ComponentActivity() {
                         // v54.46：收據修改即刻寫返 ReceiptStore 並更新 state，
                         // 統計（總額／柱圖／超市比例）即刻重新計。
                         onSaveReceipt = { updated ->
+                            val before = receipts
                             val saved = runCatching {
                                 ReceiptStore(applicationContext).saveRecord(updated)
                             }.getOrDefault(false)
                             if (saved) {
                                 receipts = receipts.map { if (it.id == updated.id) updated else it }
+                                // v54.58：改完收據跨過每月預算門檻都提醒（去重）
+                                runCatching {
+                                    com.example.notifications.BudgetNotifier
+                                        .checkAfterReceiptChange(
+                                            applicationContext, before, receipts, lang
+                                        )
+                                }
                             }
                         },
                         onDeleteReceipt = { target ->
