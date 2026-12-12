@@ -34,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.SubcomposeAsyncImage
 import com.example.data.model.PriceTrendSummary
 import com.example.data.model.PriceWatchItem
 import com.example.data.model.ScannedReceipt
@@ -704,6 +706,7 @@ fun MyPage(
     lang: AppLanguage,
     accountName: String?,
     accountEmail: String?,
+    accountPhotoUrl: String? = null,
     isSignedIn: Boolean,
     listCount: Int,
     trackedCount: Int,
@@ -744,19 +747,38 @@ fun MyPage(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(OceanBlueSolid),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = LucideIcons.Users,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
+                // v54.61：成功登入 Google 帳號就顯示返帳號頭像（Firebase photoUrl，圓形裁剪）；
+                // 冇頭像／載入失敗／訪客模式就用返原本藍底人像 icon。
+                val avatarFallback: @Composable () -> Unit = {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(OceanBlueSolid),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = LucideIcons.Users,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                if (isSignedIn && !accountPhotoUrl.isNullOrBlank()) {
+                    SubcomposeAsyncImage(
+                        model = accountPhotoUrl,
+                        contentDescription = accountName,
+                        contentScale = ContentScale.Crop,
+                        loading = { avatarFallback() },
+                        error = { avatarFallback() },
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .testTag("my_account_avatar")
                     )
+                } else {
+                    avatarFallback()
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

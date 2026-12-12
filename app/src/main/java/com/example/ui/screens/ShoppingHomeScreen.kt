@@ -1045,7 +1045,7 @@ fun ShoppingHomeScreen(
                             Triple(Strings.navMy(currentLanguage), LucideIcons.UserCheck, "nav_my")
                         )
                         navItems.forEachIndexed { index, (label, icon, tag) ->
-                            // v54.51：中間加圓底「＋」新增掣（清單／價格 | ＋ | 工具／我的）；v54.55 底色轉綠色
+                            // v54.51：中間加圓底「＋」新增掣（清單／價格 | ＋ | 工具／我的）；v54.55 底色轉綠色；v54.61 底色轉橙色
                             if (index == 2) {
                                 Box(
                                     modifier = Modifier.weight(1f),
@@ -1055,9 +1055,9 @@ fun ShoppingHomeScreen(
                                         modifier = Modifier
                                             .size(56.dp)
                                             .clip(CircleShape)
-                                            // v54.55：「＋」掣底色轉綠色（EmeraldSolid），白色「＋」同白邊不變，
-                                            // 喺鮮粉紅導覽列上面一樣突出。
-                                            .background(EmeraldSolid)
+                                            // v54.61：「＋」掣底色轉橙色（AmberSolid #F08A17，Wong 指定），
+                                            // 白色「＋」同 3dp 白邊不變，喺 IG 幻彩導覽列上面一樣突出。
+                                            .background(AmberSolid)
                                             .border(3.dp, Color.White, CircleShape)
                                             .clickable {
                                                 if (allLists.isEmpty()) {
@@ -2167,6 +2167,7 @@ fun ShoppingHomeScreen(
                             lang = currentLanguage,
                             accountName = currentGoogleUser?.displayName,
                             accountEmail = currentGoogleUser?.email,
+                            accountPhotoUrl = currentGoogleUser?.photoUrl?.toString(),
                             isSignedIn = currentGoogleUser != null,
                             listCount = allLists.size,
                             trackedCount = priceWatches.size,
@@ -4951,13 +4952,17 @@ private fun RowScope.StoreFilterChips(
             }
         hex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
     }
-    val chipContentColor = if (brandColor != null) Color.White else WarmIvoryText
+    // v54.61：「全部商店」未篩選狀態加返底色（Wong 指定）——紫色 PlumSolid #8B5CF6 底＋白字，
+    // 同「全部種類」珊瑚橘底一樣係實色 chip，唔再係淺色標籤底；揀咗店舖照舊用品牌色（v54.56），
+    // 揀咗但冇品牌色定義嘅店舖就用返紫色底。字同 X 一律白色，淺色／暗黑都睇得清。
+    val chipBgColor = brandColor ?: PlumSolid
+    val chipContentColor = Color.White
     Surface(
         shape = RoundedCornerShape(50),
-        color = brandColor ?: DarkCardElevated,
+        color = chipBgColor,
         border = BorderStroke(
             width = if (storeSelected) 1.5.dp else 1.dp,
-            color = brandColor ?: if (storeSelected) OceanBlueSolid else DarkWarmBorder
+            color = chipBgColor
         ),
         modifier = Modifier
             .clickable { onSelectStore(null) }
