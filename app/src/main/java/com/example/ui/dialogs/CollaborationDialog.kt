@@ -602,7 +602,8 @@ fun CollaborationDialog(
                                             enabled = !isBusy,
                                             shape = RoundedCornerShape(50),
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = PlumSolid,
+                                                // v54.54：多人協力掣底色轉藍色（同其他多人協力入口一致）
+                                                containerColor = OceanBlueSolid,
                                                 contentColor = Color.White
                                             ),
                                             modifier = Modifier

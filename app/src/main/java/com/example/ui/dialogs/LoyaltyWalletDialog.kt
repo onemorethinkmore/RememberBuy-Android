@@ -298,7 +298,7 @@ fun LoyaltyWalletDialog(
                             contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp)
                         ) {
                             Text(
-                                text = Strings.cancel(lang),
+                                text = Strings.close(lang),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )

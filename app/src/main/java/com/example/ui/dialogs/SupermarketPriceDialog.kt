@@ -91,6 +91,7 @@ import com.example.ui.theme.DarkWarmBorder
 import com.example.ui.theme.EmeraldSolid
 import com.example.ui.theme.LucideIcons
 import com.example.ui.theme.OceanBlueSolid
+import com.example.ui.theme.PlumSolid
 import com.example.ui.theme.OnCloseCancelButton
 import com.example.ui.theme.OnCoralCTA
 import com.example.ui.theme.OnDarkButtonNeutral
@@ -453,7 +454,8 @@ fun SupermarketPriceDialog(
                                 modifier = Modifier
                                     .size(32.dp)
                                     .clip(CircleShape)
-                                    .background(if (voiceController.isListening) Color.White else OceanBlueSolid),
+                                    // v54.54：語音輸入 icon 圓底轉紫色（全 app 一致；聆聽中保持白底紅圖）
+                                    .background(if (voiceController.isListening) Color.White else PlumSolid),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -492,7 +494,8 @@ fun SupermarketPriceDialog(
                         if (voiceLocaleTag != null && onShowVoiceLanguagePicker != null) {
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = OceanBlueSolid,
+                                // v54.54：語音語言牌跟語音 icon 一齊轉紫色底
+                                color = PlumSolid,
                                 modifier = Modifier
                                     .clickable { onShowVoiceLanguagePicker() }
                                     .testTag("voice_input_language_btn")

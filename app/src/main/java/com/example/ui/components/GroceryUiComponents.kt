@@ -110,6 +110,7 @@ import com.example.ui.theme.DarkWarmBorder
 import com.example.ui.theme.EmeraldSolid
 import com.example.ui.theme.LucideIcons
 import com.example.ui.theme.OceanBlueSolid
+import com.example.ui.theme.PlumSolid
 import com.example.ui.theme.OnDarkButtonNeutral
 import com.example.ui.theme.StampApricot
 import com.example.ui.theme.StampIndigo
@@ -1248,7 +1249,8 @@ fun InlineQuickAddBar(
                         .size(38.dp)
                         .scale(effectiveScale)
                         .clip(CircleShape)
-                        .background(if (isVoiceListening) Color.White else OceanBlueSolid),
+                        // v54.54：語音輸入 icon 圓底轉紫色（全 app 一致；聆聽中保持白底紅圖）
+                        .background(if (isVoiceListening) Color.White else PlumSolid),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -1265,7 +1267,8 @@ fun InlineQuickAddBar(
                 val voiceLangLabel = Strings.voiceLocaleLabel(voiceLocaleTag, lang)
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = OceanBlueSolid,
+                    // v54.54：語音語言牌跟語音 icon 一齊轉紫色底
+                    color = PlumSolid,
                     modifier = Modifier
                         .clickable {
                             onVoiceLocaleChange(

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -23,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,8 +38,11 @@ import com.example.data.model.StorageItem
 import com.example.data.repository.daysUntilExpiryMillis
 import com.example.ui.components.StandardNavDialog
 import com.example.ui.theme.AmberSolid
+import com.example.ui.theme.CloseCancelButtonBg
 import com.example.ui.theme.CrimsonSolid
+import com.example.ui.theme.DarkWarmBorder
 import com.example.ui.theme.LucideIcons
+import com.example.ui.theme.OnCloseCancelButton
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
 import com.example.ui.theme.TrendWash
@@ -78,14 +86,29 @@ fun ExpiryListDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(scrollState)
                 .padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // v54.54：標題前加 icon（時鐘＋橙色圓底，同第 3 頁「到期清單」工具格一致）
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(AmberSolid),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.Clock,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
                 Text(
                     text = Strings.expiryListTitle(lang),
                     fontSize = 19.sp,
@@ -93,46 +116,84 @@ fun ExpiryListDialog(
                     color = WarmIvoryText,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        imageVector = LucideIcons.X,
-                        contentDescription = null,
-                        tint = WarmSandSubtext,
-                        modifier = Modifier.size(20.dp)
+                // v54.54：X 跟返 v54.48/v54.49 樣式（圓灰底 X）
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(CloseCancelButtonBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = LucideIcons.X,
+                            contentDescription = Strings.close(lang),
+                            tint = OnCloseCancelButton,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(scrollState),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (entries.isEmpty()) {
+                    Text(
+                        text = if (lang == AppLanguage.EN) "Nothing expiring soon."
+                        else "暫時冇就快到期嘅商品。",
+                        fontSize = 14.sp,
+                        color = WarmSandSubtext
+                    )
+                }
+
+                if (expired.isNotEmpty()) {
+                    ExpirySection(
+                        title = Strings.expiryExpiredSection(lang),
+                        entries = expired,
+                        dateFormat = dateFormat,
+                        lang = lang,
+                        onEditShoppingItem = onEditShoppingItem,
+                        onEditStorageItem = onEditStorageItem
+                    )
+                }
+                if (soon.isNotEmpty()) {
+                    ExpirySection(
+                        title = Strings.expirySoonSection(lang),
+                        entries = soon,
+                        dateFormat = dateFormat,
+                        lang = lang,
+                        onEditShoppingItem = onEditShoppingItem,
+                        onEditStorageItem = onEditStorageItem
                     )
                 }
             }
 
-            if (entries.isEmpty()) {
-                Text(
-                    text = if (lang == AppLanguage.EN) "Nothing expiring soon."
-                    else "暫時冇就快到期嘅商品。",
-                    fontSize = 14.sp,
-                    color = WarmSandSubtext
-                )
+            // v54.54：右下「關閉」掣（分隔線＋右下圓角深灰底白字，同其他頁一致）
+            HorizontalDivider(color = DarkWarmBorder)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CloseCancelButtonBg,
+                        contentColor = OnCloseCancelButton
+                    ),
+                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = Strings.close(lang),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                }
             }
-
-            if (expired.isNotEmpty()) {
-                ExpirySection(
-                    title = Strings.expiryExpiredSection(lang),
-                    entries = expired,
-                    dateFormat = dateFormat,
-                    lang = lang,
-                    onEditShoppingItem = onEditShoppingItem,
-                    onEditStorageItem = onEditStorageItem
-                )
-            }
-            if (soon.isNotEmpty()) {
-                ExpirySection(
-                    title = Strings.expirySoonSection(lang),
-                    entries = soon,
-                    dateFormat = dateFormat,
-                    lang = lang,
-                    onEditShoppingItem = onEditShoppingItem,
-                    onEditStorageItem = onEditStorageItem
-                )
-            }
-            Spacer(modifier = Modifier.height(4.dp))
         }
     }
 }

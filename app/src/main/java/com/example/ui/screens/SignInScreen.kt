@@ -53,7 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.auth.onGoogleSignInClicked
-import com.example.ui.theme.BurntTerracotta
+import com.example.ui.theme.PlumSolid
 import com.example.ui.theme.CoralCTA
 import com.example.ui.theme.DarkCardSurface
 import com.example.ui.theme.DarkWarmBorder
@@ -155,7 +155,7 @@ fun SignInScreen(
                     ) {
                         FeatureCard(
                             icon = LucideIcons.Mic,
-                            badgeColor = BurntTerracotta,
+                            badgeColor = PlumSolid, // v54.54：語音輸入 icon 轉紫色底（全 app 一致）
                             title = "語音轉文字快速錄入",
                             subtitle = "口述商品名與數量，自動分類整理進採購清單"
                         )
@@ -251,7 +251,7 @@ fun SignInScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         FeatureCard(
                             icon = LucideIcons.Mic,
-                            badgeColor = BurntTerracotta,
+                            badgeColor = PlumSolid, // v54.54：語音輸入 icon 轉紫色底（全 app 一致）
                             title = "語音口述快速新增",
                             subtitle = "透過麥克風說出多項商品與數量，自動分類整理進貨架清單。"
                         )

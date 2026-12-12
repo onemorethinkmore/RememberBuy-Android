@@ -50,13 +50,14 @@ import com.example.ui.theme.DarkWarmBorder
 import com.example.ui.theme.EmeraldSolid
 import com.example.ui.dialogs.KeywordSubsBlue
 import com.example.ui.dialogs.WalletPurple
-import com.example.ui.theme.LightPinkTopBar
 import com.example.ui.theme.LucideIcons
 import com.example.ui.theme.OceanBlueSolid
+import com.example.ui.theme.OnVividPinkBar
 import com.example.ui.theme.PlumSolid
 import com.example.ui.theme.StampApricot
 import com.example.ui.theme.StampIndigo
 import com.example.ui.theme.StampRose
+import com.example.ui.theme.VividPinkBar
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
 import com.example.util.AppLanguage
@@ -80,7 +81,8 @@ fun HomePagerHeader(
         modifier = Modifier
             .fillMaxWidth()
             // v54.52：頂頭標題加條粉紅色底色（四頁共用）
-            .background(LightPinkTopBar)
+            // v54.54：底色轉鮮粉紅（Play Store icon 嗰種），標題／指示點／頁數轉白色
+            .background(VividPinkBar)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -92,7 +94,7 @@ fun HomePagerHeader(
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold
             ),
-            color = WarmIvoryText,
+            color = OnVividPinkBar,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
@@ -107,7 +109,7 @@ fun HomePagerHeader(
                     modifier = Modifier
                         .size(if (selected) 10.dp else 7.dp)
                         .clip(CircleShape)
-                        .background(if (selected) CoralCTA else DarkWarmBorder)
+                        .background(if (selected) OnVividPinkBar else OnVividPinkBar.copy(alpha = 0.45f))
                         .clickable { onSelectPage(i) }
                         .testTag("page_dot_$i")
                 )
@@ -116,7 +118,7 @@ fun HomePagerHeader(
         Text(
             text = "${currentPage + 1}/4",
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = WarmSandSubtext
+            color = OnVividPinkBar.copy(alpha = 0.9f)
         )
     }
 }
@@ -497,7 +499,8 @@ fun ToolsPage(
             Triple(LucideIcons.ScanBarcode, StampIndigo, Strings.barcodeScanMenu(lang)) to onScanBarcode,
             Triple(LucideIcons.Receipt, Color(0xFFE64980), Strings.receiptScanMenu(lang)) to onScanReceipt,
             Triple(LucideIcons.ImageUp, StampRose, Strings.imagePriceScanMenu(lang)) to onImageSearch,
-            Triple(LucideIcons.Mic, CoralCTA, Strings.voiceInputTitle(lang)) to onVoiceAdd,
+            // v54.54：語音輸入 icon 圓底轉紫色（全 app 一致）
+            Triple(LucideIcons.Mic, PlumSolid, Strings.voiceInputTitle(lang)) to onVoiceAdd,
             Triple(LucideIcons.Zap, CatOtherColors.accent, Strings.quickPresetsMenu(lang)) to onQuickPresets,
             Triple(LucideIcons.Clock, AmberSolid, Strings.expiryListTitle(lang)) to onOpenExpiry
         )
@@ -857,7 +860,8 @@ fun MyPage(
             testTag = "my_row_expense"
         )
         NavMenuRow(
-            icon = LucideIcons.History,
+            // v54.54：收據記錄 icon 轉收據圖案（鋸齒邊＋幾行字），紫色圓底不變
+            icon = LucideIcons.Receipt,
             iconBg = PlumSolid,
             label = Strings.receiptHistoryTitle(lang),
             onClick = onOpenReceiptHistory,
@@ -865,7 +869,8 @@ fun MyPage(
         )
         NavMenuRow(
             icon = LucideIcons.Users,
-            iconBg = CoralCTA,
+            // v54.54：多人協力 icon 圓底轉藍色（白色圖案不變）
+            iconBg = OceanBlueSolid,
             label = Strings.collaborateMenu(lang),
             onClick = onOpenCollaboration,
             testTag = "my_row_collaborate"

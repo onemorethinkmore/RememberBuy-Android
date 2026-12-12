@@ -209,12 +209,21 @@ fun ManageListsDialog(
                             onClick = { onCollaborateList(list) },
                             modifier = Modifier.size(36.dp)
                         ) {
-                            Icon(
-                                imageVector = LucideIcons.Users,
-                                contentDescription = Strings.collaborateShort(lang),
-                                tint = OceanBlueSolid,
-                                modifier = Modifier.size(16.dp)
-                            )
+                            // v54.54：多人協力掣轉藍色圓底＋白色圖案（同「我的」頁入口一致）
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(OceanBlueSolid),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = LucideIcons.Users,
+                                    contentDescription = Strings.collaborateShort(lang),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -259,7 +268,7 @@ fun ManageListsDialog(
                     contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp)
                 ) {
                     Text(
-                        text = Strings.cancel(lang),
+                        text = Strings.close(lang),
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
                     )

@@ -80,11 +80,13 @@ import com.example.ui.theme.InputLightGrayBorder
 import com.example.ui.theme.LightPinkTopBar
 import com.example.ui.theme.LucideIcons
 import com.example.ui.theme.OceanBlueSolid
+import com.example.ui.theme.PlumSolid
 import com.example.ui.theme.OnCloseCancelButton
 import com.example.ui.theme.OnCoralCTA
 import com.example.ui.theme.OnDarkButtonNeutral
 import com.example.ui.theme.StampIndigo
 import com.example.ui.theme.StationeryCard
+import com.example.ui.theme.VividRedCTA
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
 import com.example.ui.theme.WashiRuleLine
@@ -190,10 +192,28 @@ fun AddEditItemDialog(
         containerColor = StationeryCard,
         shape = RoundedCornerShape(24.dp),
         title = {
-            Text(
-                text = if (isEditing) Strings.editItemDialogTitle(lang) else Strings.addItemDialogTitle(lang),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // v54.54：標題前加 icon（購物車＋紅色圓底，同底部導覽列中間「＋」掣同色；新增／編輯共用）
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(VividRedCTA),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.ShoppingCart,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = if (isEditing) Strings.editItemDialogTitle(lang) else Strings.addItemDialogTitle(lang),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                )
+            }
         },
         text = {
             Column(
@@ -241,8 +261,9 @@ fun AddEditItemDialog(
                                         .size(34.dp)
                                         .clip(CircleShape)
                                         .background(
+                                            // v54.54：語音輸入 icon 圓底轉紫色（全 app 一致；聆聽中保持紅底）
                                             if (dialogVoiceController.isListening) CrimsonSolid
-                                            else OceanBlueSolid
+                                            else PlumSolid
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {

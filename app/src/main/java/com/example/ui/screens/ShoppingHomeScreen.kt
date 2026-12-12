@@ -189,18 +189,19 @@ import com.example.ui.theme.DarkEspressoBg
 import com.example.ui.theme.DarkWarmBorder
 import com.example.ui.theme.EmeraldSolid
 import com.example.ui.theme.InputLightGrayBorder
-import com.example.ui.theme.LightPinkTopBar
 import com.example.ui.theme.LucideIcons
 import com.example.ui.theme.OceanBlueSolid
 import com.example.ui.theme.OnCloseCancelButton
 import com.example.ui.theme.OnCoralCTA
 import com.example.ui.theme.OnDarkButtonNeutral
+import com.example.ui.theme.OnVividPinkBar
 import com.example.ui.theme.PlumSolid
 import com.example.ui.theme.WarmMutedHint
 import com.example.ui.theme.StampApricot
 import com.example.ui.theme.StampIndigo
 import com.example.ui.theme.StampRose
 import com.example.ui.theme.SupermarketAisleBackdrop
+import com.example.ui.theme.VividPinkBar
 import com.example.ui.theme.VividRedCTA
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
@@ -1012,15 +1013,16 @@ fun ShoppingHomeScreen(
                 // v54.50：四頁式 UI——底部四入口（清單／價格／工具／我的），同 HorizontalPager 雙向同步；
                 // 舊嘅 18 個 icon＋⋮ 選單全部搬去四頁入面（入口對照見 CHANGES-V54.50.md）。
                 // v54.52：底部導覽列底色改為粉紅色（成條 bar 連手勢區一齊粉紅）
+                // v54.54：底色轉鮮粉紅（Play Store icon 嗰種，同頂頭一樣），icon／字轉白色
                 Column(
                     modifier = Modifier
                         .navigationBarsPadding()
-                        .background(LightPinkTopBar)
+                        .background(VividPinkBar)
                 ) {
-                    HorizontalDivider(thickness = 1.dp, color = DarkWarmBorder.copy(alpha = 0.85f))
+                    HorizontalDivider(thickness = 1.dp, color = OnVividPinkBar.copy(alpha = 0.35f))
                     NavigationBar(
-                        containerColor = LightPinkTopBar,
-                        contentColor = WarmSandSubtext
+                        containerColor = VividPinkBar,
+                        contentColor = OnVividPinkBar
                     ) {
                         val navItems = listOf(
                             Triple(Strings.navList(currentLanguage), LucideIcons.ShoppingBag, "nav_list"),
@@ -1040,6 +1042,8 @@ fun ShoppingHomeScreen(
                                             .size(56.dp)
                                             .clip(CircleShape)
                                             .background(VividRedCTA)
+                                            // v54.54：底色轉鮮粉紅後紅色「＋」掣加白邊，唔會同底色撞埋一齊
+                                            .border(3.dp, Color.White, CircleShape)
                                             .clickable {
                                                 if (allLists.isEmpty()) {
                                                     Toast.makeText(context, Strings.createListFirstPrompt(currentLanguage), Toast.LENGTH_LONG).show()
@@ -1082,11 +1086,12 @@ fun ShoppingHomeScreen(
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = CoralCTA,
-                                    selectedTextColor = CoralCTA,
-                                    unselectedIconColor = WarmSandSubtext,
-                                    unselectedTextColor = WarmSandSubtext,
-                                    indicatorColor = CoralCTA.copy(alpha = 0.12f)
+                                    // v54.54：鮮粉紅底上面 icon／字一律白色（未選中淡少少），選中底紋用半透明白
+                                    selectedIconColor = OnVividPinkBar,
+                                    selectedTextColor = OnVividPinkBar,
+                                    unselectedIconColor = OnVividPinkBar.copy(alpha = 0.75f),
+                                    unselectedTextColor = OnVividPinkBar.copy(alpha = 0.75f),
+                                    indicatorColor = OnVividPinkBar.copy(alpha = 0.28f)
                                 ),
                                 modifier = Modifier.testTag(tag)
                             )
@@ -1156,9 +1161,11 @@ fun ShoppingHomeScreen(
                                     )
                                 }
 
-                                // 店舖篩選列（清單列上面）：「更多」開商店選擇視窗揀店舖
+                                // 店舖篩選列（清單列上面）：「全部商店」掣跟種類 chip 一樣顯示目前選擇，撳佢清篩選；「更多」開商店選擇視窗揀店舖
                                 StoreFilterRow(
+                                    selectedStoreFilter = selectedStoreFilter,
                                     lang = currentLanguage,
+                                    onSelectStore = { viewModel.setStoreFilter(it) },
                                     onShowStorePicker = { showStorePickerDialog = true },
                                     horizontalPadding = 0.dp
                                 )
@@ -1753,10 +1760,14 @@ fun ShoppingHomeScreen(
                                 }
                             }
 
-                            // v54.52：種類＋商店同一行（店舖列唔再係獨立一行）；v54.53：分隔線同「全部商店」chip 一齊取消
+                            // v54.52：種類＋商店同一行（店舖列唔再係獨立一行）；v54.54：「全部商店」掣加返（跟種類 chip 一樣），分隔線唔加返，行內劃一 8dp 間距
+                            // v54.54：篩選行成行置中（跟下面清單列一樣用 Box 置中包住可捲 Row；內容闊過屏幕嗰陣照舊可以橫向捲）
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
                             Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState())
                                     .padding(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1825,11 +1836,14 @@ fun ShoppingHomeScreen(
                                     ),
                                     modifier = Modifier.testTag("category_filter_more")
                                 )
-                                // v54.53：「全部商店」chip 已取消，呢行只留種類 chip＋「更多」＋商店「更多」
+                                // v54.54：「全部商店」掣加返，跟種類 chip 一樣顯示目前選擇（揀咗店舖只顯示店舖名，撳佢返「全部商店」）＋商店「更多」
                                 StoreFilterChips(
+                                    selectedStoreFilter = selectedStoreFilter,
                                     lang = currentLanguage,
+                                    onSelectStore = { viewModel.setStoreFilter(it) },
                                     onShowStorePicker = { showStorePickerDialog = true }
                                 )
+                            }
                             }
                         }
                     }
@@ -3296,7 +3310,8 @@ fun ShoppingHomeScreen(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(OceanBlueSolid),
+                            // v54.54：語音輸入 icon 圓底轉紫色（全 app 一致）
+                            .background(PlumSolid),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -4794,14 +4809,48 @@ private fun DebugAppCheckTokenBanner(
     }
 }
 
-// 首頁店舖篩選：只留「更多」掣（開商店選擇視窗，入面顯示目前選擇 ✓＋「全部商店」＋管理店舖）。
-// v54.53：取消「全部商店」chip（未篩選嗰陣嗰粒）同已選商店牌；篩選照舊經「更多」視窗揀。
+// 首頁店舖篩選：「全部商店」掣＋「更多」掣（開商店選擇視窗，入面顯示目前選擇 ✓＋「全部商店」＋管理店舖）。
+// v54.54：「全部商店」掣加返，做法跟「全部種類」chip 一樣——未篩選嗰陣顯示「全部商店」，
+// 揀咗某間店舖就只顯示嗰間店舖名（前面加 X），撳佢清走篩選返去「全部商店」。
+// 樣式跟 v54.52 嘅標籤底（DarkCardElevated＋深色字 WarmIvoryText，淺色模式字同 X 都睇到，
+// 唔會重犯 v54.52 之前嘅灰色空白 bug）；有篩選嗰陣用 1.5dp 藍邊框表示啟用。
+// v54.53：曾經取消「全部商店」chip 同已選商店牌，篩選只經「更多」視窗揀（v54.54 已回復）。
 // v54.52：店舖 chips 抽出做 RowScope 內容，等直向首頁可以將種類＋商店放喺同一行。
 @Composable
 private fun RowScope.StoreFilterChips(
+    selectedStoreFilter: String?,
     lang: AppLanguage,
+    onSelectStore: (String?) -> Unit,
     onShowStorePicker: () -> Unit
 ) {
+    val storeSelected = selectedStoreFilter != null
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = DarkCardElevated,
+        border = BorderStroke(
+            width = if (storeSelected) 1.5.dp else 1.dp,
+            color = if (storeSelected) OceanBlueSolid else DarkWarmBorder
+        ),
+        modifier = Modifier
+            .clickable { onSelectStore(null) }
+            .testTag("store_filter_current")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (storeSelected) {
+                Icon(LucideIcons.X, contentDescription = null, tint = WarmIvoryText, modifier = Modifier.size(13.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            Text(
+                text = selectedStoreFilter ?: Strings.allStoresLabel(lang),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
+                color = WarmIvoryText
+            )
+        }
+    }
+
     Surface(
         shape = RoundedCornerShape(50),
         color = DarkCardElevated,
@@ -4825,8 +4874,10 @@ private fun RowScope.StoreFilterChips(
 
 @Composable
 private fun StoreFilterRow(
+    selectedStoreFilter: String?,
     lang: AppLanguage,
-    // v54.53：商店列只留「更多」掣（「全部商店」chip 已取消；商店喺選擇視窗揀）
+    onSelectStore: (String?) -> Unit,
+    // v54.54：商店列「全部商店」掣（跟種類 chip 一樣顯示目前選擇）＋「更多」掣（商店喺選擇視窗揀）
     onShowStorePicker: () -> Unit,
     horizontalPadding: Dp = 16.dp
 ) {
@@ -4839,7 +4890,9 @@ private fun StoreFilterRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         StoreFilterChips(
+            selectedStoreFilter = selectedStoreFilter,
             lang = lang,
+            onSelectStore = onSelectStore,
             onShowStorePicker = onShowStorePicker
         )
     }

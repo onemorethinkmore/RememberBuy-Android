@@ -250,7 +250,8 @@ object Strings {
     fun delete(lang: AppLanguage) = if (lang == AppLanguage.EN) "Delete" else "刪除"
     fun reset(lang: AppLanguage) = if (lang == AppLanguage.EN) "Reset" else "重設"
     fun close(lang: AppLanguage) = if (lang == AppLanguage.EN) "Close" else "關閉"
-    fun cancel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Cancel" else "取消"
+    // v54.54：全 App 底部獨立「取消」掣改名「關閉」（Strings.cancel 已刪除，全部改用 Strings.close；
+    // 「取消全選」「取消修改」等複合詞不受影響）
 
     // Presets Management
     fun managePresetsTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Custom Quick Presets" else "自訂常備快捷商品"

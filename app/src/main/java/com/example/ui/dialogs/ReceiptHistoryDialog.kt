@@ -84,7 +84,8 @@ fun ReceiptHistoryDialog(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                // v54.52：標題 icon 用返「我的」頁入口同款（History＋紫色 PlumSolid，唔再係橙色 Receipt）
+                // v54.52：標題 icon 用返「我的」頁入口同款（紫色 PlumSolid 圓底）
+                // v54.54：icon 圖案轉收據形狀（鋸齒邊＋幾行字），同「我的」頁入口一致，紫色圓底不變
                 Box(
                     modifier = Modifier
                         .size(40.dp)
@@ -93,7 +94,7 @@ fun ReceiptHistoryDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = LucideIcons.History,
+                        imageVector = LucideIcons.Receipt,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(20.dp)

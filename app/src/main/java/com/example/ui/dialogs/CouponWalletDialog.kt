@@ -105,13 +105,22 @@ fun CouponWalletDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = LucideIcons.Tag,
-                    contentDescription = null,
-                    tint = WalletPurple,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+                // v54.54：標題 icon 加返紫色圓底＋白色 tag 圖案（同會員卡錢包標題 icon 一致）
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(WalletPurple),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.Tag,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = Strings.couponTabCoupons(lang),
                     fontSize = 19.sp,
@@ -240,7 +249,7 @@ fun CouponWalletDialog(
                             contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp)
                         ) {
                             Text(
-                                text = Strings.cancel(lang),
+                                text = Strings.close(lang),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )

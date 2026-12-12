@@ -987,7 +987,7 @@ fun ExpenseStatsPage(
                 ),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text(Strings.cancel(lang), fontWeight = FontWeight.SemiBold)
+                Text(Strings.close(lang), fontWeight = FontWeight.SemiBold)
             }
         }
     }

@@ -221,7 +221,7 @@ fun CategoryPickerDialog(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 28.dp, vertical = 10.dp)
                 ) {
                     Text(
-                        text = Strings.cancel(lang),
+                        text = Strings.close(lang),
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
                     )
@@ -318,7 +318,7 @@ fun StorePickerDialog(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 28.dp, vertical = 10.dp)
                 ) {
                     Text(
-                        text = Strings.cancel(lang),
+                        text = Strings.close(lang),
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
                     )

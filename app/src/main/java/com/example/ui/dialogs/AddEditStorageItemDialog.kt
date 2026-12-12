@@ -69,6 +69,7 @@ import com.example.ui.theme.EmeraldSolid
 import com.example.ui.theme.InputLightGrayBorder
 import com.example.ui.theme.LucideIcons
 import com.example.ui.theme.OceanBlueSolid
+import com.example.ui.theme.PlumSolid
 import com.example.ui.theme.OnCloseCancelButton
 import com.example.ui.theme.OnCoralCTA
 import com.example.ui.theme.OnDarkButtonNeutral
@@ -219,7 +220,8 @@ fun AddEditStorageItemDialog(
                                 modifier = Modifier
                                     .size(34.dp)
                                     .clip(CircleShape)
-                                    .background(if (voiceController.isListening) CrimsonSolid else OceanBlueSolid),
+                                    // v54.54：語音輸入 icon 圓底轉紫色（全 app 一致；聆聽中保持紅底）
+                                    .background(if (voiceController.isListening) CrimsonSolid else PlumSolid),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
