@@ -101,7 +101,7 @@ fun StoreManagerDialog(
                 )
             }
             Text(
-                text = if (lang == AppLanguage.EN) "Manage Stores" else "管理店舖",
+                text = if (lang == AppLanguage.EN) "Manage/Add Stores" else "管理/新增商店",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = WarmIvoryText,
                 modifier = Modifier.weight(1f)

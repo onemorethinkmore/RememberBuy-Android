@@ -315,7 +315,7 @@ fun StoreBrowseDialog(
                 ),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text(if (lang == AppLanguage.EN) "Manage Stores" else "管理店舖", fontWeight = FontWeight.Bold)
+                Text(if (lang == AppLanguage.EN) "Manage/Add Stores" else "管理/新增商店", fontWeight = FontWeight.Bold)
             }
             Button(
                 onClick = onDismiss,

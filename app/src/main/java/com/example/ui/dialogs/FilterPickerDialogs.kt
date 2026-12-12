@@ -183,7 +183,7 @@ fun CategoryPickerDialog(
                 )
             }
             HorizontalDivider(color = DarkWarmBorder)
-            // 新增自訂分類（原本種類列個「＋」掣搬入嚟）
+            // v54.63：改名「管理/新增分類」，icon 由「＋」轉做一支筆（跟管理商店行一樣）
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -195,13 +195,13 @@ fun CategoryPickerDialog(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Icon(
-                    imageVector = LucideIcons.Plus,
+                    imageVector = LucideIcons.Pencil,
                     contentDescription = null,
                     tint = WarmIvoryText,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = Strings.addCustomCategoryShort(lang),
+                    text = Strings.manageAddCategoriesLabel(lang),
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                     color = WarmIvoryText
                 )
@@ -280,7 +280,7 @@ fun StorePickerDialog(
                 )
             }
             HorizontalDivider(color = DarkWarmBorder)
-            // 管理店舖（原本店舖列建立／編輯／刪除掣搬入嚟）
+            // v54.63：改名「管理/新增商店」（原本店舖列建立／編輯／刪除掣搬入嚟）
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -298,7 +298,7 @@ fun StorePickerDialog(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = if (lang == AppLanguage.EN) "Manage stores" else "管理店舖",
+                    text = if (lang == AppLanguage.EN) "Manage/Add Stores" else "管理/新增商店",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                     color = WarmIvoryText
                 )

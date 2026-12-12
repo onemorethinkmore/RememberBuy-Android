@@ -1044,7 +1044,7 @@ fun AddEditItemDialog(
                         if (onManageStores != null) {
                             TextButton(onClick = { onManageStores.invoke() }) {
                                 Text(
-                                    text = if (lang == AppLanguage.EN) "Manage Stores" else "管理店舖",
+                                    text = if (lang == AppLanguage.EN) "Manage/Add Stores" else "管理/新增商店",
                                     fontWeight = FontWeight.Bold,
                                     color = OceanBlueSolid
                                 )

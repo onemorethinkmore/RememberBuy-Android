@@ -420,6 +420,8 @@ object Strings {
 
     // Custom Categories
     fun addCustomCategoryShort(lang: AppLanguage) = if (lang == AppLanguage.EN) "Custom" else "自訂分類"
+    // v54.63：種類選擇視窗底行改名（存貨視窗嗰粒「＋ 自訂分類」chip 唔受影響，照用上面嗰個）
+    fun manageAddCategoriesLabel(lang: AppLanguage) = if (lang == AppLanguage.EN) "Manage/Add Categories" else "管理/新增分類"
     fun addCategoryInlineShort(lang: AppLanguage) = if (lang == AppLanguage.EN) "New" else "自訂"
     fun manageCategoriesTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Custom Categories" else "管理／新增自訂分類"
     // v54.51：篩選器「更多」選擇視窗、管理／新增清單

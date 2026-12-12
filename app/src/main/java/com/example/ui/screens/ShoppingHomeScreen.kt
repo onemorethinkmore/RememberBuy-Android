@@ -1506,13 +1506,14 @@ fun ShoppingHomeScreen(
                                                 selectedContainerColor = currentCatColors.accent,
                                                 selectedLabelColor = Color.White
                                             ),
+                                            // v54.63：Wong 指定「全部種類」掣唔要白邊
                                             border = FilterChipDefaults.filterChipBorder(
                                                 enabled = true,
                                                 selected = true,
                                                 borderColor = Color.Transparent,
-                                                selectedBorderColor = Color.White.copy(alpha = 0.85f),
+                                                selectedBorderColor = Color.Transparent,
                                                 borderWidth = 0.dp,
-                                                selectedBorderWidth = 1.5.dp
+                                                selectedBorderWidth = 0.dp
                                             ),
                                             modifier = Modifier.testTag("category_filter_current_land")
                                         )
@@ -1847,13 +1848,14 @@ fun ShoppingHomeScreen(
                                         selectedContainerColor = currentCatColors.accent,
                                         selectedLabelColor = Color.White
                                     ),
+                                    // v54.63：Wong 指定「全部種類」掣唔要白邊
                                     border = FilterChipDefaults.filterChipBorder(
                                         enabled = true,
                                         selected = true,
                                         borderColor = Color.Transparent,
-                                        selectedBorderColor = Color.White.copy(alpha = 0.85f),
+                                        selectedBorderColor = Color.Transparent,
                                         borderWidth = 0.dp,
-                                        selectedBorderWidth = 1.5.dp
+                                        selectedBorderWidth = 0.dp
                                     ),
                                     modifier = Modifier.testTag("category_filter_current")
                                 )
@@ -4919,7 +4921,7 @@ private fun DebugAppCheckTokenBanner(
     }
 }
 
-// 首頁店舖篩選：「全部商店」掣＋「更多」掣（開商店選擇視窗，入面顯示目前選擇 ✓＋「全部商店」＋管理店舖）。
+// 首頁店舖篩選：「全部商店」掣＋「更多」掣（開商店選擇視窗，入面顯示目前選擇 ✓＋「全部商店」＋管理/新增商店）。
 // v54.54：「全部商店」掣加返，做法跟「全部種類」chip 一樣——未篩選嗰陣顯示「全部商店」，
 // 揀咗某間店舖就只顯示嗰間店舖名（前面加 X），撳佢清走篩選返去「全部商店」。
 // 樣式跟 v54.52 嘅標籤底（DarkCardElevated＋深色字 WarmIvoryText，淺色模式字同 X 都睇到，
