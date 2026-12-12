@@ -9,6 +9,9 @@ import android.webkit.WebViewClient
 import com.example.data.model.PriceWatchRawItem
 import com.example.data.model.ProductImageInfo
 import com.example.data.model.ProductPriceResult
+import com.example.data.model.SimilarProductCandidate
+import com.example.data.model.SimilarProductMatcher
+import com.example.data.model.SimilarProductSeed
 import com.example.data.model.SupermarketComparison
 import com.example.data.model.TodaySpecial
 import com.squareup.moshi.Moshi
@@ -297,6 +300,120 @@ class SupermarketPriceRepository(private val context: Context) {
         val tokens = normalizedQuery.split(Regex("[\\s,，+]+")).filter { it.isNotBlank() }
         val matched = searchOpwSafe(normalizedQuery, tokens).getOrNull().orEmpty()
         matched.firstOrNull()?.result
+    }
+
+    /**
+     * v54.57 「類似商品」：格價頁搜尋結果下面，列出同類替代選擇連惠康／百佳價。
+     * 純用已下載嘅 OPW 數據（同查價共用 6 小時快取，冇額外網絡請求、冇作價）：
+     * 以頭 3 件結果做種子（分類由 OPW 索引查返 cat1/cat2/cat3；種子唔喺 OPW
+     * 就用結果本身嘅 categoryName），候選係 OPW 入面有惠康／百佳價錢或優惠嘅貨，
+     * 配對規則見 [SimilarProductMatcher]。已經顯示嘅結果會排除；冇類似商品回空 list。
+     */
+    suspend fun findSimilarProducts(
+        results: List<ProductPriceResult>,
+        limit: Int = 10
+    ): List<ProductPriceResult> = withContext(Dispatchers.IO) {
+        if (results.isEmpty()) return@withContext emptyList()
+        val allItems = runCatching { getOrFetchPriceData() }.getOrNull().orEmpty()
+        if (allItems.isEmpty()) return@withContext emptyList()
+
+        val indexedByCode = allItems
+            .filter { !it.raw.code.isNullOrBlank() }
+            .associateBy { it.raw.code.orEmpty() }
+
+        val seeds = results.take(3).map { result ->
+            val indexed = indexedByCode[result.itemCode]
+            if (indexed != null) {
+                SimilarProductSeed(
+                    itemCode = result.itemCode,
+                    productName = indexed.productName,
+                    brandName = indexed.brandName,
+                    cat1 = indexed.raw.cat1Name?.getBestText().orEmpty(),
+                    cat2 = indexed.raw.cat2Name?.getBestText().orEmpty(),
+                    cat3 = indexed.raw.cat3Name?.getBestText().orEmpty()
+                )
+            } else {
+                SimilarProductSeed(
+                    itemCode = result.itemCode,
+                    productName = result.productName,
+                    brandName = result.brandName,
+                    cat1 = "",
+                    cat2 = "",
+                    cat3 = result.categoryName
+                )
+            }
+        }
+
+        val candidates = allItems.mapNotNull { indexed ->
+            if (indexed.raw.code.isNullOrBlank()) return@mapNotNull null
+            val chainPrices = indexed.raw.prices.filter {
+                it.supermarketCode.equals("WELLCOME", ignoreCase = true) ||
+                    it.supermarketCode.equals("PARKNSHOP", ignoreCase = true)
+            }
+            val chainOffers = indexed.raw.offers.filter {
+                it.supermarketCode.equals("WELLCOME", ignoreCase = true) ||
+                    it.supermarketCode.equals("PARKNSHOP", ignoreCase = true)
+            }
+            if (chainPrices.isEmpty() && chainOffers.isEmpty()) return@mapNotNull null
+            SimilarProductCandidate(
+                itemCode = indexed.raw.code.orEmpty(),
+                productName = indexed.productName,
+                brandName = indexed.brandName,
+                cat1 = indexed.raw.cat1Name?.getBestText().orEmpty(),
+                cat2 = indexed.raw.cat2Name?.getBestText().orEmpty(),
+                cat3 = indexed.raw.cat3Name?.getBestText().orEmpty(),
+                lowestPrice = chainPrices.mapNotNull { it.price?.toDoubleOrNull() }.minOrNull()
+            )
+        }
+
+        val ranked = SimilarProductMatcher.rank(
+            seeds = seeds,
+            candidates = candidates,
+            excludeCodes = results.map { it.itemCode }.filter { it.isNotBlank() }.toSet(),
+            excludeNameKeys = results
+                .map { SimilarProductMatcher.nameKey(it.brandName, it.productName) }
+                .toSet(),
+            limit = limit
+        )
+
+        ranked.mapNotNull { candidate ->
+            val indexed = indexedByCode[candidate.itemCode] ?: return@mapNotNull null
+            val wellcomePrice = indexed.raw.prices.find {
+                it.supermarketCode.equals("WELLCOME", ignoreCase = true)
+            }
+            val parknshopPrice = indexed.raw.prices.find {
+                it.supermarketCode.equals("PARKNSHOP", ignoreCase = true)
+            }
+            val wellcomeOffer = indexed.raw.offers.find {
+                it.supermarketCode.equals("WELLCOME", ignoreCase = true)
+            }
+            val parknshopOffer = indexed.raw.offers.find {
+                it.supermarketCode.equals("PARKNSHOP", ignoreCase = true)
+            }
+            val wellcomeComp = buildComparison(
+                supermarketName = "惠康 Wellcome",
+                code = "WELLCOME",
+                rawPrice = wellcomePrice?.price,
+                offerText = wellcomeOffer?.getOfferText(),
+                productName = indexed.searchLabel
+            )
+            val parknshopComp = buildComparison(
+                supermarketName = "百佳 PARKnSHOP",
+                code = "PARKNSHOP",
+                rawPrice = parknshopPrice?.price,
+                offerText = parknshopOffer?.getOfferText(),
+                productName = indexed.searchLabel
+            )
+            if (wellcomeComp == null && parknshopComp == null) return@mapNotNull null
+            finalizeProductResult(
+                itemCode = candidate.itemCode,
+                productName = indexed.productName,
+                brandName = indexed.brandName,
+                categoryName = indexed.categoryName,
+                wellcome = wellcomeComp,
+                parknshop = parknshopComp
+            )
+        }
     }
 
     /**

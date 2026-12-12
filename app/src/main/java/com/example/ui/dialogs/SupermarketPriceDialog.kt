@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -176,6 +177,9 @@ fun SupermarketPriceDialog(
     var searchInput by remember { mutableStateOf(initialQuery) }
     var isLoading by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<ProductPriceResult>>(emptyList()) }
+    // v54.57：類似商品（搜尋結果下面一欄；冇就成欄唔顯示）
+    var similarProducts by remember { mutableStateOf<List<ProductPriceResult>>(emptyList()) }
+    var searchGeneration by remember { mutableStateOf(0) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var hasSearched by remember { mutableStateOf(false) }
     var fallbackMatchedNotice by remember { mutableStateOf<String?>(null) }
@@ -199,11 +203,25 @@ fun SupermarketPriceDialog(
         errorMessage = null
         fallbackMatchedNotice = null
         hasSearched = true
+        similarProducts = emptyList()
+        val generation = ++searchGeneration
         coroutineScope.launch {
             val res = repo.searchPricesWithFallbacks(query, fallbackList)
             isLoading = false
             res.onSuccess { outcome ->
                 results = outcome.results
+                // v54.57：結果出咗之後先載入類似商品（OPW 快取，唔阻搜尋顯示）；
+                // generation 對唔上即係已經做咗新搜尋，唔好俾舊結果覆蓋。
+                if (outcome.results.isNotEmpty()) {
+                    launch {
+                        val similar = runCatching {
+                            repo.findSimilarProducts(outcome.results)
+                        }.getOrDefault(emptyList())
+                        if (generation == searchGeneration) {
+                            similarProducts = similar
+                        }
+                    }
+                }
                 if (outcome.usedFallback && outcome.matchedQuery.isNotBlank()) {
                     fallbackMatchedNotice = Strings.autoFallbackSearchBanner(outcome.matchedQuery, lang)
                     searchInput = outcome.matchedQuery
@@ -645,6 +663,66 @@ fun SupermarketPriceDialog(
         }
     }
 
+    // v54.57：類似商品欄（直向／橫向共用；冇類似商品就成欄唔顯示，唔留空盒）
+    val similarSection: LazyListScope.() -> Unit = {
+        if (similarProducts.isNotEmpty()) {
+            item(key = "similar_header") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .testTag("similar_products_header"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(OceanBlueSolid),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = LucideIcons.Sparkles,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "類似商品",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = WarmIvoryText
+                        )
+                        Text(
+                            text = "同類替代選擇 · 消委會格價數據",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = WarmSandSubtext
+                        )
+                    }
+                }
+            }
+            items(
+                items = similarProducts,
+                key = { "similar_" + it.itemCode.ifBlank { "${it.brandName}_${it.productName}" } }
+            ) { item ->
+                SimilarProductCard(
+                    item = item,
+                    adoptLabel = adoptButtonLabel ?: "套用此價",
+                    onSelectPrice = { price, name, storeName ->
+                        dismissKeyboard()
+                        onApplyPrice?.invoke(price, name, storeName)
+                        onDismiss()
+                    }
+                )
+            }
+        }
+    }
+
     StandardNavDialog(
         onDismissRequest = {
             dismissKeyboard()
@@ -933,6 +1011,9 @@ fun SupermarketPriceDialog(
                                         }
                                     )
                                 }
+
+                                // v54.57：類似商品（結果下面；冇就唔顯示）
+                                similarSection()
                             }
                         }
                     } else {
@@ -1026,6 +1107,9 @@ fun SupermarketPriceDialog(
                                     }
                                 )
                             }
+
+                            // v54.57：類似商品（結果下面；冇就唔顯示）
+                            similarSection()
                         }
 
                         HorizontalDivider(color = WashiRuleLine)
@@ -1604,6 +1688,194 @@ private fun SupermarketRow(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * v54.57 類似商品一列：全寬貨名（跟今日特價行款）、品牌・分類副行、
+ * 惠康紅／百佳藍價錢牌。撳價錢牌 = 同正常結果一樣套用
+ * （價錢＋貨名＋店舖名一併傳出，主頁寫入 storeName 牌，v54.40 行為）。
+ * 唔載入商品圖，十件都唔會多十個網絡請求。
+ */
+@Composable
+private fun SimilarProductCard(
+    item: ProductPriceResult,
+    adoptLabel: String = "套用此價",
+    onSelectPrice: ((Double, String, String) -> Unit)? = null
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .techoCardStyle(
+                cornerRadius = 16.dp,
+                elevation = 5.dp,
+                containerColor = DarkCardElevated,
+                borderColor = DarkWarmBorder
+            )
+            .testTag("similar_product_${item.itemCode}")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = item.productName,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (item.brandName.isNotBlank() || item.categoryName.isNotBlank()) {
+                Text(
+                    text = listOf(item.brandName, item.categoryName)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" • "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SimilarChainPriceTag(
+                    chainName = "惠康",
+                    tagColor = Color(0xFFE31837),
+                    data = item.wellcome,
+                    adoptLabel = adoptLabel,
+                    modifier = Modifier.weight(1f),
+                    onAdopt = onSelectPrice?.let { cb ->
+                        item.wellcome?.let { w ->
+                            {
+                                val price = w.promoPricePerUnit ?: w.currentPrice ?: 0.0
+                                cb(price, item.productName, "惠康")
+                            }
+                        }
+                    }
+                )
+                SimilarChainPriceTag(
+                    chainName = "百佳",
+                    tagColor = Color(0xFF005EB8),
+                    data = item.parknshop,
+                    adoptLabel = adoptLabel,
+                    modifier = Modifier.weight(1f),
+                    onAdopt = onSelectPrice?.let { cb ->
+                        item.parknshop?.let { p ->
+                            {
+                                val price = p.promoPricePerUnit ?: p.currentPrice ?: 0.0
+                                cb(price, item.productName, "百佳")
+                            }
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimilarChainPriceTag(
+    chainName: String,
+    tagColor: Color,
+    data: SupermarketComparison?,
+    adoptLabel: String,
+    modifier: Modifier = Modifier,
+    onAdopt: (() -> Unit)? = null
+) {
+    val hasPrice = data != null && (data.currentPrice != null || data.promoPricePerUnit != null)
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (data != null) tagColor else DarkCardElevated,
+        border = if (data != null) null else BorderStroke(1.dp, WashiRuleLine),
+        modifier = modifier.then(
+            if (data != null && hasPrice && onAdopt != null) {
+                Modifier.clickable { onAdopt() }
+            } else {
+                Modifier
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = chainName,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = if (data != null) Color.White else MaterialTheme.colorScheme.outline
+            )
+            if (data != null) {
+                Text(
+                    text = data.formattedCurrentPrice,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (data.promoPricePerUnit != null &&
+                    data.currentPrice != null &&
+                    data.promoPricePerUnit < data.currentPrice
+                ) {
+                    Text(
+                        text = "均價約 HK$ ${String.format("%.2f", data.promoPricePerUnit)}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = Color.White.copy(alpha = 0.9f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else if (!data.offerDescription.isNullOrBlank()) {
+                    Text(
+                        text = data.offerDescription,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = Color.White.copy(alpha = 0.9f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (hasPrice && onAdopt != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            text = adoptLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color.White
+                        )
+                        Icon(
+                            imageVector = LucideIcons.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(11.dp),
+                            tint = Color.White
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    text = "暫無報價",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                    color = MaterialTheme.colorScheme.outline
+                )
             }
         }
     }
