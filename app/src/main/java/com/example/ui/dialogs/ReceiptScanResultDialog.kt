@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,14 +21,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -45,12 +45,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.ReceiptLineItem
 import com.example.data.model.ScannedReceipt
 import com.example.ui.theme.CoralCTA
 import com.example.ui.theme.DarkCardElevated
+import com.example.ui.theme.DarkCardSurface
 import com.example.ui.theme.DarkWarmBorder
 import com.example.ui.theme.EmeraldSolid
 import com.example.ui.theme.WarmIvoryText
@@ -67,6 +66,7 @@ import com.example.util.Strings
  * 每行都可以改名、數量、價錢或者刪除；睇唔清楚嘅行會標「待覆核」，
  * 唔會靜靜丟棄。合計只計已打勾嘅行。價錢一律記錄為實付價錢。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReceiptScanResultDialog(
     receipt: ScannedReceipt,
@@ -100,30 +100,19 @@ fun ReceiptScanResultDialog(
     }
     val hasPricedChecked = editableLines.any { it.checked && (it.priceText.toDoubleOrNull() != null || it.totalText.toDoubleOrNull() != null) }
 
-    Dialog(
+    // v54.55：改用 ModalBottomSheet，唔再用 Dialog 自製 bottom sheet。
+    // 根因：之前 Dialog（decorFitsSystemWindows=false）入面 Box 貼底對齊，
+    // 喺 Wong 部機（ColorOS）對話框視窗底邊去咗屏幕底邊下面，而 dialog 入面
+    // navigationBarsPadding 又預留唔到足夠安全距離，v54.48 固定咗嘅底部掣列
+    // 成行俾人推出屏幕一半（截圖：掣切一半、手勢條壓住掣）。
+    // ModalBottomSheet 由系統正確錨定喺導覽列上面，連手勢區安全距離一齊處理，
+    // 底部掣完整顯示喺手勢條上面；高度上限 640dp 不變，內容照舊自己捲。
+    ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        containerColor = DarkCardSurface
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.45f)),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, DarkWarmBorder)
-            ) {
-                // v54.48：底部兩個掣固定喺可捲區外面——之前佢哋喺 verticalScroll
-                // 內容最底，收據行數多嗰陣要捲到底先見到，開頭只係見到一半，
-                // 俾畫面底邊截咗。宜家內容區捲，掣永遠完整可見、可撳。
-                // 外層 Box 嘅 navigationBarsPadding 喺 Dialog 入面唔生效（掣貼住
-                // 屏幕底邊），改為底部掣行自己加 navigationBarsPadding。
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -133,17 +122,8 @@ fun ReceiptScanResultDialog(
                         modifier = Modifier
                             .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 18.dp, vertical = 14.dp)
+                            .padding(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 14.dp)
                     ) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .width(40.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(DarkWarmBorder)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -273,13 +253,13 @@ fun ReceiptScanResultDialog(
                         )
                     }
                     }
-                    // 固定底部掣（唔捲動）：全部加入清單／關閉
+                    // 固定底部掣（唔捲動）：全部加入清單／關閉。
+                    // 手勢區安全距離由 ModalBottomSheet 處理，呢度只留返本身邊距。
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(start = 18.dp, top = 4.dp, end = 18.dp, bottom = 14.dp)
+                            .padding(start = 18.dp, top = 4.dp, end = 18.dp, bottom = 18.dp)
                     ) {
                         Button(
                             onClick = { onAddToList(currentReceipt(checkedOnly = true)) },
@@ -307,8 +287,6 @@ fun ReceiptScanResultDialog(
                         }
                     }
                 }
-            }
-        }
     }
 }
 

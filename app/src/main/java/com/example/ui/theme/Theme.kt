@@ -61,12 +61,15 @@ fun MyApplicationTheme(
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
         val controller = WindowCompat.getInsetsController(window, view)
-        controller.isAppearanceLightStatusBars = !dark
-        controller.isAppearanceLightNavigationBars = !dark
+        // v54.55：頂頭鮮粉紅上到頂、底部導覽列鮮粉紅貼到底，
+        // 狀態列／導覽列 icon 一律白色（唔跟淺色／暗黑模式），喺粉紅底上面先睇得清。
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = false
+        val barColor = (if (dark) Color(0xFFD92B36) else Color(0xFFFF3A44)).toArgb()
         @Suppress("DEPRECATION")
-        window.statusBarColor = DarkEspressoBg.toArgb()
+        window.statusBarColor = barColor
         @Suppress("DEPRECATION")
-        window.navigationBarColor = DarkEspressoBg.toArgb()
+        window.navigationBarColor = barColor
     }
 
     val colorScheme = remember(dark, accent) {

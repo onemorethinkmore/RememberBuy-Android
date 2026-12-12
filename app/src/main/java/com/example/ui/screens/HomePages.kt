@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -82,7 +83,10 @@ fun HomePagerHeader(
             .fillMaxWidth()
             // v54.52：頂頭標題加條粉紅色底色（四頁共用）
             // v54.54：底色轉鮮粉紅（Play Store icon 嗰種），標題／指示點／頁數轉白色
+            // v54.55：粉紅底上到頂——background 之後先 statusBarsPadding，
+            // 狀態列嗰截都係鮮粉紅，標題內容就留喺狀態列下面唔會重疊。
             .background(VividPinkBar)
+            .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)

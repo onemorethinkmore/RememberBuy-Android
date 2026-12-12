@@ -67,15 +67,11 @@ class MainActivity : ComponentActivity() {
             }.getOrDefault(AppThemeMode.SYSTEM)
             ThemeSettings.accent = Color(store.loadAccentColorArgb())
         }
+        // v54.55：頂／底都係鮮粉紅 bar 上到邊，系統列 icon 用白色（dark style），
+        // 底色透明等 Compose 嘅鮮粉紅透出嚟填滿狀態列／手勢區。
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(
-                android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT
-            ),
-            navigationBarStyle = SystemBarStyle.light(
-                android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT
-            )
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         setContent {
             MyApplicationTheme {

@@ -26,6 +26,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -99,6 +101,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -991,7 +994,8 @@ fun ShoppingHomeScreen(
 
     // v54.42：開支統計已搬去獨立新視窗 ExpenseStatsActivity，主頁唔再有全屏 overlay。
     Box(modifier = Modifier.fillMaxSize()) {
-        SupermarketAisleBackdrop {
+        // v54.55：貨品架底圖移落少少（40dp），唔好貼住鮮粉紅頂頭下面即刻開始。
+        SupermarketAisleBackdrop(imageTopOffset = 40.dp) {
     // v54.50：四頁式 UI（0 清單 / 1 價格 / 2 工具 / 3 我的），左右撥動＋底部四入口同步。
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
     // v54.50：本月慳到金額＝追蹤商品基線價減去目前最低價嘅正數總和（本地計算）。
@@ -1014,15 +1018,19 @@ fun ShoppingHomeScreen(
                 // 舊嘅 18 個 icon＋⋮ 選單全部搬去四頁入面（入口對照見 CHANGES-V54.50.md）。
                 // v54.52：底部導覽列底色改為粉紅色（成條 bar 連手勢區一齊粉紅）
                 // v54.54：底色轉鮮粉紅（Play Store icon 嗰種，同頂頭一樣），icon／字轉白色
+                // v54.55：導覽列貼住最底——background 之後先 navigationBarsPadding，
+                // 鮮粉紅填到屏幕最底邊（連手勢區），icon／字就留喺手勢區上面；
+                // NavigationBar 自己嘅 windowInsets 歸零，避免同外層 padding 重複計。
                 Column(
                     modifier = Modifier
-                        .navigationBarsPadding()
                         .background(VividPinkBar)
+                        .navigationBarsPadding()
                 ) {
                     HorizontalDivider(thickness = 1.dp, color = OnVividPinkBar.copy(alpha = 0.35f))
                     NavigationBar(
                         containerColor = VividPinkBar,
-                        contentColor = OnVividPinkBar
+                        contentColor = OnVividPinkBar,
+                        windowInsets = WindowInsets(0.dp)
                     ) {
                         val navItems = listOf(
                             Triple(Strings.navList(currentLanguage), LucideIcons.ShoppingBag, "nav_list"),
@@ -1031,7 +1039,7 @@ fun ShoppingHomeScreen(
                             Triple(Strings.navMy(currentLanguage), LucideIcons.UserCheck, "nav_my")
                         )
                         navItems.forEachIndexed { index, (label, icon, tag) ->
-                            // v54.51：中間加紅色圓底「＋」新增掣（清單／價格 | ＋ | 工具／我的）
+                            // v54.51：中間加圓底「＋」新增掣（清單／價格 | ＋ | 工具／我的）；v54.55 底色轉綠色
                             if (index == 2) {
                                 Box(
                                     modifier = Modifier.weight(1f),
@@ -1041,8 +1049,9 @@ fun ShoppingHomeScreen(
                                         modifier = Modifier
                                             .size(56.dp)
                                             .clip(CircleShape)
-                                            .background(VividRedCTA)
-                                            // v54.54：底色轉鮮粉紅後紅色「＋」掣加白邊，唔會同底色撞埋一齊
+                                            // v54.55：「＋」掣底色轉綠色（EmeraldSolid），白色「＋」同白邊不變，
+                                            // 喺鮮粉紅導覽列上面一樣突出。
+                                            .background(EmeraldSolid)
                                             .border(3.dp, Color.White, CircleShape)
                                             .clickable {
                                                 if (allLists.isEmpty()) {
@@ -1101,10 +1110,18 @@ fun ShoppingHomeScreen(
             }
         ) { innerPadding ->
             // v54.50：四頁式 UI——共用頂部標題區（頁面標題＋指示點），中間左右撥動切頁。
+            // v54.55：唔用 innerPadding 嘅頂部 inset——頂頭要上到屏幕最頂，
+            // 鮮粉紅填埋狀態列嗰截（標題內容由 HomePagerHeader 嘅 statusBarsPadding 避開狀態列）；
+            // 左右／底部 padding 照用 innerPadding，內容唔會俾底部導覽列遮住。
+            val layoutDirection = LocalLayoutDirection.current
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .padding(
+                        start = innerPadding.calculateStartPadding(layoutDirection),
+                        end = innerPadding.calculateEndPadding(layoutDirection),
+                        bottom = innerPadding.calculateBottomPadding()
+                    )
             ) {
                 HomePagerHeader(
                     currentPage = pagerState.currentPage,

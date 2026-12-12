@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,6 +33,8 @@ import com.example.R
 @Composable
 fun SupermarketAisleBackdrop(
     modifier: Modifier = Modifier,
+    // v54.55：貨品架底圖可以整體移落少少（主頁用；登入頁維持貼頂）。
+    imageTopOffset: Dp = 0.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(
@@ -44,6 +47,7 @@ fun SupermarketAisleBackdrop(
                 .fillMaxWidth()
                 .fillMaxHeight(0.46f)
                 .align(Alignment.TopCenter)
+                .offset(y = imageTopOffset)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_supermarket_aisle_bg_1794651555634),
