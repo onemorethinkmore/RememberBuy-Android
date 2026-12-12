@@ -61,11 +61,12 @@ fun MyApplicationTheme(
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
         val controller = WindowCompat.getInsetsController(window, view)
-        // v54.55：頂頭鮮粉紅上到頂、底部導覽列鮮粉紅貼到底，
-        // 狀態列／導覽列 icon 一律白色（唔跟淺色／暗黑模式），喺粉紅底上面先睇得清。
+        // v54.55：頂頭上到頂、底部導覽列貼到底；v54.60 底色改 Instagram 幻彩漸變。
+        // 狀態列／導覽列 icon 一律白色（唔跟淺色／暗黑模式），喺幻彩底上面先睇得清。
         controller.isAppearanceLightStatusBars = false
         controller.isAppearanceLightNavigationBars = false
-        val barColor = (if (dark) Color(0xFFBE557E) else Color(0xFFEC759F)).toArgb()
+        // 舊版系統列單色 fallback：用漸變起點紫色（淺 #833AB4／暗 #5E2B97）
+        val barColor = (if (dark) Color(0xFF5E2B97) else Color(0xFF833AB4)).toArgb()
         @Suppress("DEPRECATION")
         window.statusBarColor = barColor
         @Suppress("DEPRECATION")

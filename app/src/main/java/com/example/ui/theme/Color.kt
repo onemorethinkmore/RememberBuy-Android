@@ -3,6 +3,7 @@ package com.example.ui.theme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 
@@ -29,12 +30,30 @@ val OnCoralCTA = Color.White                  // 主按鈕純白文字
 val VividRedCTA = Color(0xFFEF2B2B)           // 鮮紅色主行動按鈕（「新增項目」）
 var LightPinkTopBar by mutableStateOf(Color(0xFFFFDFE9))       // 頂 Bar（主色淡色版）
 // v54.54：四頁共用頂頭＋底部導覽列底色轉鮮粉紅（唔再跟主色變淡粉紅）。
-// v54.56：Wong 指定轉用「記住買」App icon 個粉紅底——由佢張 icon 截圖取色，
-// 粉紅像素中位數 #EC759F（淺色）；暗黑 #BE557E（同色系深色版，唔會喺暗底太刺眼）。
-// 上面嘅字同 icon 保持白色（標題粗體大字、導覽列粗體，喺柔和粉紅上面仍然清楚，
-// 同 icon 白字感覺一致）；未選中嘅指示點／導覽列字 alpha 已調高少少補對比。
-var VividPinkBar by mutableStateOf(Color(0xFFEC759F))
-val OnVividPinkBar = Color.White              // 粉紅底上面嘅字／icon
+// v54.56：Wong 指定轉用「記住買」App icon 個粉紅底 #EC759F（暗黑 #BE557E）。
+// v54.60：Wong 指定頂頭 Bar＋底部導覽列底色改為 Instagram 幻彩漸變
+// （左上紫 → 洋紅／粉紅 → 右下橙黃，對角 linear gradient）。
+// 淺色 stops：#833AB4（紫）→ #C13584（洋紅）→ #E1306C（粉紅）
+//   → #FD1D1D（紅）→ #F77737（橙）→ #FCB045（橙黃）。
+// 暗黑 stops（同色系深色版）：#5E2B97 → #8E245E → #B02A52
+//   → #C1272D → #C25E1E → #C77D0A。
+// 上面嘅字同 icon 保持白色（標題粗體大字、導覽列粗體）；
+// 未選中指示點／導覽列字 alpha 已調高少少補對比，選中底紋半透明白。
+// VividPinkBar 保留做代表色（洋紅），俾需要單色嘅位置用；
+// 真正畫頂頭／導覽列底用 VividBarBrush。
+val IgGradientStopsLight: List<Color> = listOf(
+    Color(0xFF833AB4), Color(0xFFC13584), Color(0xFFE1306C),
+    Color(0xFFFD1D1D), Color(0xFFF77737), Color(0xFFFCB045)
+)
+val IgGradientStopsDark: List<Color> = listOf(
+    Color(0xFF5E2B97), Color(0xFF8E245E), Color(0xFFB02A52),
+    Color(0xFFC1272D), Color(0xFFC25E1E), Color(0xFFC77D0A)
+)
+fun igBarBrush(dark: Boolean): Brush =
+    Brush.linearGradient(if (dark) IgGradientStopsDark else IgGradientStopsLight)
+var VividPinkBar by mutableStateOf(Color(0xFFE1306C))
+var VividBarBrush by mutableStateOf(igBarBrush(false))
+val OnVividPinkBar = Color.White              // 幻彩底上面嘅字／icon
 var InputLightGrayBorder by mutableStateOf(Color(0xFFB8C0CC))  // 輸入框框線
 val BurntTerracotta = Color(0xFFE55B34)       // 鮮明暖橘紅實色（今日特價等固定色）
 
@@ -79,7 +98,8 @@ fun applyAppColors(dark: Boolean, accent: Color) {
         WarmSandSubtext = Color(0xFFA5AAB4)
         WarmMutedHint = Color(0xFF7C828E)
         LightPinkTopBar = lerp(Color(0xFF12141A), accent, 0.28f)
-        VividPinkBar = Color(0xFFBE557E)
+        VividPinkBar = Color(0xFFB02A52)
+        VividBarBrush = igBarBrush(true)
         InputLightGrayBorder = Color(0xFF454C5A)
         AlmondBeigeDeep = Color(0xFF2C313D)
         WarmShadowColor = Color(0xFF000000)
@@ -101,7 +121,8 @@ fun applyAppColors(dark: Boolean, accent: Color) {
         WarmSandSubtext = Color(0xFF5D6672)
         WarmMutedHint = Color(0xFF8B94A1)
         LightPinkTopBar = lerp(Color.White, accent, 0.16f)
-        VividPinkBar = Color(0xFFEC759F)
+        VividPinkBar = Color(0xFFE1306C)
+        VividBarBrush = igBarBrush(false)
         InputLightGrayBorder = Color(0xFFB8C0CC)
         AlmondBeigeDeep = Color(0xFFECEAE4)
         WarmShadowColor = Color(0xFF28323F)

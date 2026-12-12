@@ -58,7 +58,7 @@ import com.example.ui.theme.PlumSolid
 import com.example.ui.theme.StampApricot
 import com.example.ui.theme.StampIndigo
 import com.example.ui.theme.StampRose
-import com.example.ui.theme.VividPinkBar
+import com.example.ui.theme.VividBarBrush
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
 import com.example.util.AppLanguage
@@ -82,10 +82,11 @@ fun HomePagerHeader(
         modifier = Modifier
             .fillMaxWidth()
             // v54.52：頂頭標題加條粉紅色底色（四頁共用）
-            // v54.54：底色轉鮮粉紅（Play Store icon 嗰種），標題／指示點／頁數轉白色
-            // v54.55：粉紅底上到頂——background 之後先 statusBarsPadding，
-            // 狀態列嗰截都係鮮粉紅，標題內容就留喺狀態列下面唔會重疊。
-            .background(VividPinkBar)
+            // v54.54：底色轉鮮粉紅，標題／指示點／頁數轉白色
+            // v54.55：底色上到頂——background 之後先 statusBarsPadding，
+            // 狀態列嗰截都係同一底色，標題內容就留喺狀態列下面唔會重疊。
+            // v54.60：底色改 Instagram 幻彩漸變（左上紫→洋紅粉紅→右下橙黃）。
+            .background(VividBarBrush)
             .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

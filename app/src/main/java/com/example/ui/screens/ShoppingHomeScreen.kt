@@ -205,7 +205,7 @@ import com.example.ui.theme.StampApricot
 import com.example.ui.theme.StampIndigo
 import com.example.ui.theme.StampRose
 import com.example.ui.theme.SupermarketAisleBackdrop
-import com.example.ui.theme.VividPinkBar
+import com.example.ui.theme.VividBarBrush
 import com.example.ui.theme.VividRedCTA
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
@@ -1020,19 +1020,21 @@ fun ShoppingHomeScreen(
             bottomBar = {
                 // v54.50：四頁式 UI——底部四入口（清單／價格／工具／我的），同 HorizontalPager 雙向同步；
                 // 舊嘅 18 個 icon＋⋮ 選單全部搬去四頁入面（入口對照見 CHANGES-V54.50.md）。
-                // v54.52：底部導覽列底色改為粉紅色（成條 bar 連手勢區一齊粉紅）
-                // v54.54：底色轉鮮粉紅（Play Store icon 嗰種，同頂頭一樣），icon／字轉白色
+                // v54.52：底部導覽列底色改為粉紅色（成條 bar 連手勢區一齊）
+                // v54.54：底色轉鮮粉紅（同頂頭一樣），icon／字轉白色
                 // v54.55：導覽列貼住最底——background 之後先 navigationBarsPadding，
-                // 鮮粉紅填到屏幕最底邊（連手勢區），icon／字就留喺手勢區上面；
+                // 底色填到屏幕最底邊（連手勢區），icon／字就留喺手勢區上面；
                 // NavigationBar 自己嘅 windowInsets 歸零，避免同外層 padding 重複計。
+                // v54.60：底色改 Instagram 幻彩漸變（同頂頭一樣）；NavigationBar
+                // 本身透明，透出外層 Column 嘅漸變，成條 bar 連手勢區一幅漸變。
                 Column(
                     modifier = Modifier
-                        .background(VividPinkBar)
+                        .background(VividBarBrush)
                         .navigationBarsPadding()
                 ) {
                     HorizontalDivider(thickness = 1.dp, color = OnVividPinkBar.copy(alpha = 0.35f))
                     NavigationBar(
-                        containerColor = VividPinkBar,
+                        containerColor = Color.Transparent,
                         contentColor = OnVividPinkBar,
                         windowInsets = WindowInsets(0.dp)
                     ) {
@@ -1099,12 +1101,12 @@ fun ShoppingHomeScreen(
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    // v54.54：鮮粉紅底上面 icon／字一律白色（未選中淡少少），選中底紋用半透明白
+                                    // v54.54：底色上面 icon／字一律白色（未選中淡少少），選中底紋用半透明白（v54.60 幻彩底 alpha 加到 0.35 保持可見）
                                     selectedIconColor = OnVividPinkBar,
                                     selectedTextColor = OnVividPinkBar,
                                     unselectedIconColor = OnVividPinkBar.copy(alpha = 0.9f),
                                     unselectedTextColor = OnVividPinkBar.copy(alpha = 0.9f),
-                                    indicatorColor = OnVividPinkBar.copy(alpha = 0.28f)
+                                    indicatorColor = OnVividPinkBar.copy(alpha = 0.35f)
                                 ),
                                 modifier = Modifier.testTag(tag)
                             )
