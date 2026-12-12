@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -203,6 +206,58 @@ fun summarizeExpenses(
         countedReceipts = counted,
         skippedReceipts = skipped
     )
+}
+
+
+// ---------- v54.59 開支分類統計 ----------
+
+/** 一個分類喺今個月嘅開支；[category] 空字串 = 未分類（舊收據冇分類）。 */
+data class CategoryExpense(
+    val category: String,
+    val total: Double,
+    val receiptCount: Int
+)
+
+/**
+ * 今個月按收據分類拆分開支（同超市比例同一口徑：只計今個月、有總額嘅收據）。
+ * 未分類（category 空白）誠實咁自成一類，唔會撥入其他分類；按金額由大到小排。
+ */
+fun summarizeCategoryExpenses(
+    receipts: List<ScannedReceipt>,
+    nowMillis: Long = System.currentTimeMillis()
+): List<CategoryExpense> {
+    val cal = Calendar.getInstance()
+    cal.timeInMillis = nowMillis
+    val curYear = cal.get(Calendar.YEAR)
+    val curMonth = cal.get(Calendar.MONTH) + 1
+    val totals = mutableMapOf<String, Double>()
+    val counts = mutableMapOf<String, Int>()
+    for (receipt in receipts) {
+        val total = receipt.displayTotal()
+        val ym = receiptYearMonth(receipt)
+        if (total == null || total <= 0.0 || ym == null) continue
+        if (ym.first != curYear || ym.second != curMonth) continue
+        val key = receipt.category.trim()
+        totals[key] = (totals[key] ?: 0.0) + total
+        counts[key] = (counts[key] ?: 0) + 1
+    }
+    return totals.entries
+        .map { (category, total) -> CategoryExpense(category, total, counts[category] ?: 0) }
+        .sortedWith(compareByDescending<CategoryExpense> { it.total }.thenBy { it.category })
+}
+
+/** 分類固定色（快選分類各自一隻色，圖例同圓餅一致）；自訂分類按次序輪住用色盤。 */
+private fun categoryExpenseColor(category: String, index: Int): Color = when (category) {
+    "食品雜貨", "Groceries" -> Color(0xFF18B26B)
+    "日用品", "Household" -> Color(0xFF1F8FEB)
+    "個人護理", "Personal care" -> Color(0xFFEC759F)
+    "藥品", "Medicine" -> Color(0xFFF08A17)
+    "其他", "Other" -> Color(0xFF8B5CF6)
+    "" -> Color(0xFF8B94A1) // 未分類：灰
+    else -> listOf(
+        Color(0xFF00A0B0), Color(0xFFE84C8E), Color(0xFF5B8C00),
+        Color(0xFFB7791F), Color(0xFF005BAC), Color(0xFFC8102E)
+    )[index % 6]
 }
 
 private fun moneyText(amount: Double): String =
@@ -547,6 +602,112 @@ fun ExpenseStatsContent(
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                 color = WarmIvoryText
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+
+        // v54.59 今個月開支分類（圓餅圖＋圖例；未分類自成一格）
+        val categoryExpenses = remember(receipts) { summarizeCategoryExpenses(receipts) }
+        if (summary.thisMonthTotal > 0 && categoryExpenses.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .techoCardStyle(
+                        cornerRadius = 18.dp,
+                        elevation = 4.dp,
+                        containerColor = DarkCardSurface.copy(alpha = 0.96f),
+                        borderColor = DarkWarmBorder
+                    )
+                    .padding(horizontal = 18.dp, vertical = 16.dp)
+                    .testTag("expense_category_card")
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = Strings.expenseCategoryShareTitle(lang),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = WarmIvoryText
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        // 圓餅（donut）：Compose Canvas 畫弧，中間寫今個月總額
+                        Box(
+                            modifier = Modifier.size(132.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val stroke = 30.dp.toPx()
+                                val inset = stroke / 2f
+                                val arcSize = androidx.compose.ui.geometry.Size(
+                                    size.width - stroke, size.height - stroke
+                                )
+                                var startAngle = -90f
+                                categoryExpenses.forEachIndexed { index, entry ->
+                                    val sweep = (entry.total / summary.thisMonthTotal * 360.0)
+                                        .toFloat().coerceAtLeast(1.5f)
+                                    drawArc(
+                                        color = categoryExpenseColor(entry.category, index),
+                                        startAngle = startAngle,
+                                        sweepAngle = sweep,
+                                        useCenter = false,
+                                        topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                                        size = arcSize,
+                                        style = Stroke(width = stroke, cap = StrokeCap.Butt)
+                                    )
+                                    startAngle += sweep
+                                }
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = moneyText(summary.thisMonthTotal),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = WarmIvoryText
+                                )
+                                Text(
+                                    text = Strings.expenseThisMonthLabel(summary.months.last().month, lang),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = WarmSandSubtext
+                                )
+                            }
+                        }
+                        // 圖例：分類名＋金額＋百分比（金額由大到小）
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            categoryExpenses.forEachIndexed { index, entry ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(categoryExpenseColor(entry.category, index))
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = entry.category.ifBlank { Strings.expenseReceiptNoCategory(lang) },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = WarmIvoryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    val pct = (entry.total / summary.thisMonthTotal * 100).roundToInt()
+                                    Text(
+                                        text = "${moneyText(entry.total)} · $pct%",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = WarmIvoryText
+                                    )
+                                }
+                            }
                         }
                     }
                 }

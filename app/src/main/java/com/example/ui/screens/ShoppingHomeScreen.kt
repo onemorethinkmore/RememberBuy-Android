@@ -218,6 +218,7 @@ import com.example.ui.viewmodel.ShoppingViewModel
 import com.example.ui.viewmodel.UiState
 import com.example.data.repository.RecognizedProductResult
 import com.example.util.AppLanguage
+import com.example.util.ListShareImage
 import com.example.util.CategoryCatalog
 import com.example.util.ImageUploadHelper
 import com.example.util.ReceiptPdfExporter
@@ -1179,6 +1180,27 @@ fun ShoppingHomeScreen(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false)
                                     )
+                                    // v54.59：分享清單圖片（橫向左欄標題旁）
+                                    if (currentList != null) {
+                                        IconButton(
+                                            onClick = {
+                                                ListShareImage.shareListAsImage(
+                                                    context = context,
+                                                    listName = currentList.name,
+                                                    items = allItemsForList,
+                                                    lang = currentLanguage
+                                                )
+                                            },
+                                            modifier = Modifier.size(36.dp).testTag("share_list_image_btn_land")
+                                        ) {
+                                            Icon(
+                                                imageVector = LucideIcons.Share2,
+                                                contentDescription = Strings.shareListImage(currentLanguage),
+                                                tint = Color(0xFFEC759F),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
                                 }
 
                                 // 店舖篩選列（清單列上面）：「全部商店」掣跟種類 chip 一樣顯示目前選擇，撳佢清篩選；「更多」開商店選擇視窗揀店舖
@@ -1959,7 +1981,33 @@ fun ShoppingHomeScreen(
                                     }
                                 }
 
-
+                                // v54.59：分享清單圖片（清單列尾，分享目前清單做一張圖）
+                                if (currentList != null) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = Color(0xFFEC759F),
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clickable {
+                                                ListShareImage.shareListAsImage(
+                                                    context = context,
+                                                    listName = currentList.name,
+                                                    items = allItemsForList,
+                                                    lang = currentLanguage
+                                                )
+                                            }
+                                            .testTag("share_list_image_btn")
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = LucideIcons.Share2,
+                                                contentDescription = Strings.shareListImage(currentLanguage),
+                                                tint = Color.White,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

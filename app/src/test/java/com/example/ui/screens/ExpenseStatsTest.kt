@@ -131,4 +131,28 @@ class ExpenseStatsTest {
         assertEquals("惠康", edited.storeName)
         assertEquals(1, edited.lines.size)
     }
+
+    // v54.59 開支分類統計：今個月按分類拆、未分類自成一類、金額大到小
+    @Test
+    fun categoryExpenses_thisMonthOnlySortedUncategorisedOwnSlice() {
+        val now = millis(2026, 12, 12)
+        val receipts = listOf(
+            ScannedReceipt(id = "1", dateText = "2026-12-02", total = 300.0, category = "食品雜貨"),
+            ScannedReceipt(id = "2", dateText = "2026-12-03", total = 100.0, category = "食品雜貨"),
+            ScannedReceipt(id = "3", dateText = "2026-12-04", total = 250.0, category = "日用品"),
+            ScannedReceipt(id = "4", dateText = "2026-12-05", total = 50.0, category = ""),
+            ScannedReceipt(id = "5", dateText = "2026-11-30", total = 999.0, category = "食品雜貨"),
+            ScannedReceipt(id = "6", dateText = "2026-12-06", total = null, category = "藥品")
+        )
+        val result = summarizeCategoryExpenses(receipts, nowMillis = now)
+        assertEquals(3, result.size)
+        assertEquals("食品雜貨", result[0].category)
+        assertEquals(400.0, result[0].total, 0.001)
+        assertEquals(2, result[0].receiptCount)
+        assertEquals("日用品", result[1].category)
+        assertEquals(250.0, result[1].total, 0.001)
+        assertEquals("", result[2].category) // 未分類
+        assertEquals(50.0, result[2].total, 0.001)
+        assertEquals(emptyList<CategoryExpense>(), summarizeCategoryExpenses(emptyList(), nowMillis = now))
+    }
 }

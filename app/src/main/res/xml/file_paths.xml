@@ -7,6 +7,10 @@
     <cache-path
         name="receipt_share"
         path="receipt_share/" />
+    <!-- v54.59 share shopping list as image -->
+    <cache-path
+        name="list_share"
+        path="list_share/" />
     <!-- v54.19 receipt scan: share saved receipt photos (filesDir/receipts/) -->
     <files-path
         name="receipts"

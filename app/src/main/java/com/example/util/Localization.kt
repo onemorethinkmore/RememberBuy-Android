@@ -960,6 +960,16 @@ object Strings {
         if (lang == AppLanguage.EN) "Last 6 Months" else "最近 6 個月"
     fun expenseStoreShareTitle(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "This Month by Store" else "今個月超市比例"
+    // v54.59 開支分類統計（圓餅圖＋圖例）
+    fun expenseCategoryShareTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "This Month by Category" else "今個月開支分類"
+    // v54.59 清單分享做圖片
+    fun shareListImage(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Share List as Image" else "分享清單圖片"
+    fun shareListImageEmpty(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "This list is empty — nothing to share yet" else "呢張清單係空嘅，暫時冇嘢分享"
+    fun shareListImageFailed(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Could not create the share image" else "整唔到分享圖片，請再試一次"
     fun expenseStoreWellcome(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Wellcome" else "惠康"
     fun expenseStoreParknShop(lang: AppLanguage) =
