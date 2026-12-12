@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.util.Base64
 
 plugins {
   alias(libs.plugins.android.application)
@@ -16,8 +17,8 @@ android {
     applicationId = "com.aistudio.rememberbuy.mzvqkp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 114
-    versionName = "54.61"
+    versionCode = 115
+    versionName = "54.62"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -144,3 +145,34 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
 }
+
+// Launcher icon PNGs are stored as base64 text under app/icon-src/ because the
+// GitHub snapshot push for this project only accepts UTF-8 text files, so the
+// binary PNGs cannot be committed directly. This task decodes them back into
+// src/main/res/ before resources are processed, so a clean GitHub checkout
+// builds the IG-gradient launcher icon. Files are only rewritten when their
+// content differs. See app/icon-src/README.md.
+val decodeLauncherIcons by tasks.registering {
+  val iconSrcDir = layout.projectDirectory.dir("icon-src")
+  val resDir = layout.projectDirectory.dir("src/main/res")
+  inputs.dir(iconSrcDir)
+  doLast {
+    val srcRoot = iconSrcDir.asFile
+    srcRoot.walkTopDown()
+      .filter { it.isFile && it.name.endsWith(".png.b64") }
+      .forEach { b64File ->
+        val relPath = b64File.relativeTo(srcRoot).path.removeSuffix(".b64")
+        val outFile = resDir.file(relPath).asFile
+        val bytes = Base64.getMimeDecoder().decode(b64File.readText())
+        if (!outFile.exists() || !outFile.readBytes().contentEquals(bytes)) {
+          outFile.parentFile.mkdirs()
+          outFile.writeBytes(bytes)
+          logger.lifecycle("Decoded launcher icon: $relPath")
+        }
+      }
+  }
+}
+
+tasks.named("preBuild") { dependsOn(decodeLauncherIcons) }
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Resources") }
+  .configureEach { dependsOn(decodeLauncherIcons) }

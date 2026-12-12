@@ -4048,7 +4048,7 @@ fun ShoppingHomeScreen(
                     modifier = Modifier.weight(1f)
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.app_icon_pink_basket_1794848062253),
+                        painter = painterResource(id = R.drawable.app_icon_gradient_basket),
                         contentDescription = Strings.appName(currentLanguage),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
