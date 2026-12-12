@@ -1098,8 +1098,8 @@ fun ShoppingHomeScreen(
                                     // v54.54：鮮粉紅底上面 icon／字一律白色（未選中淡少少），選中底紋用半透明白
                                     selectedIconColor = OnVividPinkBar,
                                     selectedTextColor = OnVividPinkBar,
-                                    unselectedIconColor = OnVividPinkBar.copy(alpha = 0.75f),
-                                    unselectedTextColor = OnVividPinkBar.copy(alpha = 0.75f),
+                                    unselectedIconColor = OnVividPinkBar.copy(alpha = 0.9f),
+                                    unselectedTextColor = OnVividPinkBar.copy(alpha = 0.9f),
                                     indicatorColor = OnVividPinkBar.copy(alpha = 0.28f)
                                 ),
                                 modifier = Modifier.testTag(tag)
@@ -1181,6 +1181,7 @@ fun ShoppingHomeScreen(
                                 // 店舖篩選列（清單列上面）：「全部商店」掣跟種類 chip 一樣顯示目前選擇，撳佢清篩選；「更多」開商店選擇視窗揀店舖
                                 StoreFilterRow(
                                     selectedStoreFilter = selectedStoreFilter,
+                                    storeTags = storeTags,
                                     lang = currentLanguage,
                                     onSelectStore = { viewModel.setStoreFilter(it) },
                                     onShowStorePicker = { showStorePickerDialog = true },
@@ -1856,6 +1857,7 @@ fun ShoppingHomeScreen(
                                 // v54.54：「全部商店」掣加返，跟種類 chip 一樣顯示目前選擇（揀咗店舖只顯示店舖名，撳佢返「全部商店」）＋商店「更多」
                                 StoreFilterChips(
                                     selectedStoreFilter = selectedStoreFilter,
+                                    storeTags = storeTags,
                                     lang = currentLanguage,
                                     onSelectStore = { viewModel.setStoreFilter(it) },
                                     onShowStorePicker = { showStorePickerDialog = true }
@@ -4838,15 +4840,34 @@ private fun RowScope.StoreFilterChips(
     selectedStoreFilter: String?,
     lang: AppLanguage,
     onSelectStore: (String?) -> Unit,
-    onShowStorePicker: () -> Unit
+    onShowStorePicker: () -> Unit,
+    storeTags: List<StoreTag> = emptyList()
 ) {
     val storeSelected = selectedStoreFilter != null
+    // v54.56：揀咗店舖嗰陣，chip 底色用返嗰間店嘅品牌色（Wong 指定，例：優品360 綠），
+    // 字同 X 轉白色；品牌色優先用用戶店舖標籤嘅代表色（displayColorHex 已處理百佳藍／惠康紅），
+    // 搵唔到就用預設標籤色，再唔係就地圖嗰套藥房／會員品牌色；全部都冇先至用返標籤底樣式。
+    val brandColor: Color? = if (!storeSelected) null else {
+        val name = selectedStoreFilter!!.trim()
+        val hex = storeTags.firstOrNull { it.name.trim() == name }?.displayColorHex()
+            ?: StoreTag.DEFAULTS.firstOrNull { it.name == name }?.displayColorHex()
+            ?: when {
+                name.contains("萬寧") || name.contains("Mannings", ignoreCase = true) -> "#FF8300"
+                name.contains("屈臣氏") || name.contains("Watsons", ignoreCase = true) -> "#00A0B0"
+                name.contains("龍豐") || name.contains("Lung Fung", ignoreCase = true) -> "#C8102E"
+                name.contains("易賞錢") || name.contains("MoneyBack", ignoreCase = true) -> "#005EB8"
+                name.equals("yuu", ignoreCase = true) -> "#5B2D8E"
+                else -> null
+            }
+        hex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
+    }
+    val chipContentColor = if (brandColor != null) Color.White else WarmIvoryText
     Surface(
         shape = RoundedCornerShape(50),
-        color = DarkCardElevated,
+        color = brandColor ?: DarkCardElevated,
         border = BorderStroke(
             width = if (storeSelected) 1.5.dp else 1.dp,
-            color = if (storeSelected) OceanBlueSolid else DarkWarmBorder
+            color = brandColor ?: if (storeSelected) OceanBlueSolid else DarkWarmBorder
         ),
         modifier = Modifier
             .clickable { onSelectStore(null) }
@@ -4857,13 +4878,13 @@ private fun RowScope.StoreFilterChips(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (storeSelected) {
-                Icon(LucideIcons.X, contentDescription = null, tint = WarmIvoryText, modifier = Modifier.size(13.dp))
+                Icon(LucideIcons.X, contentDescription = null, tint = chipContentColor, modifier = Modifier.size(13.dp))
                 Spacer(modifier = Modifier.width(4.dp))
             }
             Text(
                 text = selectedStoreFilter ?: Strings.allStoresLabel(lang),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
-                color = WarmIvoryText
+                color = chipContentColor
             )
         }
     }
@@ -4893,6 +4914,7 @@ private fun RowScope.StoreFilterChips(
 private fun StoreFilterRow(
     selectedStoreFilter: String?,
     lang: AppLanguage,
+    storeTags: List<StoreTag> = emptyList(),
     onSelectStore: (String?) -> Unit,
     // v54.54：商店列「全部商店」掣（跟種類 chip 一樣顯示目前選擇）＋「更多」掣（商店喺選擇視窗揀）
     onShowStorePicker: () -> Unit,
@@ -4908,6 +4930,7 @@ private fun StoreFilterRow(
     ) {
         StoreFilterChips(
             selectedStoreFilter = selectedStoreFilter,
+            storeTags = storeTags,
             lang = lang,
             onSelectStore = onSelectStore,
             onShowStorePicker = onShowStorePicker

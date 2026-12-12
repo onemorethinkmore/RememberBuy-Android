@@ -47,11 +47,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.ReceiptLineItem
 import com.example.data.model.ScannedReceipt
+import com.example.ui.theme.CloseCancelButtonBg
 import com.example.ui.theme.CoralCTA
 import com.example.ui.theme.DarkCardElevated
 import com.example.ui.theme.DarkCardSurface
 import com.example.ui.theme.DarkWarmBorder
 import com.example.ui.theme.EmeraldSolid
+import com.example.ui.theme.OnCloseCancelButton
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmSandSubtext
 import com.example.ui.theme.LucideIcons
@@ -273,15 +275,16 @@ fun ReceiptScanResultDialog(
                                 fontWeight = FontWeight.Bold
                             )
                         }
+                        // v54.56：「關閉」掣轉深灰底白字（CloseCancelButtonBg），同其他頁底部「關閉」掣一致
                         Button(
                             onClick = onDismissRequest,
-                            colors = ButtonDefaults.buttonColors(containerColor = DarkCardElevated),
+                            colors = ButtonDefaults.buttonColors(containerColor = CloseCancelButtonBg),
                             shape = RoundedCornerShape(50),
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(
                                 text = Strings.close(lang),
-                                color = WarmIvoryText,
+                                color = OnCloseCancelButton,
                                 fontWeight = FontWeight.Bold
                             )
                         }

@@ -28,10 +28,13 @@ var CoralCTA by mutableStateOf(Color(0xFFFF6B4A))              // 主色（自�
 val OnCoralCTA = Color.White                  // 主按鈕純白文字
 val VividRedCTA = Color(0xFFEF2B2B)           // 鮮紅色主行動按鈕（「新增項目」）
 var LightPinkTopBar by mutableStateOf(Color(0xFFFFDFE9))       // 頂 Bar（主色淡色版）
-// v54.54：四頁共用頂頭＋底部導覽列底色轉鮮粉紅（Play Store icon 嗰種，唔再跟主色變淡粉紅）。
-// 淺色 #FF3A44、暗黑 #D92B36（深色版鮮粉紅，唔會喺暗底太刺眼）；上面嘅字同 icon 一律白色。
-var VividPinkBar by mutableStateOf(Color(0xFFFF3A44))
-val OnVividPinkBar = Color.White              // 鮮粉紅底上面嘅字／icon
+// v54.54：四頁共用頂頭＋底部導覽列底色轉鮮粉紅（唔再跟主色變淡粉紅）。
+// v54.56：Wong 指定轉用「記住買」App icon 個粉紅底——由佢張 icon 截圖取色，
+// 粉紅像素中位數 #EC759F（淺色）；暗黑 #BE557E（同色系深色版，唔會喺暗底太刺眼）。
+// 上面嘅字同 icon 保持白色（標題粗體大字、導覽列粗體，喺柔和粉紅上面仍然清楚，
+// 同 icon 白字感覺一致）；未選中嘅指示點／導覽列字 alpha 已調高少少補對比。
+var VividPinkBar by mutableStateOf(Color(0xFFEC759F))
+val OnVividPinkBar = Color.White              // 粉紅底上面嘅字／icon
 var InputLightGrayBorder by mutableStateOf(Color(0xFFB8C0CC))  // 輸入框框線
 val BurntTerracotta = Color(0xFFE55B34)       // 鮮明暖橘紅實色（今日特價等固定色）
 
@@ -76,7 +79,7 @@ fun applyAppColors(dark: Boolean, accent: Color) {
         WarmSandSubtext = Color(0xFFA5AAB4)
         WarmMutedHint = Color(0xFF7C828E)
         LightPinkTopBar = lerp(Color(0xFF12141A), accent, 0.28f)
-        VividPinkBar = Color(0xFFD92B36)
+        VividPinkBar = Color(0xFFBE557E)
         InputLightGrayBorder = Color(0xFF454C5A)
         AlmondBeigeDeep = Color(0xFF2C313D)
         WarmShadowColor = Color(0xFF000000)
@@ -98,7 +101,7 @@ fun applyAppColors(dark: Boolean, accent: Color) {
         WarmSandSubtext = Color(0xFF5D6672)
         WarmMutedHint = Color(0xFF8B94A1)
         LightPinkTopBar = lerp(Color.White, accent, 0.16f)
-        VividPinkBar = Color(0xFFFF3A44)
+        VividPinkBar = Color(0xFFEC759F)
         InputLightGrayBorder = Color(0xFFB8C0CC)
         AlmondBeigeDeep = Color(0xFFECEAE4)
         WarmShadowColor = Color(0xFF28323F)

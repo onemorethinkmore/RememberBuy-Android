@@ -65,7 +65,7 @@ fun MyApplicationTheme(
         // 狀態列／導覽列 icon 一律白色（唔跟淺色／暗黑模式），喺粉紅底上面先睇得清。
         controller.isAppearanceLightStatusBars = false
         controller.isAppearanceLightNavigationBars = false
-        val barColor = (if (dark) Color(0xFFD92B36) else Color(0xFFFF3A44)).toArgb()
+        val barColor = (if (dark) Color(0xFFBE557E) else Color(0xFFEC759F)).toArgb()
         @Suppress("DEPRECATION")
         window.statusBarColor = barColor
         @Suppress("DEPRECATION")

@@ -1548,7 +1548,7 @@ fun CategoryAisleCard(
                 cornerRadius = 20.dp,
                 elevation = 7.dp,
                 containerColor = DarkCardSurface.copy(alpha = 0.96f),
-                borderColor = if (allAisleDone) CatProduceColors.border else catColors.border.copy(alpha = 0.75f),
+                borderColor = if (allAisleDone) Color(0xFF868E96).copy(alpha = 0.75f) else catColors.border.copy(alpha = 0.75f),
                 borderWidth = 1.2.dp
             )
     ) {
@@ -1558,7 +1558,8 @@ fun CategoryAisleCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        if (allAisleDone) CatProduceColors.solidDeep
+                        // v54.56：成個分類都買晒，標題列轉灰色（之前係綠色，Wong 話已購卡要成張灰）
+                        if (allAisleDone) Color(0xFF868E96)
                         else catColors.solidDeep
                     )
                     .clickable { expanded = !expanded }
@@ -1588,7 +1589,7 @@ fun CategoryAisleCard(
                         Icon(
                             imageVector = Strings.categoryIcon(category),
                             contentDescription = Strings.category(category, lang),
-                            tint = if (allAisleDone) CatProduceColors.solidDeep else catColors.solidDeep,
+                            tint = if (allAisleDone) Color(0xFF868E96) else catColors.solidDeep,
                             modifier = Modifier.size(19.dp)
                         )
                     }
@@ -1633,7 +1634,7 @@ fun CategoryAisleCard(
                 exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    HorizontalDivider(color = catColors.border.copy(alpha = 0.35f))
+                    HorizontalDivider(color = if (allAisleDone) Color(0xFF868E96).copy(alpha = 0.35f) else catColors.border.copy(alpha = 0.35f))
                     items.forEachIndexed { index, item ->
                         val matchedDeal = remember(item.name, item.isPurchased, priceWatches) {
                             if (item.isPurchased) null
@@ -1724,12 +1725,13 @@ private fun GroceryAisleItemRow(
                         .size(25.dp)
                         .clip(CircleShape)
                         .background(
-                            if (item.isPurchased) CatProduceColors.accent
+                            // v54.56：已購剔號圈轉灰（唔再綠色），成行去色
+                            if (item.isPurchased) Color(0xFF868E96)
                             else Color.White
                         )
                         .border(
                             width = 1.8.dp,
-                            color = if (item.isPurchased) CatProduceColors.accent else categoryAccent,
+                            color = if (item.isPurchased) Color(0xFF868E96) else categoryAccent,
                             shape = CircleShape
                         ),
                     contentAlignment = Alignment.Center
@@ -2003,7 +2005,7 @@ private fun GroceryAisleItemRow(
                     Text(
                         text = "• ${Strings.updatedByLabel(item.updatedByName, lang)}",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
-                        color = OceanBlueSolid,
+                        color = if (item.isPurchased) Color(0xFF868E96) else OceanBlueSolid,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -2021,7 +2023,7 @@ private fun GroceryAisleItemRow(
                     modifier = Modifier
                         .size(26.dp)
                         .clip(CircleShape)
-                        .background(DarkButtonNeutral)
+                        .background(if (item.isPurchased) Color(0xFFADB5BD) else DarkButtonNeutral)
                         .clickable { onDecrement() }
                         .testTag("stepper_dec_${item.id}"),
                     contentAlignment = Alignment.Center
@@ -2029,21 +2031,21 @@ private fun GroceryAisleItemRow(
                     Icon(
                         imageVector = LucideIcons.Minus,
                         contentDescription = Strings.decrease(lang),
-                        tint = OnDarkButtonNeutral,
+                        tint = if (item.isPurchased) Color.White else OnDarkButtonNeutral,
                         modifier = Modifier.size(13.dp)
                     )
                 }
                 Text(
                     text = "${item.quantity}",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = WarmIvoryText,
+                    color = if (item.isPurchased) Color(0xFF868E96) else WarmIvoryText,
                     modifier = Modifier.padding(horizontal = 7.dp)
                 )
                 Box(
                     modifier = Modifier
                         .size(26.dp)
                         .clip(CircleShape)
-                        .background(categoryAccent)
+                        .background(if (item.isPurchased) Color(0xFF868E96) else categoryAccent)
                         .clickable { onIncrement() }
                         .testTag("stepper_inc_${item.id}"),
                     contentAlignment = Alignment.Center
@@ -2065,7 +2067,7 @@ private fun GroceryAisleItemRow(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(CircleShape)
-                        .background(OceanBlueSolid)
+                        .background(if (item.isPurchased) Color(0xFF868E96) else OceanBlueSolid)
                         .clickable { onCheckPrice() }
                         .testTag("check_price_${item.id}"),
                     contentAlignment = Alignment.Center
@@ -2081,7 +2083,7 @@ private fun GroceryAisleItemRow(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(CircleShape)
-                        .background(categoryAccent)
+                        .background(if (item.isPurchased) Color(0xFF868E96) else categoryAccent)
                         .clickable { onEdit() }
                         .testTag("edit_item_${item.id}"),
                     contentAlignment = Alignment.Center
@@ -2097,7 +2099,7 @@ private fun GroceryAisleItemRow(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(CircleShape)
-                        .background(CrimsonSolid)
+                        .background(if (item.isPurchased) Color(0xFF868E96) else CrimsonSolid)
                         .clickable { onDelete() }
                         .testTag("delete_item_${item.id}"),
                     contentAlignment = Alignment.Center

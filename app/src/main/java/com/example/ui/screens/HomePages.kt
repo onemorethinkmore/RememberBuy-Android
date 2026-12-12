@@ -113,7 +113,7 @@ fun HomePagerHeader(
                     modifier = Modifier
                         .size(if (selected) 10.dp else 7.dp)
                         .clip(CircleShape)
-                        .background(if (selected) OnVividPinkBar else OnVividPinkBar.copy(alpha = 0.45f))
+                        .background(if (selected) OnVividPinkBar else OnVividPinkBar.copy(alpha = 0.55f))
                         .clickable { onSelectPage(i) }
                         .testTag("page_dot_$i")
                 )
