@@ -94,7 +94,13 @@ class ExpenseStatsActivity : ComponentActivity() {
                                 ReceiptStore(applicationContext).saveRecord(updated)
                             }.getOrDefault(false)
                             if (saved) {
-                                receipts = receipts.map { if (it.id == updated.id) updated else it }
+                                // v54.64：新增手動開支都經呢度（id 未存在就加入列表頭），
+                                // 之後預算門檻檢查同改收據一樣（手動跨門檻都通知）。
+                                receipts = if (receipts.any { it.id == updated.id }) {
+                                    receipts.map { if (it.id == updated.id) updated else it }
+                                } else {
+                                    listOf(updated) + receipts
+                                }
                                 // v54.58：改完收據跨過每月預算門檻都提醒（去重）
                                 runCatching {
                                     com.example.notifications.BudgetNotifier

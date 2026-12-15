@@ -111,7 +111,11 @@ data class ExpenseSummary(
     val parknShopTotal: Double,
     val otherStoreTotal: Double,
     val countedReceipts: Int,
-    val skippedReceipts: Int // 冇總額、計唔到嘅收據
+    val skippedReceipts: Int, // 冇總額、計唔到嘅收據
+    // v54.64：今個月總額拆分（月結 = 收據 + 手動，兩個加埋等於 thisMonthTotal）
+    val thisMonthReceiptTotal: Double = 0.0,
+    val thisMonthManualTotal: Double = 0.0,
+    val countedManualEntries: Int = 0
 )
 
 /** 收據所屬月份：優先用收據日期，冇日期就用儲存時間。 */
@@ -172,6 +176,9 @@ fun summarizeExpenses(
     var other = 0.0
     var counted = 0
     var skipped = 0
+    var countedManual = 0
+    var thisMonthReceipt = 0.0
+    var thisMonthManual = 0.0
 
     for (receipt in receipts) {
         val total = receipt.displayTotal()
@@ -183,8 +190,10 @@ fun summarizeExpenses(
         if (ym !in totals) continue // 超出顯示範圍嘅舊收據唔計，亦唔當 skipped
         totals[ym] = totals.getValue(ym) + total
         counts[ym] = counts.getValue(ym) + 1
-        counted++
+        if (receipt.isManual) countedManual++ else counted++
         if (ym.first == curYear && ym.second == curMonth) {
+            // v54.64：月結拆分，收據同手動分開計、加埋係月結總數
+            if (receipt.isManual) thisMonthManual += total else thisMonthReceipt += total
             when (expenseStoreOf(receipt.storeName)) {
                 ExpenseStore.WELLCOME -> wellcome += total
                 ExpenseStore.PARKNSHOP -> parknShop += total
@@ -204,7 +213,10 @@ fun summarizeExpenses(
         parknShopTotal = parknShop,
         otherStoreTotal = other,
         countedReceipts = counted,
-        skippedReceipts = skipped
+        skippedReceipts = skipped,
+        thisMonthReceiptTotal = thisMonthReceipt,
+        thisMonthManualTotal = thisMonthManual,
+        countedManualEntries = countedManual
     )
 }
 
@@ -350,9 +362,12 @@ fun ExpenseStatsContent(
     modifier: Modifier = Modifier
 ) {
     val summary = remember(receipts) { summarizeExpenses(receipts) }
-    val hasData = summary.countedReceipts > 0
+    // v54.64：得手動開支、冇收據都顯示統計（唔好跌入空狀態）
+    val hasData = summary.countedReceipts > 0 || summary.countedManualEntries > 0
     var editingReceipt by remember { mutableStateOf<ScannedReceipt?>(null) }
     var deletingReceipt by remember { mutableStateOf<ScannedReceipt?>(null) }
+    var addingManual by remember { mutableStateOf(false) }
+    var editingManual by remember { mutableStateOf<ScannedReceipt?>(null) }
 
     Column(
         modifier = modifier
@@ -364,6 +379,23 @@ fun ExpenseStatsContent(
     ) {
         // v54.58 每月預算上限（未設定就只顯示設定入口，唔阻住下面統計）
         MonthlyBudgetCard(spentThisMonth = summary.thisMonthTotal, lang = lang)
+
+        // v54.64 新增開支入口：預算卡下面全闊掣，空狀態都見到
+        // （未有收據都可以先手動入第一筆，計入月結總數）
+        Button(
+            onClick = { addingManual = true },
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = CoralCTA,
+                contentColor = OnCoralCTA
+            ),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().testTag("expense_add_manual_btn")
+        ) {
+            Icon(LucideIcons.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(text = Strings.expenseAddManualBtn(lang), fontWeight = FontWeight.Bold)
+        }
 
         if (!hasData) {
             Box(
@@ -427,6 +459,18 @@ fun ExpenseStatsContent(
                     }
                 }
             }
+            // v54.64：空狀態撳「新增開支」都要開到對話框（唔好俾 return 截住）
+            if (addingManual) {
+                ManualExpenseDialog(
+                    existing = null,
+                    lang = lang,
+                    onDismiss = { addingManual = false },
+                    onSave = { entry ->
+                        onSaveReceipt(entry)
+                        addingManual = false
+                    }
+                )
+            }
             return@Column
         }
 
@@ -465,6 +509,19 @@ fun ExpenseStatsContent(
                             else -> Strings.expenseVsLastMonthSame(lang)
                         }
                     }
+                }
+                // v54.64：月結拆分（有手動開支先顯示，收據＋手動＝上面總數）
+                if (summary.thisMonthManualTotal > 0) {
+                    Text(
+                        text = Strings.expenseManualSplit(
+                            lang,
+                            moneyText(summary.thisMonthReceiptTotal).removePrefix("$"),
+                            moneyText(summary.thisMonthManualTotal).removePrefix("$")
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = WarmSandSubtext,
+                        modifier = Modifier.testTag("expense_manual_split")
+                    )
                 }
                 Text(
                     text = diffText,
@@ -737,8 +794,9 @@ fun ExpenseStatsContent(
                     )
                     monthGroups.forEach { group ->
                         val groupTotal = group.receipts.sumOf { it.displayTotal() ?: 0.0 }
+                        val groupManualCount = group.receipts.count { it.isManual }
                         Text(
-                            text = "${Strings.expenseReceiptMonthTitle(group.year, group.month, lang)} · ${moneyText(groupTotal)} · ${group.receipts.size}張",
+                            text = "${Strings.expenseReceiptMonthTitle(group.year, group.month, lang)} · ${moneyText(groupTotal)} · ${Strings.expenseRecordsCount(lang, group.receipts.size - groupManualCount, groupManualCount)}",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                             color = WarmSandSubtext
                         )
@@ -754,16 +812,30 @@ fun ExpenseStatsContent(
                                     color = WarmSandSubtext
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
+                                    // v54.64：手動項顯示商品名＋「手動」標記，收據照舊顯示商戶
                                     Text(
-                                        text = receipt.storeName.ifBlank { Strings.expenseStoreOther(lang) },
+                                        text = if (receipt.isManual) {
+                                            receipt.itemName.ifBlank { Strings.expenseManualMarker(lang) }
+                                        } else {
+                                            receipt.storeName.ifBlank { Strings.expenseStoreOther(lang) }
+                                        },
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                         color = WarmIvoryText,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    if (receipt.category.isNotBlank()) {
+                                    val subText = if (receipt.isManual) {
+                                        listOf(
+                                            Strings.expenseManualMarker(lang),
+                                            receipt.storeName,
+                                            receipt.category
+                                        ).filter { it.isNotBlank() }.joinToString(" · ")
+                                    } else {
+                                        receipt.category
+                                    }
+                                    if (subText.isNotBlank()) {
                                         Text(
-                                            text = receipt.category,
+                                            text = subText,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = WarmSandSubtext,
                                             maxLines = 1,
@@ -778,7 +850,10 @@ fun ExpenseStatsContent(
                                     color = if (total != null) WarmIvoryText else WarmMutedHint
                                 )
                                 IconButton(
-                                    onClick = { editingReceipt = receipt },
+                                    onClick = {
+                                        if (receipt.isManual) editingManual = receipt
+                                        else editingReceipt = receipt
+                                    },
                                     modifier = Modifier.size(36.dp).testTag("expense_edit_receipt_${receipt.id}")
                                 ) {
                                     Icon(
@@ -808,7 +883,9 @@ fun ExpenseStatsContent(
         }
 
         Text(
-            text = Strings.expenseSourceNote(summary.countedReceipts, summary.skippedReceipts, lang),
+            text = Strings.expenseSourceNote(
+                summary.countedReceipts, summary.skippedReceipts, lang, summary.countedManualEntries
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = WarmMutedHint
         )
@@ -835,18 +912,20 @@ fun ExpenseStatsContent(
                 onDismissRequest = { deletingReceipt = null },
                 title = {
                     Text(
-                        text = Strings.expenseReceiptDeleteTitle(lang),
+                        text = if (toDelete.isManual) Strings.expenseManualDeleteTitle(lang)
+                        else Strings.expenseReceiptDeleteTitle(lang),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "${toDelete.storeName.ifBlank { Strings.expenseStoreOther(lang) }} · ${receiptShortDate(toDelete)} · ${if (deleteTotal != null) moneyText(deleteTotal) else Strings.expenseReceiptNoTotal(lang)}",
+                            text = "${if (toDelete.isManual) toDelete.itemName.ifBlank { Strings.expenseManualMarker(lang) } else toDelete.storeName.ifBlank { Strings.expenseStoreOther(lang) }} · ${receiptShortDate(toDelete)} · ${if (deleteTotal != null) moneyText(deleteTotal) else Strings.expenseReceiptNoTotal(lang)}",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
                         )
                         Text(
-                            text = Strings.expenseReceiptDeleteBody(lang),
+                            text = if (toDelete.isManual) Strings.expenseManualDeleteBody(lang)
+                            else Strings.expenseReceiptDeleteBody(lang),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -866,6 +945,30 @@ fun ExpenseStatsContent(
                     TextButton(onClick = { deletingReceipt = null }) {
                         Text(text = Strings.close(lang))
                     }
+                }
+            )
+        }
+        // v54.64 新增／修改手動開支對話框
+        if (addingManual) {
+            ManualExpenseDialog(
+                existing = null,
+                lang = lang,
+                onDismiss = { addingManual = false },
+                onSave = { entry ->
+                    onSaveReceipt(entry)
+                    addingManual = false
+                }
+            )
+        }
+        val manualToEdit = editingManual
+        if (manualToEdit != null) {
+            ManualExpenseDialog(
+                existing = manualToEdit,
+                lang = lang,
+                onDismiss = { editingManual = null },
+                onSave = { entry ->
+                    onSaveReceipt(entry)
+                    editingManual = null
                 }
             )
         }
@@ -1041,6 +1144,216 @@ fun EditReceiptDialog(
     if (showDatePicker) {
         DarkCalendarDatePickerDialog(
             initialDate = receiptDateOrFallback(receipt),
+            titleText = Strings.expenseReceiptDateLabel(lang),
+            lang = lang,
+            onDismiss = { showDatePicker = false },
+            onConfirm = { picked ->
+                dateText = receiptDateFormat.format(picked)
+                showDatePicker = false
+            }
+        )
+    }
+}
+
+
+/**
+ * v54.64 新增／修改手動開支對話框（Wong：自建輸入商品、價錢，
+ * 計入月結總數，可以加埋掃描單據嘅錢）。
+ *
+ * 商品／項目名稱必填、價錢必填大過 0、日期預設今日（日曆選擇器）、
+ * 店舖可選（快選＋手打，同改收據一樣）、分類快選＋手打。
+ * 儲存做一筆 isManual 記錄入 ReceiptStore，同收據同一個數據來源，
+ * 月結／柱圖／超市比例／分類／預算全部一齊計。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ManualExpenseDialog(
+    existing: ScannedReceipt?,
+    lang: AppLanguage,
+    onDismiss: () -> Unit,
+    onSave: (ScannedReceipt) -> Unit
+) {
+    var itemText by remember(existing?.id) { mutableStateOf(existing?.itemName ?: "") }
+    var amountText by remember(existing?.id) {
+        mutableStateOf(formatAmountInput(existing?.displayTotal()))
+    }
+    var dateText by remember(existing?.id) {
+        mutableStateOf(
+            existing?.dateText?.ifBlank { null }
+                ?: receiptDateFormat.format(java.util.Date())
+        )
+    }
+    var storeText by remember(existing?.id) { mutableStateOf(existing?.storeName ?: "") }
+    var categoryText by remember(existing?.id) { mutableStateOf(existing?.category ?: "") }
+    var itemError by remember(existing?.id) { mutableStateOf(false) }
+    var amountError by remember(existing?.id) { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    val storePicks = listOf("惠康", "百佳", "萬寧", "屈臣氏", "759阿信屋")
+    val categoryPicks = Strings.expenseReceiptCategoryPicks(lang)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = if (existing == null) Strings.expenseAddManualTitle(lang)
+                else Strings.expenseEditManualTitle(lang),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // 商品／項目名稱（必填）
+                OutlinedTextField(
+                    value = itemText,
+                    onValueChange = { itemText = it; itemError = false },
+                    label = { Text(Strings.expenseManualItemLabel(lang)) },
+                    singleLine = true,
+                    isError = itemError,
+                    supportingText = if (itemError) {
+                        { Text(Strings.expenseManualItemInvalid(lang), color = WellcomeRed) }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth().testTag("manual_expense_item")
+                )
+                // 價錢（必填，大過 0）
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { amountText = it; amountError = false },
+                    label = { Text(Strings.expenseManualPriceLabel(lang)) },
+                    singleLine = true,
+                    isError = amountError,
+                    supportingText = if (amountError) {
+                        { Text(Strings.expenseReceiptAmountInvalid(lang), color = WellcomeRed) }
+                    } else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth().testTag("manual_expense_amount")
+                )
+                // 日期（預設今日，撳開日曆選擇器）
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showDatePicker = true }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.Calendar,
+                        contentDescription = null,
+                        tint = WarmSandSubtext,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = Strings.expenseReceiptDateLabel(lang),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = WarmSandSubtext
+                        )
+                        Text(
+                            text = dateText,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = WarmIvoryText
+                        )
+                    }
+                }
+                // 店舖（可選，快選＋手打）
+                Text(
+                    text = Strings.expenseReceiptStoreLabel(lang),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = WarmIvoryText
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    storePicks.forEach { pick ->
+                        FilterChip(
+                            selected = storeText == pick,
+                            onClick = { storeText = if (storeText == pick) "" else pick },
+                            label = { Text(pick) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = storeText,
+                    onValueChange = { storeText = it },
+                    label = { Text(Strings.expenseReceiptStoreLabel(lang)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("manual_expense_store")
+                )
+                // 分類（快選＋手打）
+                Text(
+                    text = Strings.expenseReceiptCategoryLabel(lang),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = WarmIvoryText
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    categoryPicks.forEach { pick ->
+                        FilterChip(
+                            selected = categoryText == pick,
+                            onClick = { categoryText = if (categoryText == pick) "" else pick },
+                            label = { Text(pick) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = categoryText,
+                    onValueChange = { categoryText = it.take(20) },
+                    label = { Text(Strings.expenseReceiptCategoryLabel(lang)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("manual_expense_category")
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val item = itemText.trim()
+                    val amount = parseReceiptAmount(amountText)
+                    itemError = item.isEmpty()
+                    amountError = amount == null
+                    if (item.isEmpty() || amount == null) return@TextButton
+                    val now = System.currentTimeMillis()
+                    onSave(
+                        (existing ?: ScannedReceipt(
+                            id = "manual_" + java.util.UUID.randomUUID().toString(),
+                            createdAtMillis = now
+                        )).copy(
+                            itemName = item,
+                            total = amount,
+                            dateText = dateText.trim(),
+                            storeName = storeText.trim(),
+                            category = categoryText.trim().take(20),
+                            isManual = true,
+                            lines = emptyList(),
+                            imageFileName = null
+                        )
+                    )
+                },
+                modifier = Modifier.testTag("manual_expense_save")
+            ) {
+                Text(text = Strings.save(lang), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = Strings.close(lang))
+            }
+        }
+    )
+
+    if (showDatePicker) {
+        val initial = runCatching { receiptDateFormat.parse(dateText) }.getOrNull()
+            ?: java.util.Date()
+        DarkCalendarDatePickerDialog(
+            initialDate = initial,
             titleText = Strings.expenseReceiptDateLabel(lang),
             lang = lang,
             onDismiss = { showDatePicker = false },

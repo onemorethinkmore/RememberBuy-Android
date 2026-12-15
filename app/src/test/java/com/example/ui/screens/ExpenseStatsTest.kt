@@ -155,4 +155,63 @@ class ExpenseStatsTest {
         assertEquals(50.0, result[2].total, 0.001)
         assertEquals(emptyList<CategoryExpense>(), summarizeCategoryExpenses(emptyList(), nowMillis = now))
     }
+
+    // v54.64 手動開支：月結 = 收據 + 手動，拆分、超市比例、分類、柱圖一齊計
+    @Test
+    fun manualEntries_combinedIntoMonthTotalAndSplit() {
+        val now = millis(2026, 12, 15)
+        val entries = listOf(
+            ScannedReceipt(id = "r1", storeName = "惠康", dateText = "2026-12-02", total = 300.0, category = "食品雜貨"),
+            ScannedReceipt(
+                id = "manual_1", itemName = "雞蛋", storeName = "惠康",
+                dateText = "2026-12-10", total = 45.0, category = "食品雜貨", isManual = true
+            ),
+            ScannedReceipt(
+                id = "manual_2", itemName = "洗頭水", storeName = "萬寧",
+                dateText = "2026-12-11", total = 88.0, category = "個人護理", isManual = true
+            ),
+            // 上個月手動項：入上月柱，唔入今個月拆分
+            ScannedReceipt(
+                id = "manual_3", itemName = "米", dateText = "2026-11-20",
+                total = 120.0, isManual = true
+            )
+        )
+        val s = summarizeExpenses(entries, nowMillis = now)
+        assertEquals(433.0, s.thisMonthTotal, 0.001) // 300 收據 + 133 手動
+        assertEquals(300.0, s.thisMonthReceiptTotal, 0.001)
+        assertEquals(133.0, s.thisMonthManualTotal, 0.001)
+        assertEquals(s.thisMonthTotal, s.thisMonthReceiptTotal + s.thisMonthManualTotal, 0.001)
+        assertEquals(120.0, s.lastMonthTotal, 0.001)
+        assertEquals(345.0, s.wellcomeTotal, 0.001) // 超市比例包手動惠康
+        assertEquals(88.0, s.otherStoreTotal, 0.001)
+        assertEquals(1, s.countedReceipts)
+        assertEquals(3, s.countedManualEntries)
+        assertEquals(0, s.skippedReceipts)
+        // 分類統計包手動項
+        val cats = summarizeCategoryExpenses(entries, nowMillis = now)
+        assertEquals(345.0, cats.first { it.category == "食品雜貨" }.total, 0.001)
+        assertEquals(88.0, cats.first { it.category == "個人護理" }.total, 0.001)
+        // 記錄分組包手動項（同收據同月一齊列）
+        val groups = groupReceiptsByMonth(entries, nowMillis = now)
+        assertEquals(3, groups.first { it.month == 12 }.receipts.size)
+        assertEquals(2, groups.first { it.month == 12 }.receipts.count { it.isManual })
+    }
+
+    // v54.64：得手動開支冇收據，統計照計（唔跌入空狀態嘅數據條件）
+    @Test
+    fun manualOnly_stillCountsAsData() {
+        val now = millis(2026, 12, 15)
+        val s = summarizeExpenses(
+            listOf(
+                ScannedReceipt(
+                    id = "manual_1", itemName = "麵包", dateText = "2026-12-15",
+                    total = 12.0, isManual = true
+                )
+            ),
+            nowMillis = now
+        )
+        assertEquals(12.0, s.thisMonthTotal, 0.001)
+        assertEquals(0, s.countedReceipts)
+        assertEquals(1, s.countedManualEntries)
+    }
 }

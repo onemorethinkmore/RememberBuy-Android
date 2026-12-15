@@ -75,4 +75,23 @@ class MonthlyBudgetTest {
             MonthlyBudgetLogic.pruneNotified(notified, now)
         )
     }
+
+    // v54.64：手動開支計入預算今個月總額（跨門檻通知同收據同一條路）
+    @Test
+    fun thisMonthTotal_includesManualEntries() {
+        val now = millis(2026, 12, 15)
+        val entries = listOf(
+            ScannedReceipt(id = "r1", dateText = "2026-12-02", total = 700.0),
+            ScannedReceipt(
+                id = "manual_1", itemName = "雞蛋", dateText = "2026-12-15",
+                total = 150.0, isManual = true
+            )
+        )
+        assertEquals(850.0, MonthlyBudgetLogic.thisMonthTotal(entries, now), 0.001)
+        // 預算 1000：加手動項前 700 未到 80%，加咗 850 跨過 80%
+        assertEquals(
+            listOf(80),
+            MonthlyBudgetLogic.crossedThresholds(700.0, 850.0, 1000.0)
+        )
+    }
 }

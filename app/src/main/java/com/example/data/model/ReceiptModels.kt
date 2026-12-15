@@ -46,7 +46,19 @@ data class ScannedReceipt(
      * 手動改。本地 only（ReceiptStore JSON），唔經 Firestore；舊收據
      * 檔案冇呢個欄位，Moshi 會用預設值 ""（未分類），唔會讀唔到。
      */
-    val category: String = ""
+    val category: String = "",
+    /**
+     * v54.64：手動輸入開支（Wong 要求喺開支統計自建輸入商品＋價錢，
+     * 計入月結總數）。true = 用家手打嘅一筆開支，唔係掃描收據：
+     * 冇相、冇逐行明細，[itemName] 係商品／項目名，[total] 係價錢。
+     * 同收據存埋同一個 ReceiptStore JSON 目錄，咁月結總數、柱圖、
+     * 超市比例、分類統計、每月預算全部用同一個數據來源一齊計，
+     * 唔會對唔上數；舊記錄冇呢兩個欄位，預設 false／""，照讀。
+     * 收據記錄頁（ReceiptHistory）會濾走手動項，唔當收據顯示。
+     */
+    val isManual: Boolean = false,
+    /** v54.64：手動開支嘅商品／項目名稱；掃描收據留空。 */
+    val itemName: String = ""
 ) {
     /** 各行金額加總（只計有價錢嘅行）；收據本身無總額時用呢個。 */
     fun computedTotal(): Double? {

@@ -978,17 +978,60 @@ object Strings {
         if (lang == AppLanguage.EN) "PARKnSHOP" else "百佳"
     fun expenseStoreOther(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Other stores" else "其他商店"
-    fun expenseSourceNote(counted: Int, skipped: Int, lang: AppLanguage): String =
+    fun expenseSourceNote(counted: Int, skipped: Int, lang: AppLanguage, manualCounted: Int = 0): String =
         if (lang == AppLanguage.EN) {
-            if (skipped > 0) "Based on $counted scanned receipt(s) on this phone; $skipped receipt(s) without a total are not counted."
-            else "Based on $counted scanned receipt(s) on this phone."
+            val base = if (manualCounted > 0)
+                "Based on $counted scanned receipt(s) and $manualCounted manual entr${if (manualCounted == 1) "y" else "ies"} on this phone"
+            else "Based on $counted scanned receipt(s) on this phone"
+            if (skipped > 0) "$base; $skipped receipt(s) without a total are not counted."
+            else "$base."
         } else {
-            if (skipped > 0) "按手機入面 $counted 張已掃描收據統計；$skipped 張冇總額嘅收據未計入。"
-            else "按手機入面 $counted 張已掃描收據統計。"
+            val base = if (manualCounted > 0)
+                "按手機入面 $counted 張已掃描收據＋$manualCounted 筆手動開支統計"
+            else "按手機入面 $counted 張已掃描收據統計"
+            if (skipped > 0) "$base；$skipped 張冇總額嘅收據未計入。"
+            else "$base。"
+        }
+    // v54.64 手動輸入開支（計入月結總數，同掃描收據一齊計）
+    fun expenseAddManualBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Add Expense" else "新增開支"
+    fun expenseAddManualTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Add Expense" else "新增開支"
+    fun expenseEditManualTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Edit Expense" else "修改開支"
+    fun expenseManualItemLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Item / Description" else "商品／項目名稱"
+    fun expenseManualItemInvalid(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Please enter an item name" else "請輸入商品／項目名稱"
+    fun expenseManualPriceLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Price" else "價錢"
+    fun expenseManualMarker(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Manual" else "手動"
+    fun expenseManualSplit(lang: AppLanguage, receiptText: String, manualText: String) =
+        if (lang == AppLanguage.EN) "Receipts $$receiptText + Manual $$manualText"
+        else "收據 $$receiptText ＋ 手動 $$manualText"
+    fun expenseManualDeleteTitle(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Delete this expense?" else "刪除呢筆開支？"
+    fun expenseManualDeleteBody(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "This manual entry will be deleted and will no longer count towards your spending."
+        else "刪除之後，呢筆手動開支唔會再計入開支統計。"
+    fun expenseRecordsCount(lang: AppLanguage, receiptCount: Int, manualCount: Int): String =
+        if (lang == AppLanguage.EN) {
+            when {
+                receiptCount > 0 && manualCount > 0 -> "$receiptCount receipt(s) · $manualCount manual"
+                manualCount > 0 -> "$manualCount manual entr${if (manualCount == 1) "y" else "ies"}"
+                else -> "$receiptCount receipt(s)"
+            }
+        } else {
+            when {
+                receiptCount > 0 && manualCount > 0 -> "${receiptCount}張收據 · ${manualCount}筆手動"
+                manualCount > 0 -> "${manualCount}筆手動"
+                else -> "${receiptCount}張"
+            }
         }
     // v54.46 開支統計修改收據（金額／日期／商戶／分類／刪除）
     fun expenseReceiptRecordsTitle(lang: AppLanguage) =
-        if (lang == AppLanguage.EN) "Receipt Records" else "收據記錄"
+        if (lang == AppLanguage.EN) "Expense Records" else "開支記錄"
     fun expenseReceiptMonthTitle(year: Int, month: Int, lang: AppLanguage): String =
         if (lang == AppLanguage.EN) "${expenseMonthLabel(month, lang)} $year" else "${year}年${month}月"
     fun expenseEditReceiptTitle(lang: AppLanguage) =

@@ -543,14 +543,15 @@ class ShoppingViewModel(
 
     fun refreshReceiptHistory(context: Context) {
         viewModelScope.launch(Dispatchers.IO) {
-            _receiptHistory.value = ReceiptStore(context).loadRecords()
+            // v54.64：手動開支唔係收據，收據記錄／最近收據唔顯示
+            _receiptHistory.value = ReceiptStore(context).loadRecords().filterNot { it.isManual }
         }
     }
 
     fun deleteReceiptRecord(context: Context, receipt: ScannedReceipt) {
         viewModelScope.launch(Dispatchers.IO) {
             ReceiptStore(context).deleteRecord(receipt.id)
-            _receiptHistory.value = ReceiptStore(context).loadRecords()
+            _receiptHistory.value = ReceiptStore(context).loadRecords().filterNot { it.isManual }
         }
     }
 
