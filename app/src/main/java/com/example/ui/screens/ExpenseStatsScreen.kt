@@ -57,9 +57,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.ScannedReceipt
+import com.example.data.model.StoreTag
 import com.example.data.repository.MonthlyBudgetLogic
 import com.example.data.repository.MonthlyBudgetStore
+import com.example.ui.dialogs.CustomCategoryDialog
 import com.example.ui.dialogs.DarkCalendarDatePickerDialog
+import com.example.ui.dialogs.StoreManagerDialog
 import com.example.ui.theme.CoralCTA
 import com.example.ui.theme.CloseCancelButtonBg
 import com.example.ui.theme.DarkCardSurface
@@ -74,6 +77,7 @@ import com.example.ui.theme.WarmMutedHint
 import com.example.ui.theme.WarmSandSubtext
 import com.example.ui.theme.techoCardStyle
 import com.example.util.AppLanguage
+import com.example.util.CategoryCatalog
 import com.example.util.Strings
 import java.util.Calendar
 import kotlin.math.abs
@@ -359,6 +363,17 @@ fun ExpenseStatsContent(
     onScanReceipt: () -> Unit,
     onSaveReceipt: (ScannedReceipt) -> Unit = {},
     onDeleteReceipt: (ScannedReceipt) -> Unit = {},
+    // v54.65：新增開支商店／分類跟返 app 內清單（全部商店／全部種類），
+    // 新增商店／分類掣開返管理頁，改完即刻反映（state 由 Activity 持有）
+    storeTags: List<StoreTag> = emptyList(),
+    customCategories: List<String> = emptyList(),
+    customCategoryIcons: Map<String, String> = emptyMap(),
+    onAddStore: (String, String) -> Unit = { _, _ -> },
+    onUpdateStore: (String, String, String) -> Unit = { _, _, _ -> },
+    onDeleteStore: (String) -> Unit = {},
+    onAddCategory: (String, String) -> Result<String> = { name, _ -> Result.success(name) },
+    onUpdateCategoryIcon: (String, String) -> Unit = { _, _ -> },
+    onDeleteCategory: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val summary = remember(receipts) { summarizeExpenses(receipts) }
@@ -464,6 +479,15 @@ fun ExpenseStatsContent(
                 ManualExpenseDialog(
                     existing = null,
                     lang = lang,
+                    storeTags = storeTags,
+                    customCategories = customCategories,
+                    customCategoryIcons = customCategoryIcons,
+                    onAddStore = onAddStore,
+                    onUpdateStore = onUpdateStore,
+                    onDeleteStore = onDeleteStore,
+                    onAddCategory = onAddCategory,
+                    onUpdateCategoryIcon = onUpdateCategoryIcon,
+                    onDeleteCategory = onDeleteCategory,
                     onDismiss = { addingManual = false },
                     onSave = { entry ->
                         onSaveReceipt(entry)
@@ -953,6 +977,15 @@ fun ExpenseStatsContent(
             ManualExpenseDialog(
                 existing = null,
                 lang = lang,
+                storeTags = storeTags,
+                customCategories = customCategories,
+                customCategoryIcons = customCategoryIcons,
+                onAddStore = onAddStore,
+                onUpdateStore = onUpdateStore,
+                onDeleteStore = onDeleteStore,
+                onAddCategory = onAddCategory,
+                onUpdateCategoryIcon = onUpdateCategoryIcon,
+                onDeleteCategory = onDeleteCategory,
                 onDismiss = { addingManual = false },
                 onSave = { entry ->
                     onSaveReceipt(entry)
@@ -965,6 +998,15 @@ fun ExpenseStatsContent(
             ManualExpenseDialog(
                 existing = manualToEdit,
                 lang = lang,
+                storeTags = storeTags,
+                customCategories = customCategories,
+                customCategoryIcons = customCategoryIcons,
+                onAddStore = onAddStore,
+                onUpdateStore = onUpdateStore,
+                onDeleteStore = onDeleteStore,
+                onAddCategory = onAddCategory,
+                onUpdateCategoryIcon = onUpdateCategoryIcon,
+                onDeleteCategory = onDeleteCategory,
                 onDismiss = { editingManual = null },
                 onSave = { entry ->
                     onSaveReceipt(entry)
@@ -1161,7 +1203,8 @@ fun EditReceiptDialog(
  * 計入月結總數，可以加埋掃描單據嘅錢）。
  *
  * 商品／項目名稱必填、價錢必填大過 0、日期預設今日（日曆選擇器）、
- * 店舖可選（快選＋手打，同改收據一樣）、分類快選＋手打。
+ * 店舖可選、分類可選（v54.65：跟返 app 內全部商店／全部種類清單，
+ * 另有「新增商店」／「新增分類」掣開管理頁，新增完自動揀返；手打照舊得）。
  * 儲存做一筆 isManual 記錄入 ReceiptStore，同收據同一個數據來源，
  * 月結／柱圖／超市比例／分類／預算全部一齊計。
  */
@@ -1170,6 +1213,15 @@ fun EditReceiptDialog(
 fun ManualExpenseDialog(
     existing: ScannedReceipt?,
     lang: AppLanguage,
+    storeTags: List<StoreTag> = emptyList(),
+    customCategories: List<String> = emptyList(),
+    customCategoryIcons: Map<String, String> = emptyMap(),
+    onAddStore: (String, String) -> Unit = { _, _ -> },
+    onUpdateStore: (String, String, String) -> Unit = { _, _, _ -> },
+    onDeleteStore: (String) -> Unit = {},
+    onAddCategory: (String, String) -> Result<String> = { name, _ -> Result.success(name) },
+    onUpdateCategoryIcon: (String, String) -> Unit = { _, _ -> },
+    onDeleteCategory: (String) -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (ScannedReceipt) -> Unit
 ) {
@@ -1188,18 +1240,43 @@ fun ManualExpenseDialog(
     var itemError by remember(existing?.id) { mutableStateOf(false) }
     var amountError by remember(existing?.id) { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    // v54.65：新增商店／分類管理頁（疊喺呢個對話框上面，返嚟清單即刻更新）
+    var showStoreManager by remember { mutableStateOf(false) }
+    var showCategoryManager by remember { mutableStateOf(false) }
 
-    val storePicks = listOf("惠康", "百佳", "萬寧", "屈臣氏", "759阿信屋")
-    val categoryPicks = Strings.expenseReceiptCategoryPicks(lang)
+    // v54.65：商店跟返 app 內「全部商店」清單；分類跟返「全部種類」
+    // （內置分類＋自訂分類），唔再用寫死嘅快選
+    val storePicks = storeTags.map { it.name }.filter { it.isNotBlank() }.distinct()
+    val categoryPicks = (CategoryCatalog.ITEM_CATEGORIES + customCategories).distinct()
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(
-                text = if (existing == null) Strings.expenseAddManualTitle(lang)
-                else Strings.expenseEditManualTitle(lang),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-            )
+            // v54.65：標題加返 icon（圓底＋收據圖案，同其他對話框一致）
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(CoralCTA),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.Receipt,
+                        contentDescription = null,
+                        tint = OnCoralCTA,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = if (existing == null) Strings.expenseAddManualTitle(lang)
+                    else Strings.expenseEditManualTitle(lang),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+            }
         },
         text = {
             Column(
@@ -1260,12 +1337,29 @@ fun ManualExpenseDialog(
                         )
                     }
                 }
-                // 店舖（可選，快選＋手打）
-                Text(
-                    text = Strings.expenseReceiptStoreLabel(lang),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = WarmIvoryText
-                )
+                // 店舖（可選，跟返全部商店清單＋手打；新增商店去管理頁）
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = Strings.expenseReceiptStoreLabel(lang),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = WarmIvoryText,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = { showStoreManager = true },
+                        modifier = Modifier.testTag("manual_expense_add_store_btn")
+                    ) {
+                        Icon(LucideIcons.Plus, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = Strings.expenseAddStoreBtn(lang),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1285,12 +1379,29 @@ fun ManualExpenseDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("manual_expense_store")
                 )
-                // 分類（快選＋手打）
-                Text(
-                    text = Strings.expenseReceiptCategoryLabel(lang),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = WarmIvoryText
-                )
+                // 分類（跟返全部種類清單＋手打；新增分類去管理頁）
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = Strings.expenseReceiptCategoryLabel(lang),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = WarmIvoryText,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = { showCategoryManager = true },
+                        modifier = Modifier.testTag("manual_expense_add_category_btn")
+                    ) {
+                        Icon(LucideIcons.Plus, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = Strings.expenseAddCategoryBtn(lang),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1299,7 +1410,7 @@ fun ManualExpenseDialog(
                         FilterChip(
                             selected = categoryText == pick,
                             onClick = { categoryText = if (categoryText == pick) "" else pick },
-                            label = { Text(pick) }
+                            label = { Text(Strings.category(pick, lang)) }
                         )
                     }
                 }
@@ -1361,6 +1472,37 @@ fun ManualExpenseDialog(
                 dateText = receiptDateFormat.format(picked)
                 showDatePicker = false
             }
+        )
+    }
+
+    // v54.65：「新增商店」→ 管理/新增商店頁；新增完自動揀返新商店
+    if (showStoreManager) {
+        StoreManagerDialog(
+            storeTags = storeTags,
+            lang = lang,
+            onAddStore = { name, color ->
+                onAddStore(name, color)
+                storeText = name
+            },
+            onUpdateStore = onUpdateStore,
+            onDeleteStore = onDeleteStore,
+            onDismiss = { showStoreManager = false }
+        )
+    }
+    // v54.65：「新增分類」→ 管理/新增分類頁；新增完自動揀返新分類
+    if (showCategoryManager) {
+        CustomCategoryDialog(
+            customCategories = customCategories,
+            customCategoryIcons = customCategoryIcons,
+            lang = lang,
+            onAddCategory = { name, iconKey ->
+                val result = onAddCategory(name, iconKey)
+                result.onSuccess { added -> categoryText = added }
+                result
+            },
+            onUpdateCategoryIcon = onUpdateCategoryIcon,
+            onDeleteCategory = onDeleteCategory,
+            onDismiss = { showCategoryManager = false }
         )
     }
 }
@@ -1551,6 +1693,17 @@ fun ExpenseStatsPage(
     onScanReceipt: () -> Unit,
     onSaveReceipt: (ScannedReceipt) -> Unit = {},
     onDeleteReceipt: (ScannedReceipt) -> Unit = {},
+    // v54.65：新增開支商店／分類跟返 app 內清單（全部商店／全部種類），
+    // 新增商店／分類掣開返管理頁，改完即刻反映（state 由 Activity 持有）
+    storeTags: List<StoreTag> = emptyList(),
+    customCategories: List<String> = emptyList(),
+    customCategoryIcons: Map<String, String> = emptyMap(),
+    onAddStore: (String, String) -> Unit = { _, _ -> },
+    onUpdateStore: (String, String, String) -> Unit = { _, _, _ -> },
+    onDeleteStore: (String) -> Unit = {},
+    onAddCategory: (String, String) -> Result<String> = { name, _ -> Result.success(name) },
+    onUpdateCategoryIcon: (String, String) -> Unit = { _, _ -> },
+    onDeleteCategory: (String) -> Unit = {},
     onClose: () -> Unit
 ) {
     Column(
@@ -1616,6 +1769,15 @@ fun ExpenseStatsPage(
             onScanReceipt = onScanReceipt,
             onSaveReceipt = onSaveReceipt,
             onDeleteReceipt = onDeleteReceipt,
+            storeTags = storeTags,
+            customCategories = customCategories,
+            customCategoryIcons = customCategoryIcons,
+            onAddStore = onAddStore,
+            onUpdateStore = onUpdateStore,
+            onDeleteStore = onDeleteStore,
+            onAddCategory = onAddCategory,
+            onUpdateCategoryIcon = onUpdateCategoryIcon,
+            onDeleteCategory = onDeleteCategory,
             modifier = Modifier
                 .weight(1f)
                 .navigationBarsPadding()

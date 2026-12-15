@@ -18,12 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.data.model.ScannedReceipt
+import com.example.data.model.StoreTag
 import com.example.data.repository.LocalShoppingStorage
 import com.example.data.repository.ReceiptStore
 import com.example.ui.screens.ExpenseStatsPage
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.ThemeSettings
+import com.example.util.CategoryCatalog
 
 /**
  * v54.43：每月開支統計改為浮動細視窗（Wong 2026-12-10 澄清）。
@@ -49,6 +51,10 @@ class ExpenseStatsActivity : ComponentActivity() {
     }
 
     private var receipts by mutableStateOf<List<ScannedReceipt>>(emptyList())
+    // v54.65：新增開支商店／分類跟返 app 內清單，管理頁改動即刻寫返本地儲存
+    private var storeTags by mutableStateOf<List<StoreTag>>(StoreTag.DEFAULTS)
+    private var customCategories by mutableStateOf<List<String>>(emptyList())
+    private var customCategoryIcons by mutableStateOf<Map<String, String>>(emptyMap())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,6 +67,7 @@ class ExpenseStatsActivity : ComponentActivity() {
             ThemeSettings.accent = Color(store.loadAccentColorArgb())
         }
         receipts = runCatching { ReceiptStore(applicationContext).loadRecords() }.getOrDefault(emptyList())
+        reloadStoresAndCategories()
         // 浮動視窗唔用 enableEdgeToEdge：視窗唔會畫到系統列下面，狀態列／導覽列
         // 維持系統預設，喺變暗咗嘅主頁上面先睇得清楚。
         setContent {
@@ -114,6 +121,87 @@ class ExpenseStatsActivity : ComponentActivity() {
                             runCatching { ReceiptStore(applicationContext).deleteRecord(target.id) }
                             receipts = receipts.filterNot { it.id == target.id }
                         },
+                        storeTags = storeTags,
+                        customCategories = customCategories,
+                        customCategoryIcons = customCategoryIcons,
+                        onAddStore = { name, color ->
+                            val trimmed = name.trim()
+                            if (trimmed.isNotBlank() && storeTags.none { it.name == trimmed }) {
+                                storeTags = storeTags + StoreTag(name = trimmed, colorHex = color)
+                                runCatching {
+                                    LocalShoppingStorage(applicationContext).saveStoreTags(storeTags)
+                                }
+                            }
+                        },
+                        onUpdateStore = { oldName, newName, color ->
+                            val trimmed = newName.trim()
+                            if (trimmed.isNotBlank() &&
+                                (trimmed == oldName || storeTags.none { it.name == trimmed })
+                            ) {
+                                storeTags = storeTags.map {
+                                    if (it.name == oldName) StoreTag(name = trimmed, colorHex = color) else it
+                                }
+                                runCatching {
+                                    LocalShoppingStorage(applicationContext).saveStoreTags(storeTags)
+                                }
+                            }
+                        },
+                        onDeleteStore = { name ->
+                            storeTags = storeTags.filterNot { it.name == name }
+                            runCatching {
+                                LocalShoppingStorage(applicationContext).saveStoreTags(storeTags)
+                            }
+                        },
+                        onAddCategory = { rawName, iconKey ->
+                            val clean = rawName.trim().take(20)
+                            when {
+                                clean.isBlank() -> Result.failure(
+                                    IllegalArgumentException("分類名稱不能為空")
+                                )
+                                clean == "全部" || clean.equals("All", ignoreCase = true) ||
+                                    CategoryCatalog.isBuiltInCategory(clean) -> Result.failure(
+                                    IllegalArgumentException("「$clean」為系統預設分類")
+                                )
+                                customCategories.any { it.equals(clean, ignoreCase = true) } ->
+                                    Result.failure(IllegalArgumentException("「$clean」分類已存在"))
+                                else -> {
+                                    val resolvedIcon = if (CategoryCatalog.isValidIconKey(iconKey)) {
+                                        iconKey
+                                    } else {
+                                        CategoryCatalog.DEFAULT_CUSTOM_ICON_KEY
+                                    }
+                                    customCategories = customCategories + clean
+                                    customCategoryIcons = customCategoryIcons + (clean to resolvedIcon)
+                                    CategoryCatalog.syncCustomIcons(customCategoryIcons)
+                                    runCatching {
+                                        val storage = LocalShoppingStorage(applicationContext)
+                                        storage.saveCustomCategories(customCategories)
+                                        storage.saveCustomCategoryIcons(customCategoryIcons)
+                                    }
+                                    Result.success(clean)
+                                }
+                            }
+                        },
+                        onUpdateCategoryIcon = { categoryName, iconKey ->
+                            if (CategoryCatalog.isValidIconKey(iconKey)) {
+                                customCategoryIcons = customCategoryIcons + (categoryName to iconKey)
+                                CategoryCatalog.syncCustomIcons(customCategoryIcons)
+                                runCatching {
+                                    LocalShoppingStorage(applicationContext)
+                                        .saveCustomCategoryIcons(customCategoryIcons)
+                                }
+                            }
+                        },
+                        onDeleteCategory = { categoryName ->
+                            customCategories = customCategories.filterNot { it == categoryName }
+                            customCategoryIcons = customCategoryIcons - categoryName
+                            CategoryCatalog.syncCustomIcons(customCategoryIcons)
+                            runCatching {
+                                val storage = LocalShoppingStorage(applicationContext)
+                                storage.saveCustomCategories(customCategories)
+                                storage.saveCustomCategoryIcons(customCategoryIcons)
+                            }
+                        },
                         onClose = { finish() }
                     )
                 }
@@ -155,5 +243,17 @@ class ExpenseStatsActivity : ComponentActivity() {
         super.onResume()
         // 每次返嚟呢個視窗都重讀收據（例如掃完收據之後再入嚟，數字係最新嘅）
         receipts = runCatching { ReceiptStore(applicationContext).loadRecords() }.getOrDefault(emptyList())
+        reloadStoresAndCategories()
+    }
+
+    /** v54.65：由本地儲存重讀商店／自訂分類（同主頁 ViewModel 同一份數據）。 */
+    private fun reloadStoresAndCategories() {
+        runCatching {
+            val storage = LocalShoppingStorage(applicationContext)
+            storeTags = storage.loadStoreTags() ?: StoreTag.DEFAULTS
+            customCategories = storage.loadCustomCategories()
+            customCategoryIcons = storage.loadCustomCategoryIcons()
+            CategoryCatalog.syncCustomIcons(customCategoryIcons)
+        }
     }
 }

@@ -1015,6 +1015,11 @@ object Strings {
     fun expenseManualDeleteBody(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "This manual entry will be deleted and will no longer count towards your spending."
         else "刪除之後，呢筆手動開支唔會再計入開支統計。"
+    // v54.65 新增開支：商店／分類跟返 app 內清單，另有新增入口去管理頁
+    fun expenseAddStoreBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Add Store" else "新增商店"
+    fun expenseAddCategoryBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Add Category" else "新增分類"
     fun expenseRecordsCount(lang: AppLanguage, receiptCount: Int, manualCount: Int): String =
         if (lang == AppLanguage.EN) {
             when {
@@ -1195,6 +1200,29 @@ object Strings {
     fun templateNoLists(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Create a list first, then apply a template."
         else "請先建立至少一個清單，先至可以套用範本。"
+    // v54.65 預設範本可編輯（本地覆寫）＋加入清單時可新增清單
+    fun templateEdit(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Edit" else "編輯"
+    fun templateEditTitle(lang: AppLanguage, name: String) =
+        if (lang == AppLanguage.EN) "Edit Template: $name" else "編輯範本：$name"
+    fun templateAddItem(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Add Item" else "新增商品"
+    fun templateResetPreset(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Restore Original" else "還原預設"
+    fun templateItemNameLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Item name" else "商品名稱"
+    fun templateQuantityLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Qty" else "數量"
+    fun templateUnitLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Unit" else "單位"
+    fun templateCategoryLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Category" else "分類"
+    fun templateEditSavedMsg(lang: AppLanguage, name: String) =
+        if (lang == AppLanguage.EN) "Template \"$name\" updated" else "範本「$name」已更新"
+    fun templateEditEmptyMsg(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Keep at least one item with a name." else "至少保留一項有名稱嘅商品。"
+    fun templateNewList(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "New List" else "新增清單"
 
     // v54.58 掃收據自動入存貨
     fun receiptAlsoAddToStorage(lang: AppLanguage) =

@@ -168,39 +168,17 @@ fun KeywordSubscriptionsDialog(
                 color = WarmSandSubtext
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    placeholder = { Text(Strings.keywordSubsPlaceholder(lang), fontSize = 14.sp) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(50),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("keyword_subs_input")
-                )
-                Button(
-                    onClick = { addKeyword() },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = KeywordSubsBlue,
-                        contentColor = Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                    modifier = Modifier.testTag("keyword_subs_add_btn")
-                ) {
-                    Text(
-                        text = Strings.keywordSubsAdd(lang),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        maxLines = 1
-                    )
-                }
-            }
+            // v54.65：輸入框全闊；「訂閱」掣搬到底行，喺「關閉」左邊
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                placeholder = { Text(Strings.keywordSubsPlaceholder(lang), fontSize = 14.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("keyword_subs_input")
+            )
 
             if (keywords.isEmpty()) {
                 Text(
@@ -265,11 +243,30 @@ fun KeywordSubscriptionsDialog(
                 }
             }
 
-            // v54.48：底部掣改做「取消」（跟「掃描收據」頁底部掣同款位置／樣式）
+            // v54.65：底部行「訂閱」喺左、「關閉」喺右（Wong 指定）
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Button(
+                    onClick = { addKeyword() },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = KeywordSubsBlue,
+                        contentColor = Color.White
+                    ),
+                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp),
+                    modifier = Modifier.testTag("keyword_subs_add_btn")
+                ) {
+                    Text(
+                        text = Strings.keywordSubsAdd(lang),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        maxLines = 1
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
                 Button(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(50),

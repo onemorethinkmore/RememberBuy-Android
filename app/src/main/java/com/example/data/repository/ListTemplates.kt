@@ -14,6 +14,9 @@ import java.util.UUID
  * 預設範本（打邊爐／BBQ／去旅行／搬屋）寫死喺程式入面；
  * 自訂範本（由現有清單儲存）只存喺手機
  * （filesDir/list_templates/templates.json），唔經 Firestore。
+ * v54.65：預設範本都可以編輯——改動存做本地覆寫
+ * （filesDir/list_templates/preset_overrides.json），顯示／套用時
+ * 以覆寫版本為準；刪除覆寫就還原返程式內置原版。
  */
 data class TemplateItem(
     val name: String = "",
@@ -145,16 +148,50 @@ object TemplateApplyPlanner {
     }
 }
 
+/**
+ * v54.65 預設範本編輯純邏輯（唔掂 Android，可單元測試）：
+ * 用戶改過嘅預設範本存做「覆寫」清單（id 同內置預設一樣），
+ * 顯示時將覆寫嘅商品套返落內置預設（名稱／id／isPreset 以內置為準）。
+ */
+object PresetTemplateOverrides {
+    /** 清理編輯後嘅商品：去空白名、數量至少 1、單位／分類冇填就用預設。 */
+    fun sanitizeItems(items: List<TemplateItem>): List<TemplateItem> =
+        items.mapNotNull { raw ->
+            val name = raw.name.trim()
+            if (name.isBlank()) null else TemplateItem(
+                name = name,
+                category = CategoryCatalog.sanitizeCategory(raw.category),
+                quantity = raw.quantity.coerceAtLeast(1),
+                unit = raw.unit.trim().ifBlank { "個" }
+            )
+        }
+
+    /** 內置預設＋本地覆寫合併成實際顯示／套用嘅範本清單。 */
+    fun merge(
+        presets: List<ListTemplate>,
+        overrides: List<ListTemplate>
+    ): List<ListTemplate> {
+        val byId = overrides.associateBy { it.id }
+        return presets.map { preset ->
+            val override = byId[preset.id] ?: return@map preset
+            val items = sanitizeItems(override.items)
+            if (items.isEmpty()) preset else preset.copy(items = items)
+        }
+    }
+}
+
 class ListTemplateStore(context: Context) {
     companion object {
         private const val TAG = "ListTemplateStore"
         const val TEMPLATE_DIR = "list_templates"
         const val TEMPLATE_FILE = "templates.json"
+        const val PRESET_OVERRIDES_FILE = "preset_overrides.json"
     }
 
     private val dir: File = File(context.applicationContext.filesDir, TEMPLATE_DIR)
         .apply { mkdirs() }
     private val file: File get() = File(dir, TEMPLATE_FILE)
+    private val overridesFile: File get() = File(dir, PRESET_OVERRIDES_FILE)
     private val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
     private val adapter = moshi.adapter<List<ListTemplate>>(
         Types.newParameterizedType(List::class.java, ListTemplate::class.java)
@@ -181,6 +218,44 @@ class ListTemplateStore(context: Context) {
             )
         } catch (e: Exception) {
             Log.e(TAG, "Failed to save list templates: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /** v54.65：讀用戶改過嘅預設範本覆寫（冇改過就空清單）。 */
+    @Synchronized
+    fun loadPresetOverrides(): List<ListTemplate> {
+        if (!overridesFile.exists()) return emptyList()
+        return try {
+            adapter.fromJson(overridesFile.readText(Charsets.UTF_8)).orEmpty()
+                .filter { it.id.startsWith("preset_") }
+                .map { it.copy(isPreset = true) }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load preset overrides: ${e.javaClass.simpleName}")
+            emptyList()
+        }
+    }
+
+    /** v54.65：儲存一個預設範本嘅編輯版本（覆寫內置原版）。 */
+    @Synchronized
+    fun savePresetOverride(template: ListTemplate) {
+        val items = PresetTemplateOverrides.sanitizeItems(template.items)
+        if (items.isEmpty()) return
+        val updated = loadPresetOverrides().filterNot { it.id == template.id } +
+            template.copy(items = items, isPreset = true)
+        writeOverrides(updated)
+    }
+
+    /** v54.65：刪除覆寫，還原返內置原版預設範本。 */
+    @Synchronized
+    fun clearPresetOverride(presetId: String) {
+        writeOverrides(loadPresetOverrides().filterNot { it.id == presetId })
+    }
+
+    private fun writeOverrides(overrides: List<ListTemplate>) {
+        try {
+            overridesFile.writeText(adapter.toJson(overrides), Charsets.UTF_8)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to save preset overrides: ${e.javaClass.simpleName}")
         }
     }
 }

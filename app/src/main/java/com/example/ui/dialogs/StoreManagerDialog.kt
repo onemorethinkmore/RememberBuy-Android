@@ -207,6 +207,15 @@ fun StoreManagerDialog(
                             .heightIn(min = 42.dp)
                             .testTag("store_save_btn")
                     ) {
+                        // v54.65：新增掣加返「+」icon（同管理分類頁一致）
+                        if (editingOldName == null) {
+                            Icon(
+                                imageVector = LucideIcons.Plus,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
                         Text(
                             text = when {
                                 editingOldName == null && lang == AppLanguage.EN -> "Add"

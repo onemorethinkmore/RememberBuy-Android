@@ -1182,6 +1182,18 @@ fun ShoppingHomeScreen(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false)
                                     )
+                                    // v54.65：橫向都加「+」掣去管理/新增清單（分享 icon 隔籬）
+                                    IconButton(
+                                        onClick = { showManageListsDialog = true },
+                                        modifier = Modifier.size(36.dp).testTag("home_manage_lists_plus_btn_land")
+                                    ) {
+                                        Icon(
+                                            imageVector = LucideIcons.Plus,
+                                            contentDescription = Strings.manageListsTitle(currentLanguage),
+                                            tint = OceanBlueSolid,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
                                     // v54.59：分享清單圖片（橫向左欄標題旁）
                                     if (currentList != null) {
                                         IconButton(
@@ -2010,6 +2022,24 @@ fun ShoppingHomeScreen(
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
+                                    }
+                                }
+                                // v54.65：分享 icon 隔籬加「+」掣，去管理/新增清單頁
+                                Surface(
+                                    shape = CircleShape,
+                                    color = OceanBlueSolid,
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clickable { showManageListsDialog = true }
+                                        .testTag("home_manage_lists_plus_btn")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = LucideIcons.Plus,
+                                            contentDescription = Strings.manageListsTitle(currentLanguage),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
                                 }
                             }
@@ -3129,6 +3159,9 @@ fun ShoppingHomeScreen(
                     ).show()
                 }
             },
+            // v54.65：範本揀清單嗰步「新增清單」開管理/新增清單頁
+            // （疊喺範本視窗上面；新增完返嚟，新清單即刻揀得）
+            onManageLists = { showManageListsDialog = true },
             onDismiss = { showListTemplatesDialog = false }
         )
     }
@@ -4559,69 +4592,49 @@ fun ShoppingHomeScreen(
             containerColor = DarkCardSurface,
             surfaceModifier = Modifier.testTag("quick_presets_picker_dialog")
         ) {
-            // Header
-            Row(
+            // Header（v54.65：標題 icon 跟返出面工具格嗰個——44dp 圓底＋Zap；
+            // 「自訂快捷」掣搬落下一行，標題唔再俾佢擠到換行）
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(CatOtherColors.accent),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Icon(
-                            imageVector = LucideIcons.Zap,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = if (currentLanguage == AppLanguage.EN) "Quick Presets" else "一鍵常備快捷",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = WarmIvoryText
-                        )
-                        Text(
-                            text = if (currentLanguage == AppLanguage.EN) "Tap items to add to list" else "點選品項即可加入記住買",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = WarmSandSubtext
-                        )
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = PlumSolid,
-                        modifier = Modifier
-                            .heightIn(min = 38.dp)
-                            .clickable { showManagePresetsDialog = true }
-                            .testTag("picker_edit_presets_btn")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(CatOtherColors.accent),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(LucideIcons.SlidersHorizontal, contentDescription = null, modifier = Modifier.size(13.dp), tint = Color.White)
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Icon(
+                                imageVector = LucideIcons.Zap,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column {
                             Text(
-                                text = Strings.editPresets(currentLanguage),
-                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
-                                color = Color.White
+                                text = if (currentLanguage == AppLanguage.EN) "Quick Presets" else "一鍵常備快捷",
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = WarmIvoryText,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = if (currentLanguage == AppLanguage.EN) "Tap items to add to list" else "點選品項即可加入記住買",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = WarmSandSubtext
                             )
                         }
                     }
@@ -4643,6 +4656,28 @@ fun ShoppingHomeScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
+                    }
+                }
+                // 「自訂快捷」下一行（唔再同標題爭位）
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = PlumSolid,
+                    modifier = Modifier
+                        .heightIn(min = 38.dp)
+                        .clickable { showManagePresetsDialog = true }
+                        .testTag("picker_edit_presets_btn")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(LucideIcons.SlidersHorizontal, contentDescription = null, modifier = Modifier.size(13.dp), tint = Color.White)
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = Strings.editPresets(currentLanguage),
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                            color = Color.White
+                        )
                     }
                 }
             }

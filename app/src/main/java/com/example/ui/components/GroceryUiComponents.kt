@@ -1791,13 +1791,10 @@ private fun GroceryAisleItemRow(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            // v54.65：種類標示轉實色底＋白字（同隔籬數量 pill 一樣；已購買就灰色實底）
             Surface(
                 shape = RoundedCornerShape(50),
-                color = if (item.isPurchased) Color(0xFF868E96).copy(alpha = 0.14f) else categoryAccent.copy(alpha = 0.14f),
-                border = BorderStroke(
-                    0.8.dp,
-                    if (item.isPurchased) Color(0xFF868E96).copy(alpha = 0.45f) else categoryAccent.copy(alpha = 0.5f)
-                )
+                color = if (item.isPurchased) Color(0xFF868E96) else categoryAccent
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -1807,13 +1804,13 @@ private fun GroceryAisleItemRow(
                     Icon(
                         imageVector = Strings.categoryIcon(item.category),
                         contentDescription = Strings.category(item.category, lang),
-                        tint = if (item.isPurchased) Color(0xFF868E96) else categoryDeep,
+                        tint = Color.White,
                         modifier = Modifier.size(11.dp)
                     )
                     Text(
                         text = Strings.category(item.category, lang),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                        color = if (item.isPurchased) Color(0xFF868E96) else categoryDeep
+                        color = Color.White
                     )
                 }
             }

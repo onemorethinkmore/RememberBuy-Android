@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,10 +52,12 @@ import com.example.data.model.ShoppingList
 import com.example.data.repository.ListTemplate
 import com.example.data.repository.ListTemplatePresets
 import com.example.data.repository.ListTemplateStore
+import com.example.data.repository.PresetTemplateOverrides
 import com.example.data.repository.TemplateItem
 import com.example.ui.components.StandardNavDialog
 import com.example.ui.theme.CloseCancelButtonBg
 import com.example.ui.theme.DarkCardElevated
+import com.example.ui.theme.DarkCardSurface
 import com.example.ui.theme.DarkWarmBorder
 import com.example.ui.theme.EmeraldSolid
 import com.example.ui.theme.LucideIcons
@@ -68,6 +72,8 @@ import com.example.util.Strings
  * 預設範本（打邊爐／BBQ／去旅行／搬屋）一撳成套加入揀好嘅清單，
  * 同名未買商品唔重複；目前清單可以儲存做自訂範本（只存本地），
  * 自訂範本可以套用同刪除。
+ * v54.65：預設範本可以編輯（本地覆寫，可還原原版）；揀加入邊個清單
+ * 嗰步可以去「管理/新增清單」新增清單，返嚟再揀新清單。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -78,6 +84,8 @@ fun ListTemplatesDialog(
     currentListName: String,
     currentListItems: List<ShoppingItem>,
     onApply: (template: ListTemplate, targetListId: String) -> Unit,
+    // v54.65：揀清單嗰步「新增清單」→ 開管理/新增清單頁（疊喺範本視窗上面）
+    onManageLists: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -89,6 +97,10 @@ fun ListTemplatesDialog(
     }
     var newTemplateName by remember { mutableStateOf("") }
     var deletingTemplate by remember { mutableStateOf<ListTemplate?>(null) }
+    // v54.65：預設範本本地覆寫（編輯過嘅版本）＋正在編輯邊個預設範本
+    var presetOverrides by remember { mutableStateOf(store.loadPresetOverrides()) }
+    var editingPreset by remember { mutableStateOf<ListTemplate?>(null) }
+    val effectivePresets = PresetTemplateOverrides.merge(ListTemplatePresets.ALL, presetOverrides)
 
     StandardNavDialog(onDismissRequest = onDismiss) {
         Column(
@@ -196,6 +208,26 @@ fun ListTemplatesDialog(
                         }
                     }
                 }
+                // v54.65：冇啱嘅清單可以即刻去新增（管理/新增清單頁），
+                // 新增完返嚟呢度，新清單會出現喺上面俾佢揀
+                Button(
+                    onClick = onManageLists,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = DarkCardElevated,
+                        contentColor = WarmIvoryText
+                    ),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                    modifier = Modifier.testTag("template_new_list_btn")
+                ) {
+                    Icon(LucideIcons.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = Strings.templateNewList(lang),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
@@ -249,11 +281,12 @@ fun ListTemplatesDialog(
                     fontWeight = FontWeight.Bold,
                     color = WarmIvoryText
                 )
-                ListTemplatePresets.ALL.forEach { template ->
+                effectivePresets.forEach { template ->
                     TemplateRow(
                         template = template,
                         lang = lang,
                         onApply = { applyingTemplate = template },
+                        onEdit = { editingPreset = template },
                         onDelete = null
                     )
                 }
@@ -383,6 +416,30 @@ fun ListTemplatesDialog(
         }
     }
 
+    // v54.65：編輯預設範本（存本地覆寫；還原預設就刪覆寫）
+    editingPreset?.let { template ->
+        PresetTemplateEditorDialog(
+            template = template,
+            hasOverride = presetOverrides.any { it.id == template.id },
+            lang = lang,
+            onSave = { edited ->
+                store.savePresetOverride(edited)
+                presetOverrides = store.loadPresetOverrides()
+                editingPreset = null
+                Toast.makeText(
+                    context, Strings.templateEditSavedMsg(lang, template.name),
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            onReset = {
+                store.clearPresetOverride(template.id)
+                presetOverrides = store.loadPresetOverrides()
+                editingPreset = null
+            },
+            onDismiss = { editingPreset = null }
+        )
+    }
+
     deletingTemplate?.let { template ->
         AlertDialog(
             onDismissRequest = { deletingTemplate = null },
@@ -412,6 +469,7 @@ private fun TemplateRow(
     template: ListTemplate,
     lang: AppLanguage,
     onApply: () -> Unit,
+    onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)?
 ) {
     Row(
@@ -443,6 +501,28 @@ private fun TemplateRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
+        // v54.65：預設範本「編輯」掣（喺加入清單左邊）
+        if (onEdit != null) {
+            Button(
+                onClick = onEdit,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = DarkCardSurface,
+                    contentColor = WarmIvoryText
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.testTag("template_edit_${template.id}")
+            ) {
+                Icon(LucideIcons.Pencil, contentDescription = null, modifier = Modifier.size(13.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = Strings.templateEdit(lang),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+        }
         Button(
             onClick = onApply,
             shape = RoundedCornerShape(50),
@@ -467,6 +547,245 @@ private fun TemplateRow(
                     tint = Color(0xFFE31837),
                     modifier = Modifier.size(18.dp)
                 )
+            }
+        }
+    }
+}
+
+/**
+ * v54.65 編輯預設範本：逐項改商品名／數量／單位／分類，可以新增／刪除商品；
+ * 儲存做本地覆寫（唔改程式內置原版），有覆寫嗰陣可以「還原預設」。
+ */
+@Composable
+private fun PresetTemplateEditorDialog(
+    template: ListTemplate,
+    hasOverride: Boolean,
+    lang: AppLanguage,
+    onSave: (ListTemplate) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var items by remember(template.id) { mutableStateOf(template.items) }
+
+    fun updateItem(index: Int, transform: (TemplateItem) -> TemplateItem) {
+        items = items.mapIndexed { i, item -> if (i == index) transform(item) else item }
+    }
+
+    StandardNavDialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 680.dp)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(EmeraldSolid),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.Pencil,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = Strings.templateEditTitle(lang, template.name),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = WarmIvoryText,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(CloseCancelButtonBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = LucideIcons.X,
+                            contentDescription = Strings.close(lang),
+                            tint = OnCloseCancelButton,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items.forEachIndexed { index, item ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(DarkCardElevated)
+                            .border(1.dp, DarkWarmBorder, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = item.name,
+                                onValueChange = { v -> updateItem(index) { it.copy(name = v) } },
+                                label = { Text(Strings.templateItemNameLabel(lang), fontSize = 12.sp) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("template_edit_item_name_$index")
+                            )
+                            IconButton(
+                                onClick = { items = items.filterIndexed { i, _ -> i != index } },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("template_edit_item_delete_$index")
+                            ) {
+                                Icon(
+                                    imageVector = LucideIcons.Trash2,
+                                    contentDescription = Strings.delete(lang),
+                                    tint = Color(0xFFE31837),
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = if (item.quantity > 0) item.quantity.toString() else "",
+                                onValueChange = { v ->
+                                    val qty = v.filter { it.isDigit() }.take(3).toIntOrNull() ?: 0
+                                    updateItem(index) { it.copy(quantity = qty) }
+                                },
+                                label = { Text(Strings.templateQuantityLabel(lang), fontSize = 12.sp) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = item.unit,
+                                onValueChange = { v -> updateItem(index) { it.copy(unit = v.take(6)) } },
+                                label = { Text(Strings.templateUnitLabel(lang), fontSize = 12.sp) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = item.category,
+                                onValueChange = { v -> updateItem(index) { it.copy(category = v.take(20)) } },
+                                label = { Text(Strings.templateCategoryLabel(lang), fontSize = 12.sp) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1.4f)
+                            )
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = { items = items + TemplateItem() },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = DarkCardElevated,
+                        contentColor = WarmIvoryText
+                    ),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                    modifier = Modifier.testTag("template_edit_add_item_btn")
+                ) {
+                    Icon(LucideIcons.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = Strings.templateAddItem(lang),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (hasOverride) {
+                    TextButton(
+                        onClick = onReset,
+                        modifier = Modifier.testTag("template_edit_reset_btn")
+                    ) {
+                        Text(
+                            text = Strings.templateResetPreset(lang),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CloseCancelButtonBg,
+                        contentColor = OnCloseCancelButton
+                    ),
+                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = Strings.close(lang),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Button(
+                    onClick = {
+                        val cleaned = PresetTemplateOverrides.sanitizeItems(items)
+                        if (cleaned.isEmpty()) {
+                            Toast.makeText(
+                                context, Strings.templateEditEmptyMsg(lang),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } else {
+                            onSave(template.copy(items = cleaned))
+                        }
+                    },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = EmeraldSolid,
+                        contentColor = Color.White
+                    ),
+                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
+                    modifier = Modifier.testTag("template_edit_save_btn")
+                ) {
+                    Text(
+                        text = Strings.save(lang),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                }
             }
         }
     }
