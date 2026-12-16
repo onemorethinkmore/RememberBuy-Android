@@ -80,6 +80,10 @@ fun ReceiptScanResultDialog(
     onExportPdf: (ScannedReceipt) -> Unit,
     onShare: (ScannedReceipt) -> Unit,
     onAddToList: (ScannedReceipt) -> Unit,
+    // v54.66：「加入收據紀錄」— 只將收據存入收據紀錄／開支記錄計開支，
+    // 唔將商品加入購物清單。記錄以收據 id 為準，之後再撳「全部加入清單」
+    // 都係覆寫同一筆，唔會重複計數。
+    onSaveToRecords: (ScannedReceipt) -> Unit = {},
     // v54.58：開咗「同時加入存貨」開關嗰陣，撳「全部加入清單」／
     // 「儲存到手機」會另外叫呢度，將已打勾嘅行加入家居存貨。
     onAddToStorage: (ScannedReceipt) -> Unit = {},
@@ -298,43 +302,80 @@ fun ReceiptScanResultDialog(
                         )
                     }
                     }
-                    // 固定底部掣（唔捲動）：全部加入清單／關閉。
-                    // 手勢區安全距離由 ModalBottomSheet 處理，呢度只留返本身邊距。
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    // 固定底部掣（唔捲動）。
+                    // v54.66（Wong 要求）：第一行「全部加入清單」隔籬加「加入收據紀錄」，
+                    // 「關閉」移去下一行最右邊。手勢區安全距離由 ModalBottomSheet 處理。
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 18.dp, top = 4.dp, end = 18.dp, bottom = 18.dp)
                     ) {
-                        Button(
-                            onClick = {
-                                if (alsoAddToStorage) {
-                                    onAddToStorage(currentReceipt(checkedOnly = true))
-                                }
-                                onAddToList(currentReceipt(checkedOnly = true))
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = CoralCTA),
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier.weight(2f)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = Strings.receiptAddAllToList(lang),
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Button(
+                                onClick = {
+                                    if (alsoAddToStorage) {
+                                        onAddToStorage(currentReceipt(checkedOnly = true))
+                                    }
+                                    onAddToList(currentReceipt(checkedOnly = true))
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = CoralCTA),
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.weight(1f).testTag("receipt_add_all_btn")
+                            ) {
+                                Text(
+                                    text = Strings.receiptAddAllToList(lang),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                            // v54.66：加入收據紀錄（唔加清單，只計開支）。
+                            // 「同時加入存貨」開關開咗就一齊入存貨（同其他儲存掣一致，
+                            // 同一張收據只入一次存貨嘅去重不變）。
+                            Button(
+                                onClick = {
+                                    if (alsoAddToStorage) {
+                                        onAddToStorage(currentReceipt(checkedOnly = true))
+                                    }
+                                    onSaveToRecords(currentReceipt())
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = EmeraldSolid
+                                ),
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.weight(1f).testTag("receipt_add_records_btn")
+                            ) {
+                                Text(
+                                    text = Strings.receiptAddToRecords(lang),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
                         }
-                        // v54.56：「關閉」掣轉深灰底白字（CloseCancelButtonBg），同其他頁底部「關閉」掣一致
-                        Button(
-                            onClick = onDismissRequest,
-                            colors = ButtonDefaults.buttonColors(containerColor = CloseCancelButtonBg),
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier.weight(1f)
+                        Row(
+                            horizontalArrangement = Arrangement.End,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = Strings.close(lang),
-                                color = OnCloseCancelButton,
-                                fontWeight = FontWeight.Bold
-                            )
+                            // v54.56：「關閉」掣深灰底白字（CloseCancelButtonBg），同其他頁一致
+                            Button(
+                                onClick = onDismissRequest,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CloseCancelButtonBg
+                                ),
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.testTag("receipt_result_close_btn")
+                            ) {
+                                Text(
+                                    text = Strings.close(lang),
+                                    color = OnCloseCancelButton,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }

@@ -197,16 +197,10 @@ suspend fun ensureValidAppCheckToken(context: Context): Result<String> {
     if (cachedFailure != null &&
         shouldSkipAppCheckRetry(lastAppCheckFailureAtMs, SystemClock.elapsedRealtime())
     ) {
-        return Result.failure(
-            IllegalStateException(
-                formatAppCheckFailureMessage(
-                    appContext,
-                    cachedFailure,
-                    if (BuildConfig.DEBUG) getAppCheckDebugSecret(appContext) else null
-                ),
-                cachedFailure
-            )
-        )
+        // v54.66：cachedFailure 本身已經係格式化好嘅錯誤訊息（連 Debug Token
+        // 指示），冷卻期內原封不動回傳。之前再 format 一次，成段訊息會喺
+        // detail 入面重複出現兩次（Wong 截圖：掃描收據錯誤成段出兩次）。
+        return Result.failure(cachedFailure)
     }
     val result = ensureValidAppCheckTokenUncached(context)
     val failure = result.exceptionOrNull()
@@ -445,6 +439,15 @@ private fun formatAppCheckFailureMessage(
     error: Throwable?,
     debugSecret: String? = null
 ): String {
+    // v54.66：已經格式化過嘅訊息唔好再包一層，否則成段會重複顯示。
+    val existingMessage = error?.localizedMessage?.trim().orEmpty()
+    if (existingMessage.startsWith("測試版 App Check 驗證未通過") ||
+        existingMessage.startsWith("安全驗證無法完成") ||
+        existingMessage.startsWith("reCAPTCHA 安全驗證失敗")
+    ) {
+        return existingMessage
+    }
+
     val gmsStatus = runCatching {
         GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
     }.getOrDefault(ConnectionResult.SUCCESS)

@@ -324,21 +324,24 @@ fun ListTemplatesDialog(
                     fontWeight = FontWeight.Bold,
                     color = WarmIvoryText
                 )
+                // v54.66：範本名稱欄全闊，「儲存」掣搬落下一行「關閉」隔籬（Wong 要求）
+                OutlinedTextField(
+                    value = newTemplateName,
+                    onValueChange = { newTemplateName = it.take(30) },
+                    label = { Text(Strings.templateNameLabel(lang), fontSize = 13.sp) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("template_name_input")
+                )
+
+                // 底部掣行：「儲存」＋「關閉」（關閉最右，同其他頁一致）
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
                 ) {
-                    OutlinedTextField(
-                        value = newTemplateName,
-                        onValueChange = { newTemplateName = it.take(30) },
-                        label = { Text(Strings.templateNameLabel(lang), fontSize = 13.sp) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("template_name_input")
-                    )
                     Button(
                         onClick = {
                             val name = newTemplateName.trim()
@@ -388,13 +391,6 @@ fun ListTemplatesDialog(
                             fontSize = 15.sp
                         )
                     }
-                }
-
-                // 底部「關閉」（最右，同其他頁一致）
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
                     Button(
                         onClick = onDismiss,
                         shape = RoundedCornerShape(50),

@@ -259,7 +259,7 @@ object Strings {
         if (lang == AppLanguage.EN) "Tap any item to add quickly, or customize your common groceries below."
         else "點擊上方快捷可直接加入購物單。您可在下方編輯、刪除或新增您常買的商品。"
     fun addPresetBtn(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add Preset" else "新增快捷品項"
-    fun resetToDefault(lang: AppLanguage) = if (lang == AppLanguage.EN) "Reset to Defaults" else "恢復預設快捷"
+    fun resetToDefault(lang: AppLanguage) = if (lang == AppLanguage.EN) "Restore" else "恢復"
     fun editPresetTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Edit Preset Item" else "編輯快捷品項"
     fun newPresetTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "New Preset Item" else "新增快捷品項"
     fun itemName(lang: AppLanguage) = if (lang == AppLanguage.EN) "Item Name" else "商品名稱"
@@ -394,6 +394,14 @@ object Strings {
         if (lang == AppLanguage.EN) "Prices are recorded as actual paid prices"
         else "價錢已記錄為實付價錢"
     fun receiptAddAllToList(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add All to List" else "全部加入清單"
+    // v54.66 掃描結果：加入收據紀錄（唔加清單，只計開支）
+    fun receiptAddToRecords(lang: AppLanguage) = if (lang == AppLanguage.EN) "Add to Receipt Records" else "加入收據紀錄"
+    fun receiptAddedToRecordsMsg(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Added to receipt records — counted in Monthly Spending"
+        else "已加入收據紀錄，計入每月開支統計"
+    fun receiptAddToRecordsFailedMsg(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Could not save the receipt record, please try again"
+        else "儲存收據紀錄失敗，請再試一次"
     fun receiptHistoryTitle(lang: AppLanguage) = if (lang == AppLanguage.EN) "Receipt History" else "收據記錄"
     fun receiptNoRecords(lang: AppLanguage) = if (lang == AppLanguage.EN) "No saved receipts yet" else "未有儲存嘅收據"
     fun receiptUnknownStore(lang: AppLanguage) = if (lang == AppLanguage.EN) "Receipt" else "收據"
@@ -1020,6 +1028,13 @@ object Strings {
         if (lang == AppLanguage.EN) "Add Store" else "新增商店"
     fun expenseAddCategoryBtn(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Add Category" else "新增分類"
+    // v54.66 新增開支：分區標題改名＋開支統計加「掃描單據」掣
+    fun expenseStoresSectionLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Stores" else "各商店"
+    fun expenseCategoriesSectionLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Categories" else "各分類"
+    fun expenseScanBillBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Scan Bill" else "掃描單據"
     fun expenseRecordsCount(lang: AppLanguage, receiptCount: Int, manualCount: Int): String =
         if (lang == AppLanguage.EN) {
             when {

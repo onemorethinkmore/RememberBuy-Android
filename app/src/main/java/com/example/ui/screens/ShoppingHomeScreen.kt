@@ -2878,6 +2878,25 @@ fun ShoppingHomeScreen(
                     }
                 }
             },
+            // v54.66：「加入收據紀錄」— 只存收據記錄計開支，唔加購物清單。
+            // saveReceiptRecord 以收據 id 寫檔，之後再撳「全部加入清單」
+            // 都係覆寫同一筆，唔會重複計數；sheet 唔閂，方便再做其他動作。
+            onSaveToRecords = { edited ->
+                if (viewModel.saveReceiptRecord(context, edited)) {
+                    viewModel.refreshReceiptHistory(context)
+                    Toast.makeText(
+                        context,
+                        Strings.receiptAddedToRecordsMsg(currentLanguage),
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        context,
+                        Strings.receiptAddToRecordsFailedMsg(currentLanguage),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            },
             // v54.58：同時加入存貨（開關開咗先會叫到呢度；同一張收據只入一次）
             onAddToStorage = { edited ->
                 viewModel.addReceiptLinesToStorage(context, edited) { added, updated, alreadyDone ->

@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,7 +72,10 @@ import com.example.ui.theme.DarkWarmBorder
 import com.example.ui.theme.OnCloseCancelButton
 import com.example.ui.theme.EmptyIconBg
 import com.example.ui.theme.LucideIcons
+import com.example.ui.theme.OceanBlueSolid
 import com.example.ui.theme.OnCoralCTA
+import com.example.ui.theme.PlumSolid
+import com.example.ui.theme.categoryColorScheme
 import com.example.ui.theme.WarmIvoryText
 import com.example.ui.theme.WarmMutedHint
 import com.example.ui.theme.WarmSandSubtext
@@ -395,21 +399,42 @@ fun ExpenseStatsContent(
         // v54.58 每月預算上限（未設定就只顯示設定入口，唔阻住下面統計）
         MonthlyBudgetCard(spentThisMonth = summary.thisMonthTotal, lang = lang)
 
-        // v54.64 新增開支入口：預算卡下面全闊掣，空狀態都見到
+        // v54.64 新增開支入口：預算卡下面，空狀態都見到
         // （未有收據都可以先手動入第一筆，計入月結總數）
-        Button(
-            onClick = { addingManual = true },
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = CoralCTA,
-                contentColor = OnCoralCTA
-            ),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-            modifier = Modifier.fillMaxWidth().testTag("expense_add_manual_btn")
+        // v54.66：隔籬加「掃描單據」掣（Wong 要求），撳落去閂統計視窗
+        // 返主頁開收據掃描選擇器（用返空狀態嗰條 EXTRA_OPEN_RECEIPT_SCAN 路）。
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(LucideIcons.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(text = Strings.expenseAddManualBtn(lang), fontWeight = FontWeight.Bold)
+            Button(
+                onClick = { addingManual = true },
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CoralCTA,
+                    contentColor = OnCoralCTA
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier.weight(1f).testTag("expense_add_manual_btn")
+            ) {
+                Icon(LucideIcons.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(text = Strings.expenseAddManualBtn(lang), fontWeight = FontWeight.Bold)
+            }
+            Button(
+                onClick = onScanReceipt,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = OceanBlueSolid,
+                    contentColor = Color.White
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier.weight(1f).testTag("expense_scan_bill_btn")
+            ) {
+                Icon(LucideIcons.Camera, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(text = Strings.expenseScanBillBtn(lang), fontWeight = FontWeight.Bold)
+            }
         }
 
         if (!hasData) {
@@ -1199,6 +1224,50 @@ fun EditReceiptDialog(
 
 
 /**
+ * v54.66 新增開支商店／分類實色 chip：實色底＋白字（跟返首頁顏色），
+ * 揀咗嗰粒加 2.5dp 白邊＋剔號，未揀嘅冇邊，一眼分得清。
+ */
+@Composable
+private fun SolidPickChip(
+    label: String,
+    backgroundColor: Color,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(backgroundColor)
+            .then(
+                if (selected) {
+                    Modifier.border(2.5.dp, Color.White, RoundedCornerShape(50))
+                } else {
+                    Modifier
+                }
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        if (selected) {
+            Icon(
+                imageVector = LucideIcons.Check,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+        Text(
+            text = label,
+            color = Color.White,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            fontSize = 14.sp
+        )
+    }
+}
+
+/**
  * v54.64 新增／修改手動開支對話框（Wong：自建輸入商品、價錢，
  * 計入月結總數，可以加埋掃描單據嘅錢）。
  *
@@ -1338,12 +1407,13 @@ fun ManualExpenseDialog(
                     }
                 }
                 // 店舖（可選，跟返全部商店清單＋手打；新增商店去管理頁）
+                // v54.66：分區標題「商戶」改名「各商店」（Wong 要求）
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = Strings.expenseReceiptStoreLabel(lang),
+                        text = Strings.expenseStoresSectionLabel(lang),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = WarmIvoryText,
                         modifier = Modifier.weight(1f)
@@ -1360,32 +1430,44 @@ fun ManualExpenseDialog(
                         )
                     }
                 }
+                // v54.66：商店 chips 實色底跟返首頁品牌色（百佳藍／惠康紅等），
+                // 白字；揀咗嗰粒加白邊＋剔號分清楚
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     storePicks.forEach { pick ->
-                        FilterChip(
+                        val hex = storeTags.firstOrNull { it.name.trim() == pick }
+                            ?.displayColorHex()
+                            ?: StoreTag.DEFAULTS.firstOrNull { it.name == pick }
+                                ?.displayColorHex()
+                        val chipColor = hex?.let {
+                            runCatching { Color(android.graphics.Color.parseColor(it)) }
+                                .getOrNull()
+                        } ?: PlumSolid
+                        SolidPickChip(
+                            label = pick,
+                            backgroundColor = chipColor,
                             selected = storeText == pick,
-                            onClick = { storeText = if (storeText == pick) "" else pick },
-                            label = { Text(pick) }
+                            onClick = { storeText = if (storeText == pick) "" else pick }
                         )
                     }
                 }
                 OutlinedTextField(
                     value = storeText,
                     onValueChange = { storeText = it },
-                    label = { Text(Strings.expenseReceiptStoreLabel(lang)) },
+                    label = { Text(Strings.expenseStoresSectionLabel(lang)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("manual_expense_store")
                 )
                 // 分類（跟返全部種類清單＋手打；新增分類去管理頁）
+                // v54.66：分區標題「分類」改名「各分類」（Wong 要求）
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = Strings.expenseReceiptCategoryLabel(lang),
+                        text = Strings.expenseCategoriesSectionLabel(lang),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = WarmIvoryText,
                         modifier = Modifier.weight(1f)
@@ -1402,35 +1484,57 @@ fun ManualExpenseDialog(
                         )
                     }
                 }
+                // v54.66：分類 chips 實色底跟返首頁種類色（categoryColorScheme），
+                // 白字；揀咗嗰粒加白邊＋剔號分清楚
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     categoryPicks.forEach { pick ->
-                        FilterChip(
+                        SolidPickChip(
+                            label = Strings.category(pick, lang),
+                            backgroundColor = categoryColorScheme(pick).solidDeep,
                             selected = categoryText == pick,
-                            onClick = { categoryText = if (categoryText == pick) "" else pick },
-                            label = { Text(Strings.category(pick, lang)) }
+                            onClick = {
+                                categoryText = if (categoryText == pick) "" else pick
+                            }
                         )
                     }
                 }
                 OutlinedTextField(
                     value = categoryText,
                     onValueChange = { categoryText = it.take(20) },
-                    label = { Text(Strings.expenseReceiptCategoryLabel(lang)) },
+                    label = { Text(Strings.expenseCategoriesSectionLabel(lang)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("manual_expense_category")
                 )
             }
         },
+        // v54.66：「儲存」同「關閉」比返按鍵底色（唔再係純文字掣），
+        // 「關閉」放最右邊 — AlertDialog 右邊係 confirmButton slot，
+        // 所以關閉掣放 confirm slot、儲存掣放 dismiss slot（同 v54.24 模式）。
         confirmButton = {
-            TextButton(
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CloseCancelButtonBg,
+                    contentColor = OnCloseCancelButton
+                ),
+                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp),
+                modifier = Modifier.testTag("manual_expense_close")
+            ) {
+                Text(text = Strings.close(lang), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            Button(
                 onClick = {
                     val item = itemText.trim()
                     val amount = parseReceiptAmount(amountText)
                     itemError = item.isEmpty()
                     amountError = amount == null
-                    if (item.isEmpty() || amount == null) return@TextButton
+                    if (item.isEmpty() || amount == null) return@Button
                     val now = System.currentTimeMillis()
                     onSave(
                         (existing ?: ScannedReceipt(
@@ -1448,14 +1552,15 @@ fun ManualExpenseDialog(
                         )
                     )
                 },
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CoralCTA,
+                    contentColor = OnCoralCTA
+                ),
+                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp),
                 modifier = Modifier.testTag("manual_expense_save")
             ) {
                 Text(text = Strings.save(lang), fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = Strings.close(lang))
             }
         }
     )
