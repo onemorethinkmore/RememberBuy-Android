@@ -1033,6 +1033,15 @@ object Strings {
         if (lang == AppLanguage.EN) "Stores" else "各商店"
     fun expenseCategoriesSectionLabel(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Categories" else "各分類"
+    // v54.67 修改收據：分區標題「商戶」改名「全部商店」、「分類」改名「全部分類」（Wong 要求）
+    fun expenseAllStoresSectionLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "All Stores" else "全部商店"
+    fun expenseAllCategoriesSectionLabel(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "All Categories" else "全部分類"
+    // v54.67 修改收據底部掣：「關閉」改名「取消」（Wong 2026-12-19 指定，只限呢個對話框；
+    // 其他頁底部掣照舊「關閉」，v54.54 規則不變）
+    fun expenseEditReceiptCancelBtn(lang: AppLanguage) =
+        if (lang == AppLanguage.EN) "Cancel" else "取消"
     fun expenseScanBillBtn(lang: AppLanguage) =
         if (lang == AppLanguage.EN) "Scan Bill" else "掃描單據"
     fun expenseRecordsCount(lang: AppLanguage, receiptCount: Int, manualCount: Int): String =

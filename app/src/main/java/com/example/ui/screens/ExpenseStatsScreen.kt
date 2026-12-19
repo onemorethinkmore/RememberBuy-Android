@@ -29,7 +29,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -946,6 +945,15 @@ fun ExpenseStatsContent(
             EditReceiptDialog(
                 receipt = toEdit,
                 lang = lang,
+                storeTags = storeTags,
+                customCategories = customCategories,
+                customCategoryIcons = customCategoryIcons,
+                onAddStore = onAddStore,
+                onUpdateStore = onUpdateStore,
+                onDeleteStore = onDeleteStore,
+                onAddCategory = onAddCategory,
+                onUpdateCategoryIcon = onUpdateCategoryIcon,
+                onDeleteCategory = onDeleteCategory,
                 onDismiss = { editingReceipt = null },
                 onSave = { updated ->
                     onSaveReceipt(updated)
@@ -1044,15 +1052,29 @@ fun ExpenseStatsContent(
 
 /**
  * v54.46 修改收據對話框：總額（必填，大過 0）／日期（日曆選擇器）／
- * 商戶（快選＋手打）／分類（快選＋手打）。改完儲存會寫返 ReceiptStore，
- * 統計即刻重新計；總額會直接取代原本嘅總額（如果原本係由各行加出嚟嘅，
- * 改完就以手動總額為準）。
+ * 商店／分類。改完儲存會寫返 ReceiptStore，統計即刻重新計；總額會直接
+ * 取代原本嘅總額（如果原本係由各行加出嚟嘅，改完就以手動總額為準）。
+ *
+ * v54.67（Wong 要求）：標題前加鉛筆圓底 icon；「商戶」改名「全部商店」、
+ * 「分類」改名「全部分類」，攞返 app 內全部商店／全部種類清單做實色 chips
+ * （跟新增開支 v54.65/v54.66 同一做法），另有「新增商店」／「新增分類」掣
+ * 開管理頁、新增完自動揀返；手打欄保留，舊值（例如錢大媽、食品雜貨）
+ * 唔喺清單入面都照顯示照儲存。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EditReceiptDialog(
     receipt: ScannedReceipt,
     lang: AppLanguage,
+    storeTags: List<StoreTag> = emptyList(),
+    customCategories: List<String> = emptyList(),
+    customCategoryIcons: Map<String, String> = emptyMap(),
+    onAddStore: (String, String) -> Unit = { _, _ -> },
+    onUpdateStore: (String, String, String) -> Unit = { _, _, _ -> },
+    onDeleteStore: (String) -> Unit = {},
+    onAddCategory: (String, String) -> Result<String> = { name, _ -> Result.success(name) },
+    onUpdateCategoryIcon: (String, String) -> Unit = { _, _ -> },
+    onDeleteCategory: (String) -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (ScannedReceipt) -> Unit
 ) {
@@ -1068,17 +1090,42 @@ fun EditReceiptDialog(
     var categoryText by remember(receipt.id) { mutableStateOf(receipt.category) }
     var amountError by remember(receipt.id) { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    // v54.67：新增商店／分類管理頁（疊喺呢個對話框上面，返嚟清單即刻更新）
+    var showStoreManager by remember { mutableStateOf(false) }
+    var showCategoryManager by remember { mutableStateOf(false) }
 
-    val storePicks = listOf("惠康", "百佳", "萬寧", "屈臣氏", "759阿信屋")
-    val categoryPicks = Strings.expenseReceiptCategoryPicks(lang)
+    // v54.67：商店跟返 app 內「全部商店」清單；分類跟返「全部種類」
+    // （內置分類＋自訂分類），唔再用寫死嘅快選（同新增開支一致）
+    val storePicks = storeTags.map { it.name }.filter { it.isNotBlank() }.distinct()
+    val categoryPicks = (CategoryCatalog.ITEM_CATEGORIES + customCategories).distinct()
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(
-                text = Strings.expenseEditReceiptTitle(lang),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-            )
+            // v54.67：標題前加鉛筆圓底 icon（Wong 要求，同其他對話框一致）
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(OceanBlueSolid),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = LucideIcons.Pencil,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = Strings.expenseEditReceiptTitle(lang),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+            }
         },
         text = {
             Column(
@@ -1127,65 +1174,135 @@ fun EditReceiptDialog(
                         )
                     }
                 }
-                // 商戶（快選＋手打）
-                Text(
-                    text = Strings.expenseReceiptStoreLabel(lang),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = WarmIvoryText
-                )
+                // 全部商店（跟返 app 內商店清單＋手打；新增商店去管理頁）
+                // v54.67：分區標題「商戶」改名「全部商店」（Wong 要求）
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = Strings.expenseAllStoresSectionLabel(lang),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = WarmIvoryText,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = { showStoreManager = true },
+                        modifier = Modifier.testTag("edit_receipt_add_store_btn")
+                    ) {
+                        Icon(LucideIcons.Plus, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = Strings.expenseAddStoreBtn(lang),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                // v54.67：商店 chips 實色底跟返首頁品牌色（百佳藍／惠康紅等），
+                // 白字；揀咗嗰粒加白邊＋剔號分清楚（同新增開支一致）
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     storePicks.forEach { pick ->
-                        FilterChip(
+                        val hex = storeTags.firstOrNull { it.name.trim() == pick }
+                            ?.displayColorHex()
+                            ?: StoreTag.DEFAULTS.firstOrNull { it.name == pick }
+                                ?.displayColorHex()
+                        val chipColor = hex?.let {
+                            runCatching { Color(android.graphics.Color.parseColor(it)) }
+                                .getOrNull()
+                        } ?: PlumSolid
+                        SolidPickChip(
+                            label = pick,
+                            backgroundColor = chipColor,
                             selected = storeText == pick,
-                            onClick = { storeText = pick },
-                            label = { Text(pick) }
+                            onClick = { storeText = if (storeText == pick) "" else pick }
                         )
                     }
                 }
                 OutlinedTextField(
                     value = storeText,
                     onValueChange = { storeText = it },
-                    label = { Text(Strings.expenseReceiptStoreLabel(lang)) },
+                    label = { Text(Strings.expenseAllStoresSectionLabel(lang)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("edit_receipt_store")
                 )
-                // 分類（快選＋手打）
-                Text(
-                    text = Strings.expenseReceiptCategoryLabel(lang),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = WarmIvoryText
-                )
+                // 全部分類（跟返全部種類清單＋手打；新增分類去管理頁）
+                // v54.67：分區標題「分類」改名「全部分類」（Wong 要求）
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = Strings.expenseAllCategoriesSectionLabel(lang),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = WarmIvoryText,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = { showCategoryManager = true },
+                        modifier = Modifier.testTag("edit_receipt_add_category_btn")
+                    ) {
+                        Icon(LucideIcons.Plus, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = Strings.expenseAddCategoryBtn(lang),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                // v54.67：分類 chips 實色底跟返首頁種類色（categoryColorScheme），
+                // 白字；揀咗嗰粒加白邊＋剔號分清楚（同新增開支一致）
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     categoryPicks.forEach { pick ->
-                        FilterChip(
+                        SolidPickChip(
+                            label = Strings.category(pick, lang),
+                            backgroundColor = categoryColorScheme(pick).solidDeep,
                             selected = categoryText == pick,
-                            onClick = { categoryText = pick },
-                            label = { Text(pick) }
+                            onClick = {
+                                categoryText = if (categoryText == pick) "" else pick
+                            }
                         )
                     }
                 }
                 OutlinedTextField(
                     value = categoryText,
                     onValueChange = { categoryText = it.take(20) },
-                    label = { Text(Strings.expenseReceiptCategoryLabel(lang)) },
+                    label = { Text(Strings.expenseAllCategoriesSectionLabel(lang)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("edit_receipt_category")
                 )
             }
         },
+        // v54.67（Wong 追加）：底部掣俾返底色 — 「儲存」實色底白字喺左，
+        // 「關閉」改名「取消」灰底白字放最右邊（只限呢個對話框）。
+        // AlertDialog 右邊係 confirmButton slot，所以取消掣放 confirm slot、
+        // 儲存掣放 dismiss slot（同新增開支 v54.66 模式）。
         confirmButton = {
-            TextButton(
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CloseCancelButtonBg,
+                    contentColor = OnCloseCancelButton
+                ),
+                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp),
+                modifier = Modifier.testTag("edit_receipt_cancel")
+            ) {
+                Text(text = Strings.expenseEditReceiptCancelBtn(lang), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            Button(
                 onClick = {
                     val amount = parseReceiptAmount(amountText)
                     if (amount == null) {
                         amountError = true
-                        return@TextButton
+                        return@Button
                     }
                     onSave(
                         receipt.copy(
@@ -1196,14 +1313,15 @@ fun EditReceiptDialog(
                         )
                     )
                 },
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CoralCTA,
+                    contentColor = OnCoralCTA
+                ),
+                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp),
                 modifier = Modifier.testTag("edit_receipt_save")
             ) {
                 Text(text = Strings.save(lang), fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = Strings.close(lang))
             }
         }
     )
@@ -1218,6 +1336,37 @@ fun EditReceiptDialog(
                 dateText = receiptDateFormat.format(picked)
                 showDatePicker = false
             }
+        )
+    }
+
+    // v54.67：「新增商店」→ 管理/新增商店頁；新增完自動揀返新商店
+    if (showStoreManager) {
+        StoreManagerDialog(
+            storeTags = storeTags,
+            lang = lang,
+            onAddStore = { name, color ->
+                onAddStore(name, color)
+                storeText = name
+            },
+            onUpdateStore = onUpdateStore,
+            onDeleteStore = onDeleteStore,
+            onDismiss = { showStoreManager = false }
+        )
+    }
+    // v54.67：「新增分類」→ 管理/新增分類頁；新增完自動揀返新分類
+    if (showCategoryManager) {
+        CustomCategoryDialog(
+            customCategories = customCategories,
+            customCategoryIcons = customCategoryIcons,
+            lang = lang,
+            onAddCategory = { name, iconKey ->
+                val result = onAddCategory(name, iconKey)
+                result.onSuccess { added -> categoryText = added }
+                result
+            },
+            onUpdateCategoryIcon = onUpdateCategoryIcon,
+            onDeleteCategory = onDeleteCategory,
+            onDismiss = { showCategoryManager = false }
         )
     }
 }
