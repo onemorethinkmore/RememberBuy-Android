@@ -1279,8 +1279,8 @@ fun EditReceiptDialog(
             }
         },
         // v54.67（Wong 追加）：底部掣俾返底色 — 「儲存」實色底白字喺左，
-        // 「關閉」改名「取消」灰底白字放最右邊（只限呢個對話框）。
-        // AlertDialog 右邊係 confirmButton slot，所以取消掣放 confirm slot、
+        // 灰底白字掣放最右邊；v54.68 全 App「取消」改名「關閉」，呢粒都改返「關閉」。
+        // AlertDialog 右邊係 confirmButton slot，所以關閉掣放 confirm slot、
         // 儲存掣放 dismiss slot（同新增開支 v54.66 模式）。
         confirmButton = {
             Button(
@@ -1291,9 +1291,9 @@ fun EditReceiptDialog(
                     contentColor = OnCloseCancelButton
                 ),
                 contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp),
-                modifier = Modifier.testTag("edit_receipt_cancel")
+                modifier = Modifier.testTag("edit_receipt_close")
             ) {
-                Text(text = Strings.expenseEditReceiptCancelBtn(lang), fontWeight = FontWeight.Bold)
+                Text(text = Strings.close(lang), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
